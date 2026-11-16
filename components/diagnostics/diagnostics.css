@@ -1,0 +1,1129 @@
+/* ==========================================================================
+   Delivery Diagnostics (Jira Evidence Engine) — Evidence_View styles
+
+   Reuses the existing SprintPulse design tokens defined in app/globals.css
+   (--color-*, --space-*, --radius-*, --font-*, --shadow-*, --transition-*).
+   No new palette, spacing scale or type scale is introduced here
+   (Requirements 29.9 / 29.6). All text/background pairs are chosen from
+   token combinations that meet WCAG AA contrast.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Shell
+   -------------------------------------------------------------------------- */
+.diag-shell {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.diag-shell__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.diag-shell__title {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  line-height: var(--line-height-tight);
+}
+
+/* --------------------------------------------------------------------------
+   Sections
+   -------------------------------------------------------------------------- */
+.diag-section {
+  padding: var(--space-5);
+  background-color: var(--color-bg-primary);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--space-4);
+}
+
+.diag-section__heading {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.diag-section__body {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-normal);
+}
+
+/* --------------------------------------------------------------------------
+   Badges and text labels
+
+   Every label pairs a background with a token-defined text colour that meets
+   AA contrast, and always carries readable text — colour is never the only
+   signal (Requirements 29.6, 29.9).
+   -------------------------------------------------------------------------- */
+.diag-badge {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-default);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+.diag-badge--prototype {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+  color: var(--color-warning-800); /* AA on warning-50 */
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Shared label base used by Confidence and Quality_State text labels. */
+.diag-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-default);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.diag-label__key {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-normal);
+}
+
+.diag-label__value {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Confidence variants — colour supplements the always-present text value. */
+.diag-label--confidence-normal {
+  background-color: var(--color-success-50);
+  border-color: var(--color-success-300);
+}
+.diag-label--confidence-normal .diag-label__value {
+  color: var(--color-success-800);
+}
+
+.diag-label--confidence-low {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+}
+.diag-label--confidence-low .diag-label__value {
+  color: var(--color-warning-800);
+}
+
+.diag-label--confidence-unknown {
+  background-color: var(--color-neutral-100);
+  border-color: var(--color-border-strong);
+}
+.diag-label--confidence-unknown .diag-label__value {
+  color: var(--color-text-secondary);
+}
+
+/* Quality_State variants. */
+.diag-label--quality-complete {
+  background-color: var(--color-success-50);
+  border-color: var(--color-success-300);
+}
+.diag-label--quality-complete .diag-label__value {
+  color: var(--color-success-800);
+}
+
+.diag-label--quality-degraded {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+}
+.diag-label--quality-degraded .diag-label__value {
+  color: var(--color-warning-800);
+}
+
+.diag-label--quality-partial {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-400);
+}
+.diag-label--quality-partial .diag-label__value {
+  color: var(--color-warning-900);
+}
+
+.diag-label--quality-invalid {
+  background-color: var(--color-error-50);
+  border-color: var(--color-error-300);
+}
+.diag-label--quality-invalid .diag-label__value {
+  color: var(--color-error-700);
+}
+
+/* --------------------------------------------------------------------------
+   Unknown value — always rendered as "Unknown — <reason>" text, never 0 or
+   blank (Requirement 29.8).
+   -------------------------------------------------------------------------- */
+.diag-unknown {
+  display: inline;
+  font-style: italic;
+  color: var(--color-text-muted); /* 4.6:1 on white — AA for body text */
+}
+
+.diag-unknown__reason {
+  font-style: normal;
+}
+
+/* ==========================================================================
+   Connections + connection detail (task 16.3)
+
+   All rules reuse the SprintPulse design tokens already imported by the shell;
+   no new palette, spacing or type scale is introduced (R29.9). Every status,
+   health and support-level signal carries text — colour is only ever a
+   supplement (R5.8, R29.1). Interactive controls all have a visible focus ring.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Section header rows, subheadings and CTAs
+   -------------------------------------------------------------------------- */
+.diag-section__header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.diag-subheading {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-2);
+}
+
+.diag-section__cta {
+  margin-top: var(--space-4);
+}
+
+/* --------------------------------------------------------------------------
+   Buttons — reuse the admin gradient primary and token-based secondary/danger
+   styles so diagnostics controls match the rest of admin.
+   -------------------------------------------------------------------------- */
+.diag-btn {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  background-color: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.diag-btn:hover:not(:disabled) {
+  background-color: var(--color-neutral-100);
+}
+
+.diag-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.diag-btn:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.diag-btn--primary {
+  background: linear-gradient(
+    135deg,
+    var(--color-primary-600),
+    var(--color-primary-700)
+  );
+  color: var(--color-text-on-primary);
+  border-color: transparent;
+  font-weight: var(--font-weight-semibold);
+}
+
+.diag-btn--primary:hover:not(:disabled) {
+  background: linear-gradient(
+    135deg,
+    var(--color-primary-700),
+    var(--color-primary-800)
+  );
+}
+
+.diag-btn--danger {
+  background-color: var(--color-error-50);
+  color: var(--color-error-700); /* AA on error-50 */
+  border-color: var(--color-error-300);
+}
+
+.diag-btn--danger:hover:not(:disabled) {
+  background-color: var(--color-error-100);
+}
+
+/* --------------------------------------------------------------------------
+   Alerts / banners — text-led; colour supplements the role="alert" text.
+   -------------------------------------------------------------------------- */
+.diag-alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-default);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  margin: var(--space-3) 0;
+}
+
+.diag-alert--error {
+  background-color: var(--color-error-50);
+  border-color: var(--color-error-300);
+  color: var(--color-error-700); /* AA on error-50 */
+}
+
+.diag-alert--warning {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+  color: var(--color-warning-800); /* AA on warning-50 */
+}
+
+/* --------------------------------------------------------------------------
+   Visually-hidden-but-announced live region. It stays in the accessibility
+   tree (so polite updates are read) without taking visual space.
+   -------------------------------------------------------------------------- */
+.diag-sr-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Connection cards (list rows)
+   -------------------------------------------------------------------------- */
+.diag-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-4) 0 0;
+}
+
+.diag-list--plain {
+  margin-top: var(--space-2);
+}
+
+.diag-card {
+  padding: var(--space-5);
+  background-color: var(--color-bg-primary);
+  border: 1px solid var(--color-border-default);
+  border-left: 3px solid var(--color-primary-400);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--space-4);
+}
+
+.diag-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.diag-card__title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.diag-card__title a {
+  color: var(--color-primary-700);
+  text-decoration: none;
+}
+
+.diag-card__title a:hover {
+  text-decoration: underline;
+}
+
+.diag-card__title a:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.diag-card__meta {
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+.diag-card__url {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.diag-card__labels {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.diag-card__remediation,
+.diag-health__remediation {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-normal);
+  margin-bottom: var(--space-3);
+}
+
+.diag-card__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+
+/* --------------------------------------------------------------------------
+   Connection status + health status labels (extend the shared .diag-label).
+   The value word is always present; colour only supplements it.
+   -------------------------------------------------------------------------- */
+.diag-conn-status--active,
+.diag-health-status--healthy {
+  background-color: var(--color-success-50);
+  border-color: var(--color-success-300);
+}
+.diag-conn-status--active .diag-label__value,
+.diag-health-status--healthy .diag-label__value {
+  color: var(--color-success-800);
+}
+
+.diag-health-status--degraded {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+}
+.diag-health-status--degraded .diag-label__value {
+  color: var(--color-warning-800);
+}
+
+.diag-conn-status--reauthorization_required,
+.diag-health-status--reauthorization_required,
+.diag-health-status--unreachable {
+  background-color: var(--color-error-50);
+  border-color: var(--color-error-300);
+}
+.diag-conn-status--reauthorization_required .diag-label__value,
+.diag-health-status--reauthorization_required .diag-label__value,
+.diag-health-status--unreachable .diag-label__value {
+  color: var(--color-error-700);
+}
+
+.diag-conn-status--revoked {
+  background-color: var(--color-neutral-100);
+  border-color: var(--color-border-strong);
+}
+.diag-conn-status--revoked .diag-label__value {
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   Health panel
+   -------------------------------------------------------------------------- */
+.diag-health__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.diag-health__time {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.diag-health__remediation-key,
+.diag-table__note-key {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   Capability table
+   -------------------------------------------------------------------------- */
+.diag-table-wrap {
+  margin-top: var(--space-2);
+}
+
+.diag-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.diag-table__caption {
+  text-align: left;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.diag-table th,
+.diag-table td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-default);
+  vertical-align: top;
+}
+
+.diag-table thead th {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.diag-table__rowhead {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.diag-table__reason {
+  color: var(--color-text-secondary);
+}
+
+.diag-table__note {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  margin-top: var(--space-2);
+  line-height: var(--line-height-normal);
+}
+
+/* Support-level text. Colour supplements the always-present word (R5.8). */
+.diag-support {
+  display: inline-block;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-default);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.diag-support--supported {
+  background-color: var(--color-success-50);
+  border-color: var(--color-success-300);
+  color: var(--color-success-800);
+}
+
+.diag-support--partial {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+  color: var(--color-warning-800);
+}
+
+.diag-support--unsupported {
+  background-color: var(--color-error-50);
+  border-color: var(--color-error-300);
+  color: var(--color-error-700);
+}
+
+.diag-muted {
+  color: var(--color-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Scope link form + linked-scope rows
+   -------------------------------------------------------------------------- */
+.diag-form {
+  margin-top: var(--space-4);
+}
+
+.diag-field {
+  margin-bottom: var(--space-5);
+}
+
+.diag-field__label {
+  display: block;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.diag-field__hint {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  margin-top: var(--space-1);
+}
+
+.diag-select {
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+.diag-select:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 1px;
+}
+
+.diag-link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.diag-link-row__scope {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.diag-link-row__sep {
+  color: var(--color-text-muted);
+}
+
+.diag-link-row__team {
+  color: var(--color-text-secondary);
+}
+
+/* ==========================================================================
+   Mapping step + scope page (task 16.4)
+
+   Reuses the same SprintPulse design tokens already imported by the shell; no
+   new palette, spacing or type scale is introduced (R29.9). Every status/set
+   signal carries text — colour only ever supplements it (R29.1). Interactive
+   controls keep the shared visible focus ring from .diag-btn / .diag-select.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Inline code (status IDs in the mapping table)
+   -------------------------------------------------------------------------- */
+.diag-code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  background-color: var(--color-bg-tertiary);
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-sm);
+}
+
+/* --------------------------------------------------------------------------
+   Proposed-set text labels (extend the shared .diag-support chip). The set
+   word is always present; colour only supplements it (R29.1).
+   -------------------------------------------------------------------------- */
+.diag-set--not_started {
+  background-color: var(--color-neutral-100);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+.diag-set--active {
+  background-color: var(--color-primary-50);
+  border-color: var(--color-primary-300);
+  color: var(--color-primary-800);
+}
+
+.diag-set--terminal {
+  background-color: var(--color-success-50);
+  border-color: var(--color-success-300);
+  color: var(--color-success-800);
+}
+
+/* --------------------------------------------------------------------------
+   Text inputs (As_Of override) — match the .diag-select field styling.
+   -------------------------------------------------------------------------- */
+.diag-input {
+  width: 100%;
+  max-width: 24rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  font-family: inherit;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+.diag-input:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 1px;
+}
+
+/* --------------------------------------------------------------------------
+   Iteration state labels (extend the shared .diag-badge). The state word is
+   always present; colour only supplements it (R29.1).
+   -------------------------------------------------------------------------- */
+.diag-iter-state {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.diag-iter-state--active {
+  background-color: var(--color-success-50);
+  border-color: var(--color-success-300);
+  color: var(--color-success-800);
+}
+
+.diag-iter-state--future {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+  color: var(--color-warning-800);
+}
+
+.diag-iter-state--closed {
+  background-color: var(--color-neutral-100);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   Iteration meta (start / planned end / completion)
+   -------------------------------------------------------------------------- */
+.diag-iter-meta {
+  margin: var(--space-3) 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.diag-iter-meta__row {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--font-size-sm);
+}
+
+.diag-iter-meta__key {
+  min-width: 7rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.diag-iter-meta__val {
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Linked-scope row actions (Iterations / Mapping links)
+   -------------------------------------------------------------------------- */
+.diag-link-row__actions {
+  display: inline-flex;
+  gap: var(--space-2);
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   Job progress page (task 16.5)
+
+   Reuses the same SprintPulse design tokens already imported by the shell; no
+   new palette, spacing or type scale is introduced (R29.9). State and failure
+   signals always carry text — colour only ever supplements them (R29.3,
+   R29.12). The source-request table reuses the shared .diag-table styles; the
+   polite live region reuses the shared .diag-sr-live helper (R29.9). The
+   rate-wait message reuses .diag-alert--warning.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Progress stat list (state / phase / pages / items / failure fields)
+   -------------------------------------------------------------------------- */
+.diag-job-stats {
+  margin: var(--space-3) 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.diag-job-stats__row {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: var(--font-size-sm);
+}
+
+.diag-job-stats__key {
+  min-width: 9rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.diag-job-stats__val {
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.diag-job-stats__note {
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   Job-state text label (extends the shared .diag-label). The state word is
+   always present; colour only supplements it (R29.3).
+   -------------------------------------------------------------------------- */
+.diag-job-state--queued,
+.diag-job-state--running {
+  background-color: var(--color-primary-50);
+  border-color: var(--color-primary-300);
+}
+.diag-job-state--queued .diag-label__value,
+.diag-job-state--running .diag-label__value {
+  color: var(--color-primary-800);
+}
+
+.diag-job-state--waiting_rate_limit {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+}
+.diag-job-state--waiting_rate_limit .diag-label__value {
+  color: var(--color-warning-800);
+}
+
+.diag-job-state--completed {
+  background-color: var(--color-success-50);
+  border-color: var(--color-success-300);
+}
+.diag-job-state--completed .diag-label__value {
+  color: var(--color-success-800);
+}
+
+.diag-job-state--failed {
+  background-color: var(--color-error-50);
+  border-color: var(--color-error-300);
+}
+.diag-job-state--failed .diag-label__value {
+  color: var(--color-error-700);
+}
+
+.diag-job-state--cancelled {
+  background-color: var(--color-neutral-100);
+  border-color: var(--color-border-strong);
+}
+.diag-job-state--cancelled .diag-label__value {
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   Rate-wait message spacing (the colour comes from .diag-alert--warning).
+   -------------------------------------------------------------------------- */
+.diag-job-wait {
+  margin-top: var(--space-3);
+}
+
+/* ==========================================================================
+   Snapshot detail page (task 16.6)
+
+   Reuses the same SprintPulse design tokens already imported by the shell; no
+   new palette, spacing or type scale is introduced (R29.9). Confidence and
+   Quality_State reuse the shared .diag-label text labels; "Unknown — reason"
+   reuses .diag-unknown; every status/quality signal carries text, colour only
+   supplements it (R29.6). Expand/collapse controls are real <button> elements
+   with the shared visible focus ring (R29.9). No people are rendered anywhere
+   (R29.7).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   as_of_now marker (extends the shared .diag-badge). Active-Iteration label.
+   -------------------------------------------------------------------------- */
+.diag-asofnow {
+  background-color: var(--color-primary-50);
+  border-color: var(--color-primary-300);
+  color: var(--color-primary-800); /* AA on primary-50 */
+  text-transform: none;
+}
+
+/* --------------------------------------------------------------------------
+   Key/value lists (Completeness_Record, As_Of, numerator/denominator, timing).
+   Reuses the same layout grammar as .diag-job-stats / .diag-iter-meta.
+   -------------------------------------------------------------------------- */
+.diag-kv {
+  margin: var(--space-3) 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.diag-kv--timing {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.diag-kv__row {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: var(--font-size-sm);
+}
+
+.diag-kv__key {
+  min-width: 11rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.diag-kv__val {
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Quality banner (shown only when degraded / partial / invalid — R29.5).
+   The warning colour comes from .diag-alert--warning; a left accent reinforces
+   that this block demands attention, but the Quality_State text is the signal.
+   -------------------------------------------------------------------------- */
+.diag-quality-banner {
+  border-left: 3px solid var(--color-warning-400);
+}
+
+/* --------------------------------------------------------------------------
+   Quality_Issue rows (code, severity chip, affected count, remediation).
+   The severity chip reuses the .diag-support text chips (colour supplements
+   the always-present "Error" / "Warning" word — R29.5 / R29.6).
+   -------------------------------------------------------------------------- */
+.diag-issue {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-2);
+}
+
+.diag-issue__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-1);
+}
+
+.diag-issue__count {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.diag-issue__remediation {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-normal);
+  margin: var(--space-1) 0 0;
+}
+
+/* --------------------------------------------------------------------------
+   Continuity_Flag rows.
+   -------------------------------------------------------------------------- */
+.diag-continuity {
+  padding: var(--space-2) 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.diag-continuity:last-child {
+  border-bottom: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Expandable Observation / Measure rows.
+
+   The toggle is a real <button aria-expanded> (R29.9) carrying an accessible
+   name that identifies its row (R29.6); the shared focus ring is reused. The
+   revealed panel is a labelled region toggled with the `hidden` attribute.
+   -------------------------------------------------------------------------- */
+.diag-obs {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-default);
+  border-left: 3px solid var(--color-primary-400);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-3);
+  background-color: var(--color-bg-primary);
+}
+
+.diag-obs__heading {
+  margin: 0;
+  font-size: var(--font-size-base);
+}
+
+.diag-obs__toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+}
+
+.diag-obs__toggle:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.diag-obs__toggle:hover .diag-obs__text {
+  text-decoration: underline;
+}
+
+.diag-obs__disclosure {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.diag-obs__text {
+  flex: 1;
+}
+
+.diag-obs__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.diag-obs__summary-key {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.diag-obs__panel {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.diag-obs__subheading {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: var(--space-4) 0 var(--space-2);
+}
+
+/* --------------------------------------------------------------------------
+   Threshold value text (value + unit + Threshold_Source — R25.4 / R25.5).
+   -------------------------------------------------------------------------- */
+.diag-threshold {
+  color: var(--color-text-primary);
+}
+
+.diag-threshold__source {
+  color: var(--color-text-muted);
+}
+
+/* "Above threshold" marker (extends the shared .diag-badge — R25.5). */
+.diag-above-threshold {
+  background-color: var(--color-warning-50);
+  border-color: var(--color-warning-300);
+  color: var(--color-warning-800); /* AA on warning-50 */
+  text-transform: none;
+}
+
+/* --------------------------------------------------------------------------
+   Ascending Flow_Event timeline (R29.5). Each row shows type, timestamp and
+   changed value — never actor context (R29.7).
+   -------------------------------------------------------------------------- */
+.diag-timeline {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.diag-timeline__item {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-default);
+  font-size: var(--font-size-sm);
+}
+
+.diag-timeline__item:last-child {
+  border-bottom: 0;
+}
+
+.diag-timeline__type {
+  min-width: 11rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.diag-timeline__time {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-timeline__change {
+  color: var(--color-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   Supporting Work_Item evidence list: a source link, or explicit
+   "no source link available" text when none (R29.13). Keys only, no people.
+   -------------------------------------------------------------------------- */
+.diag-evidence {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.diag-evidence__item {
+  font-size: var(--font-size-sm);
+}
+
+.diag-evidence__link {
+  color: var(--color-primary-700);
+  text-decoration: none;
+  font-weight: var(--font-weight-medium);
+}
+
+.diag-evidence__link:hover {
+  text-decoration: underline;
+}
+
+.diag-evidence__link:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.diag-evidence__id {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}

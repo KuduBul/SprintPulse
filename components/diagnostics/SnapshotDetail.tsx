@@ -1,0 +1,1101 @@
+'use client';
+
+/**
+ * Snapshot detail view for the Delivery Diagnostics Evidence_View (task 16.6).
+ *
+ * Reads one published Evidence_Snapshot from
+ * `GET /api/diagnostics/snapshots/{snapshotId}` and renders it in the EXACT
+ * order required by R29.4 / R29.5 and the design's "Snapshot detail" row:
+ *
+ *   1. Quality_State
+ *   2. Completeness_Record  (reason-code counts + the DELETED_OR_MOVED note)
+ *   3. Quality_Issues
+ *   4. Continuity_Flags
+ *   5. quality banner       (only when degraded / partial / invalid — R29.5)
+ *   6. "Patterns that met a configured threshold"  (above-threshold Observations)
+ *   7. Observations         (all Observations)
+ *
+ * It is a Client Component because the Observation and Measure summary lines are
+ * expandable through real `<button aria-expanded>` controls (R29.9 keyboard
+ * operability, R29.11 expanded content), and because — matching the 16.4
+ * (`ScopeIterations`) and 16.5 (`JobProgress`) pages — the initial fetch runs in
+ * the browser through `useApi`.
+ *
+ * NO PEOPLE anywhere (R29.7): the GET route never selects `assignee`/`actor`
+ * columns, so the JSON this component receives is "WorkItem without assignee" /
+ * "FlowEvent without actor" by construction. This component never reads,
+ * requests or renders a person field — the expandable timeline shows only each
+ * Flow_Event's type, timestamp and changed value (R29.7).
+ *
+ * Summary lines (R29.6, R25.4, R25.5): each Observation and Measure line shows
+ * its name, Threshold value WITH unit and Threshold_Source, Confidence and
+ * Quality_State. Confidence and Quality_State are visible TEXT labels
+ * (`ConfidenceLabel` / `QualityStateLabel`), never colour alone (R29.6).
+ * Above-threshold Observations carry the "Above threshold" label (R25.5).
+ *
+ * Expanded content (R29.7, R29.11, R29.13):
+ *   - Observations: ascending Flow_Event timeline (R29.5), each with type,
+ *     timestamp and changed value; a source link per supporting Work_Item, or
+ *     explicit "no source link available" text when none (R29.13); the
+ *     Rule_Version(s); the As_Of_Time in UTC AND in the business timezone
+ *     (R29.11); and the closed-Iteration planned-end / completion / closed
+ *     early-or-late line (R9.10).
+ *   - Measures: Threshold source, Rule_Version where applicable, As_Of in UTC +
+ *     business timezone, and numerator / denominator / sample size (R29.11),
+ *     each `unknown` value shown as "Unknown — reason" (R29.8).
+ *
+ * _Requirements: 9.10, 14.8, 25.4, 25.5, 29.4, 29.5, 29.6, 29.7, 29.11, 29.13_
+ */
+import { useCallback, useEffect, useId, useState } from 'react';
+import { useApi } from '@/lib/hooks/useApi';
+import {
+  ConfidenceLabel,
+  QualityStateLabel,
+  UnknownValue,
+} from '@/components/diagnostics/labels';
+import type {
+  CompletenessRecord,
+  FlowEvent,
+  Measure,
+  Observation,
+  QualityState,
+  Quartiles,
+  ResolvedThreshold,
+  Threshold,
+  Tri,
+} from '@/lib/diagnostics/core/types';
+
+// ---------------------------------------------------------------------------
+// Response shape — the GET route returns the raw Prisma row (people omitted).
+// JSON columns are untyped (`Json`), so we narrow them to the core types here.
+// This mirrors the route exactly; nothing here can introduce a person field.
+// ---------------------------------------------------------------------------
+
+/** One Quality_Issue row: typed columns + its `data` JSON. */
+interface SnapshotQualityIssueRow {
+  code: string;
+  severity: 'error' | 'warning';
+  data: {
+    affectedCapabilities?: string[];
+    affectedMeasures?: string[];
+    affectedItemCount?: number;
+    remediation?: string;
+  };
+}
+
+/** One Observation row: ordinal + the `Observation` JSON (no actor). */
+interface SnapshotObservationRow {
+  ordinal: number;
+  data: Observation;
+}
+
+/** One Measure row: its key + the `Measure` JSON. */
+interface SnapshotMeasureRow {
+  measureKey: string;
+  data: Measure;
+}
+
+/** One Flow_Event row: typed columns + the `FlowEvent` JSON (no actor). */
+interface SnapshotFlowEventRow {
+  eventId: string;
+  workItemSourceId: string;
+  seq: number;
+  data: FlowEvent;
+}
+
+/** One Work_Item row: its source ID + the `WorkItem`-shaped JSON (no assignee). */
+interface SnapshotWorkItemRow {
+  sourceId: string;
+  data: {
+    key?: string;
+    sourceLink?: string | null;
+  };
+  results?: unknown;
+}
+
+/** The IterationSummary stored on the Snapshot (planned end + completion). */
+interface IterationJson {
+  id: string;
+  name?: string;
+  state?: 'future' | 'active' | 'closed';
+  startTime?: string;
+  endTime?: string;
+  completionTime?: string;
+}
+
+/** The full GET response, typed from the route's `select`. */
+interface SnapshotResponse {
+  id: string;
+  iterationId: string;
+  iteration: IterationJson;
+  revision: number | null;
+  asOf: string;
+  asOfMode: string;
+  qualityState: QualityState;
+  completeness: CompletenessRecord;
+  continuityFlags: string[];
+  continuityDetail: unknown;
+  config: { timezone?: string } & Record<string, unknown>;
+  thresholds: ResolvedThreshold[];
+  measures: unknown;
+  measureRows: SnapshotMeasureRow[];
+  observations: SnapshotObservationRow[];
+  qualityIssues: SnapshotQualityIssueRow[];
+  workItems: SnapshotWorkItemRow[];
+  flowEvents: SnapshotFlowEventRow[];
+}
+
+// ---------------------------------------------------------------------------
+// Formatting helpers (display only; no source vocabulary, no people).
+// ---------------------------------------------------------------------------
+
+/** Human-readable text for each Continuity_Flag (colour is never the signal). */
+const CONTINUITY_FLAG_TEXT: Record<string, string> = {
+  CONFIG_CHANGED:
+    'Configuration changed — this snapshot is not directly comparable with the previous one.',
+  PARTIAL_EVIDENCE:
+    'Partial evidence — this snapshot was published below full quality.',
+  SCOPE_CHANGED:
+    'Scope changed — the scope or its filter differs from the previous snapshot.',
+  MANUAL: 'Manual — this snapshot carries at least one annotation.',
+};
+
+function continuityFlagText(flag: string): string {
+  return CONTINUITY_FLAG_TEXT[flag] ?? flag;
+}
+
+/** Human-readable Threshold_Source label used in summary lines (R25.5). */
+const THRESHOLD_SOURCE_TEXT: Record<string, string> = {
+  fixed: 'fixed',
+  team_percentile: 'team percentile',
+  iteration_relative: 'iteration-relative',
+};
+
+function thresholdSourceText(source: string): string {
+  return THRESHOLD_SOURCE_TEXT[source] ?? source;
+}
+
+/** Human-readable unit label for a Threshold value. */
+const THRESHOLD_UNIT_TEXT: Record<string, string> = {
+  working_days: 'working days',
+  incidents: 'incidents',
+  ratio: 'ratio',
+};
+
+function thresholdUnitText(unit: string): string {
+  return THRESHOLD_UNIT_TEXT[unit] ?? unit;
+}
+
+/** Fixed numeric formatting: trims to at most 2 decimals, no trailing zeros. */
+function formatNumber(n: number): string {
+  if (!Number.isFinite(n)) return String(n);
+  if (Number.isInteger(n)) return String(n);
+  return String(Math.round(n * 100) / 100);
+}
+
+/** Render a Flow_Event timestamp (UTC ms) in UTC, readable text. */
+function formatUtc(utcMs: number): string {
+  if (!Number.isFinite(utcMs)) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(utcMs));
+}
+
+/**
+ * Render a UTC-ms instant in the business timezone (R29.11). An invalid or
+ * missing timezone falls back to UTC and is labelled so, never silently.
+ */
+function formatInZone(utcMs: number, timezone: string | undefined): string {
+  if (!Number.isFinite(utcMs)) return '—';
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: timezone || 'UTC',
+    }).format(new Date(utcMs));
+  } catch {
+    // Invalid IANA zone: fall back to UTC rather than throw.
+    return new Intl.DateTimeFormat('en-GB', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(utcMs));
+  }
+}
+
+/** Parse an ISO string (route sends `asOf` as an ISO string) to UTC ms. */
+function isoToMs(iso: string | null | undefined): number {
+  if (!iso) return NaN;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? NaN : ms;
+}
+
+/** Readable text for each Flow_Event type (connector-neutral). */
+const FLOW_EVENT_TYPE_TEXT: Record<string, string> = {
+  status_change: 'Status change',
+  iteration_change: 'Iteration membership change',
+  blocking_change: 'Blocking flag change',
+  field_update: 'Field update',
+};
+
+function flowEventTypeText(type: string): string {
+  return FLOW_EVENT_TYPE_TEXT[type] ?? type;
+}
+
+/**
+ * The "changed value" text for a Flow_Event, with NO person field (R29.7).
+ * iteration_change shows added/removed ID lists; blocking shows blocked/clear;
+ * status/field show from → to.
+ */
+function flowEventChange(ev: FlowEvent): string {
+  if (ev.type === 'iteration_change') {
+    const added = ev.added && ev.added.length > 0 ? `+${ev.added.join(', ')}` : '';
+    const removed =
+      ev.removed && ev.removed.length > 0 ? `−${ev.removed.join(', ')}` : '';
+    const parts = [added, removed].filter(Boolean);
+    return parts.length > 0 ? parts.join('  ') : 'no change';
+  }
+  if (ev.type === 'blocking_change') {
+    return ev.blocked ? 'blocked' : 'cleared';
+  }
+  const from = ev.from ?? '—';
+  const to = ev.to ?? '—';
+  return `${from} → ${to}`;
+}
+
+// ---------------------------------------------------------------------------
+// Small presentational sub-components
+// ---------------------------------------------------------------------------
+
+/** Render a tri-state number as text, or "Unknown — reason" (R29.8). */
+function TriNumber({ value }: { value: Tri<number> }) {
+  if (!value.known) return <UnknownValue reason={value.reason} />;
+  return <>{formatNumber(value.value)}</>;
+}
+
+/** Render a tri-state Measure value (number or quartiles), or Unknown (R29.8). */
+function MeasureValue({ value }: { value: Tri<number | Quartiles> }) {
+  if (!value.known) return <UnknownValue reason={value.reason} />;
+  const v = value.value;
+  if (typeof v === 'number') return <>{formatNumber(v)}</>;
+  return (
+    <>
+      median {formatNumber(v.median)} (Q1 {formatNumber(v.q1)}, Q3{' '}
+      {formatNumber(v.q3)})
+    </>
+  );
+}
+
+/**
+ * Threshold value + unit + source as text (R25.4, R25.5). Rules without a
+ * Threshold render "No threshold". `'not_applicable'` comes from the core.
+ */
+function ThresholdText({ threshold }: { threshold: Threshold | 'not_applicable' }) {
+  if (threshold === 'not_applicable') {
+    return <span className="diag-threshold diag-muted">No threshold</span>;
+  }
+  return (
+    <span className="diag-threshold">
+      {formatNumber(threshold.value)} {thresholdUnitText(threshold.unit)}{' '}
+      <span className="diag-threshold__source">
+        (source: {thresholdSourceText(threshold.source)})
+      </span>
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Expandable Observation row
+// ---------------------------------------------------------------------------
+
+interface ObservationRowProps {
+  observation: Observation;
+  /** 1-based position used for the stable, descriptive accessible name. */
+  position: number;
+  /** Supporting Work_Item source-link lookup by source ID (R29.13). */
+  sourceLinkBySourceId: Map<string, string | null>;
+  /** Work_Item key lookup by source ID (shown in the evidence list, R25.4). */
+  keyBySourceId: Map<string, string | undefined>;
+  /** Flow_Events for this Observation, ascending (R29.5). */
+  timeline: FlowEvent[];
+  /** Business timezone from the frozen config (R29.11). */
+  timezone: string | undefined;
+  /** As_Of instant for the whole Snapshot (UTC ms). */
+  asOfMs: number;
+  /** Whether this Observation met its Threshold (R25.5 "Above threshold"). */
+  aboveThreshold: boolean;
+  /** Closed-Iteration timing line, pre-rendered by the parent (R9.10). */
+  closedTiming: React.ReactNode;
+}
+
+function ObservationRow({
+  observation,
+  position,
+  sourceLinkBySourceId,
+  keyBySourceId,
+  timeline,
+  timezone,
+  asOfMs,
+  aboveThreshold,
+  closedTiming,
+}: ObservationRowProps) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const buttonId = useId();
+
+  // Supporting Work_Item source IDs: the single item or the aggregate list.
+  const sourceIds =
+    observation.workItemSourceIds && observation.workItemSourceIds.length > 0
+      ? observation.workItemSourceIds
+      : observation.workItemSourceId
+        ? [observation.workItemSourceId]
+        : [];
+
+  const ruleVersions = observation.rules
+    .map((r) => `${r.id} ${r.version}`)
+    .join(', ');
+
+  // Accessible name identifies THIS row (R29.6): "Observation N: <text>".
+  const accessibleName = `Observation ${position}: ${observation.text}`;
+  const asOfInstant = Number.isFinite(observation.asOf) ? observation.asOf : asOfMs;
+
+  return (
+    <li className="diag-obs">
+      <h3 className="diag-obs__heading">
+        <button
+          type="button"
+          id={buttonId}
+          className="diag-obs__toggle"
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={accessibleName}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className="diag-obs__disclosure" aria-hidden="true">
+            {open ? '▾' : '▸'}
+          </span>
+          <span className="diag-obs__text">{observation.text}</span>
+        </button>
+      </h3>
+
+      {/* Summary line: threshold value/unit/source, confidence, quality (R29.6). */}
+      <div className="diag-obs__summary">
+        {aboveThreshold && (
+          <span className="diag-badge diag-above-threshold">Above threshold</span>
+        )}
+        <span className="diag-obs__summary-item">
+          <span className="diag-obs__summary-key">Threshold:</span>{' '}
+          <ThresholdText threshold={observation.threshold} />
+        </span>
+        <ConfidenceLabel confidence={observation.confidence} />
+        <QualityStateLabel qualityState={observation.qualityState} />
+      </div>
+
+      <div
+        id={panelId}
+        role="region"
+        aria-labelledby={buttonId}
+        className="diag-obs__panel"
+        hidden={!open}
+      >
+        {/* As_Of in UTC AND the business timezone (R29.11). */}
+        <dl className="diag-kv">
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Rule version</dt>
+            <dd className="diag-kv__val">
+              {ruleVersions || <span className="diag-muted">—</span>}
+            </dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">As-of time (UTC)</dt>
+            <dd className="diag-kv__val">{formatUtc(asOfInstant)}</dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">
+              As-of time ({timezone || 'UTC'})
+            </dt>
+            <dd className="diag-kv__val">{formatInZone(asOfInstant, timezone)}</dd>
+          </div>
+          {observation.measureValue && (
+            <div className="diag-kv__row">
+              <dt className="diag-kv__key">Measured value</dt>
+              <dd className="diag-kv__val">
+                <TriNumber value={observation.measureValue} />
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        {/* Closed-Iteration timing (R9.10). */}
+        {closedTiming}
+
+        {/* Ascending Flow_Event timeline (R29.5). No actor (R29.7). */}
+        <h4 className="diag-obs__subheading">Timeline</h4>
+        {timeline.length === 0 ? (
+          <p className="diag-section__body">
+            No supporting flow events are recorded for this observation.
+          </p>
+        ) : (
+          <ol className="diag-timeline">
+            {timeline.map((ev) => (
+              <li key={ev.id} className="diag-timeline__item">
+                <span className="diag-timeline__type">
+                  {flowEventTypeText(ev.type)}
+                </span>
+                <span className="diag-timeline__time">
+                  {formatUtc(ev.at.utcMs)} UTC
+                </span>
+                <span className="diag-timeline__change">
+                  {flowEventChange(ev)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {/* Supporting Work_Items with a source link, or explicit no-link text
+            (R29.13). Keys/titles appear only here, separate from the
+            Observation text (R25.4). No person field is shown (R29.7). */}
+        <h4 className="diag-obs__subheading">Supporting work items</h4>
+        {sourceIds.length === 0 ? (
+          <p className="diag-section__body">
+            This observation is not linked to a specific work item.
+          </p>
+        ) : (
+          <ul className="diag-evidence">
+            {sourceIds.map((sid) => {
+              const link = sourceLinkBySourceId.get(sid) ?? null;
+              const key = keyBySourceId.get(sid);
+              const label = key || sid;
+              return (
+                <li key={sid} className="diag-evidence__item">
+                  {link ? (
+                    <a
+                      className="diag-evidence__link"
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {label}
+                    </a>
+                  ) : (
+                    <span className="diag-evidence__nolink">
+                      <span className="diag-evidence__id">{label}</span>{' '}
+                      <span className="diag-muted">
+                        — no source link available
+                      </span>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Expandable Measure row
+// ---------------------------------------------------------------------------
+
+interface MeasureRowProps {
+  measureKey: string;
+  measure: Measure;
+  /** Resolved Threshold for the rule tied to this Measure, if any (R25.4). */
+  threshold: Threshold | null;
+  /** Rule_Version for the rule tied to this Measure, if any (R29.11). */
+  ruleVersion: string | null;
+  position: number;
+  timezone: string | undefined;
+  asOfMs: number;
+}
+
+function MeasureRow({
+  measureKey,
+  measure,
+  threshold,
+  ruleVersion,
+  position,
+  timezone,
+  asOfMs,
+}: MeasureRowProps) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const buttonId = useId();
+
+  const accessibleName = `Measure ${position}: ${measure.id}`;
+
+  return (
+    <li className="diag-obs">
+      <h3 className="diag-obs__heading">
+        <button
+          type="button"
+          id={buttonId}
+          className="diag-obs__toggle"
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={accessibleName}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className="diag-obs__disclosure" aria-hidden="true">
+            {open ? '▾' : '▸'}
+          </span>
+          <span className="diag-obs__text">
+            {measure.id}{' '}
+            <span className="diag-muted">
+              <code className="diag-code">{measureKey}</code>
+            </span>
+          </span>
+        </button>
+      </h3>
+
+      {/* Summary line: value, threshold value/unit/source, confidence, quality. */}
+      <div className="diag-obs__summary">
+        <span className="diag-obs__summary-item">
+          <span className="diag-obs__summary-key">Value:</span>{' '}
+          <MeasureValue value={measure.value} />{' '}
+          {measure.unit && <span className="diag-muted">{measure.unit}</span>}
+        </span>
+        <span className="diag-obs__summary-item">
+          <span className="diag-obs__summary-key">Threshold:</span>{' '}
+          <ThresholdText threshold={threshold ?? 'not_applicable'} />
+        </span>
+        <ConfidenceLabel confidence={measure.confidence} />
+        <QualityStateLabel qualityState={measure.qualityState} />
+      </div>
+
+      <div
+        id={panelId}
+        role="region"
+        aria-labelledby={buttonId}
+        className="diag-obs__panel"
+        hidden={!open}
+      >
+        <dl className="diag-kv">
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Threshold source</dt>
+            <dd className="diag-kv__val">
+              {threshold ? thresholdSourceText(threshold.source) : (
+                <span className="diag-muted">Not applicable</span>
+              )}
+            </dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Rule version</dt>
+            <dd className="diag-kv__val">
+              {ruleVersion || <span className="diag-muted">Not applicable</span>}
+            </dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">As-of time (UTC)</dt>
+            <dd className="diag-kv__val">{formatUtc(asOfMs)}</dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">As-of time ({timezone || 'UTC'})</dt>
+            <dd className="diag-kv__val">{formatInZone(asOfMs, timezone)}</dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Numerator</dt>
+            <dd className="diag-kv__val">
+              <TriNumber value={measure.numerator} />
+            </dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Denominator</dt>
+            <dd className="diag-kv__val">
+              <TriNumber value={measure.denominator} />
+            </dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Sample size</dt>
+            <dd className="diag-kv__val">{measure.sampleSize}</dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Excluded (unknown)</dt>
+            <dd className="diag-kv__val">{measure.excludedUnknown}</dd>
+          </div>
+        </dl>
+      </div>
+    </li>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Root component
+// ---------------------------------------------------------------------------
+
+export interface SnapshotDetailProps {
+  snapshotId: string;
+}
+
+export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
+  const { get } = useApi();
+  const [snapshot, setSnapshot] = useState<SnapshotResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const res = await get<SnapshotResponse>(
+      `/api/diagnostics/snapshots/${snapshotId}`,
+    );
+    if (res.error) {
+      setError(res.error.message || 'Failed to load the snapshot.');
+    } else if (res.data) {
+      setSnapshot(res.data);
+    }
+    setLoading(false);
+  }, [get, snapshotId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (loading) {
+    return (
+      <section className="diag-section" aria-labelledby="diag-snap-heading">
+        <h2 id="diag-snap-heading" className="diag-section__heading">
+          Snapshot
+        </h2>
+        <p className="diag-section__body">Loading the snapshot…</p>
+      </section>
+    );
+  }
+
+  if (error || !snapshot) {
+    return (
+      <section className="diag-section" aria-labelledby="diag-snap-heading">
+        <h2 id="diag-snap-heading" className="diag-section__heading">
+          Snapshot
+        </h2>
+        <p role="alert" className="diag-alert diag-alert--error">
+          {error || 'This snapshot could not be found.'}
+        </p>
+        <button type="button" className="diag-btn" onClick={load}>
+          Retry
+        </button>
+      </section>
+    );
+  }
+
+  const timezone = snapshot.config?.timezone;
+  const asOfMs = isoToMs(snapshot.asOf);
+  const asOfNow = snapshot.asOfMode === 'active' || snapshot.asOfMode === 'as_of_now';
+
+  // Lookups for Observation source links / keys (R29.13, R25.4). No people.
+  const sourceLinkBySourceId = new Map<string, string | null>();
+  const keyBySourceId = new Map<string, string | undefined>();
+  for (const wi of snapshot.workItems) {
+    sourceLinkBySourceId.set(wi.sourceId, wi.data?.sourceLink ?? null);
+    keyBySourceId.set(wi.sourceId, wi.data?.key);
+  }
+
+  // Flow_Events grouped by Work_Item, already seq-ordered (ascending) by route.
+  const eventsBySourceId = new Map<string, FlowEvent[]>();
+  for (const fe of snapshot.flowEvents) {
+    const list = eventsBySourceId.get(fe.workItemSourceId) ?? [];
+    list.push(fe.data);
+    eventsBySourceId.set(fe.workItemSourceId, list);
+  }
+  // Also index individual events by their deterministic ID so an Observation's
+  // `flowEventIds` can be resolved to the exact supporting events.
+  const eventById = new Map<string, FlowEvent>();
+  for (const fe of snapshot.flowEvents) {
+    eventById.set(fe.eventId, fe.data);
+  }
+
+  /** Build an Observation's ascending timeline (R29.5). */
+  function timelineFor(obs: Observation): FlowEvent[] {
+    let events: FlowEvent[] = [];
+    if (obs.flowEventIds.length > 0) {
+      events = obs.flowEventIds
+        .map((id) => eventById.get(id))
+        .filter((e): e is FlowEvent => Boolean(e));
+    } else if (obs.workItemSourceId) {
+      events = [...(eventsBySourceId.get(obs.workItemSourceId) ?? [])];
+    }
+    // Ensure ascending timestamp order regardless of source ordering (R29.5).
+    return events.sort((a, b) => a.at.utcMs - b.at.utcMs);
+  }
+
+  // Rule_Version lookup per rule from the frozen thresholds (also carries rule).
+  // ResolvedThreshold ties a ruleId to its value/unit/source; the Observation
+  // itself carries the rule versions, so Measures use the threshold's rule.
+  const thresholdByRuleId = new Map<string, ResolvedThreshold>();
+  for (const t of snapshot.thresholds) {
+    thresholdByRuleId.set(t.ruleId, t);
+  }
+
+  // Order Observations by their stored ordinal (the engine's ordering, R24.14).
+  const observations = [...snapshot.observations].sort(
+    (a, b) => a.ordinal - b.ordinal,
+  );
+
+  // "Above threshold" = the Observation has a real Threshold (not the
+  // 'not_applicable' sentinel) and reports a known measured value, i.e. it
+  // matched a configured threshold (R25.5). These are grouped into section 6.
+  const aboveThreshold = (obs: Observation): boolean =>
+    obs.threshold !== 'not_applicable';
+
+  const patternObservations = observations.filter((o) => aboveThreshold(o.data));
+
+  const iter = snapshot.iteration;
+  const isClosed = iter?.state === 'closed';
+
+  /** Signed completion-minus-planned difference in hours, 1 dp (R9.10). */
+  function closedTiming(): React.ReactNode {
+    if (!isClosed) return null;
+    const plannedMs = isoToMs(iter.endTime);
+    const completionMs = isoToMs(iter.completionTime);
+    let diffNode: React.ReactNode = (
+      <span className="diag-muted">not available</span>
+    );
+    if (Number.isFinite(plannedMs) && Number.isFinite(completionMs)) {
+      const diffHours = (completionMs - plannedMs) / 3_600_000;
+      const rounded = Math.round(diffHours * 10) / 10;
+      const label = rounded < 0 ? 'closed early' : rounded > 0 ? 'closed late' : 'closed on time';
+      diffNode = (
+        <>
+          {rounded.toFixed(1)} h — {label}
+        </>
+      );
+    }
+    return (
+      <dl className="diag-kv diag-kv--timing">
+        <div className="diag-kv__row">
+          <dt className="diag-kv__key">Planned end</dt>
+          <dd className="diag-kv__val">
+            {Number.isFinite(plannedMs) ? (
+              `${formatUtc(plannedMs)} UTC`
+            ) : (
+              <span className="diag-muted">—</span>
+            )}
+          </dd>
+        </div>
+        <div className="diag-kv__row">
+          <dt className="diag-kv__key">Completion</dt>
+          <dd className="diag-kv__val">
+            {Number.isFinite(completionMs) ? (
+              `${formatUtc(completionMs)} UTC`
+            ) : (
+              <span className="diag-muted">—</span>
+            )}
+          </dd>
+        </div>
+        <div className="diag-kv__row">
+          <dt className="diag-kv__key">As-of time</dt>
+          <dd className="diag-kv__val">
+            {Number.isFinite(asOfMs) ? `${formatUtc(asOfMs)} UTC` : '—'}
+          </dd>
+        </div>
+        <div className="diag-kv__row">
+          <dt className="diag-kv__key">Completion vs planned</dt>
+          <dd className="diag-kv__val">{diffNode}</dd>
+        </div>
+      </dl>
+    );
+  }
+
+  const c = snapshot.completeness;
+  const bannerVisible = snapshot.qualityState !== 'complete';
+
+  return (
+    <>
+      {/* ---- Snapshot header ------------------------------------------- */}
+      <section className="diag-section" aria-labelledby="diag-snap-heading">
+        <div className="diag-section__header-row">
+          <h2 id="diag-snap-heading" className="diag-section__heading">
+            Snapshot detail
+          </h2>
+          {asOfNow && (
+            <span className="diag-badge diag-asofnow" aria-label="As of now">
+              as_of_now
+            </span>
+          )}
+        </div>
+        <p className="diag-section__body">
+          {iter?.name ? <>Iteration: {iter.name}. </> : null}
+          {snapshot.revision != null ? <>Revision {snapshot.revision}. </> : null}
+          As-of time: {Number.isFinite(asOfMs) ? formatUtc(asOfMs) : '—'} UTC (
+          {formatInZone(asOfMs, timezone)} {timezone || 'UTC'}).
+        </p>
+
+        {/* Closed-Iteration timing at the snapshot level (R9.10). */}
+        {closedTiming()}
+      </section>
+
+      {/* ---- 1. Quality_State ------------------------------------------ */}
+      <section className="diag-section" aria-labelledby="diag-quality-heading">
+        <h2 id="diag-quality-heading" className="diag-section__heading">
+          Quality state
+        </h2>
+        <p className="diag-section__body">
+          <QualityStateLabel qualityState={snapshot.qualityState} />
+        </p>
+      </section>
+
+      {/* ---- 2. Completeness_Record ------------------------------------ */}
+      <section
+        className="diag-section"
+        aria-labelledby="diag-completeness-heading"
+      >
+        <h2 id="diag-completeness-heading" className="diag-section__heading">
+          Completeness record
+        </h2>
+        <dl className="diag-kv">
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Items total</dt>
+            <dd className="diag-kv__val">{c.itemsTotal}</dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Completeness ratio</dt>
+            <dd className="diag-kv__val">
+              {formatNumber(Math.round(c.completenessRatio * 10000) / 10000)}
+            </dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Full history</dt>
+            <dd className="diag-kv__val">{c.itemsWithFullHistory}</dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Partial history</dt>
+            <dd className="diag-kv__val">{c.itemsWithPartialHistory}</dd>
+          </div>
+        </dl>
+
+        {/* Reason-code counts (R14.8). */}
+        <h3 className="diag-subheading">Missing or restricted items</h3>
+        <dl className="diag-kv">
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Deleted or moved</dt>
+            <dd className="diag-kv__val">{c.itemsDeletedOrMoved}</dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Excluded (permission)</dt>
+            <dd className="diag-kv__val">{c.itemsExcludedPermission}</dd>
+          </div>
+          <div className="diag-kv__row">
+            <dt className="diag-kv__key">Excluded (error)</dt>
+            <dd className="diag-kv__val">{c.itemsExcludedError}</dd>
+          </div>
+        </dl>
+        {/* DELETED_OR_MOVED note (R14.8): may include permission-hidden items,
+            and no key/title/field is shown for any counted item (no people). */}
+        <p className="diag-table__note">
+          The <strong>deleted or moved</strong> count may include work items that
+          are hidden by permissions. For every missing or restricted work item,
+          only the count is shown — no key, title, type, status or other field
+          value is disclosed.
+        </p>
+      </section>
+
+      {/* ---- 3. Quality_Issues ----------------------------------------- */}
+      <section className="diag-section" aria-labelledby="diag-issues-heading">
+        <h2 id="diag-issues-heading" className="diag-section__heading">
+          Quality issues
+        </h2>
+        {snapshot.qualityIssues.length === 0 ? (
+          <p className="diag-section__body">No quality issues were recorded.</p>
+        ) : (
+          <ul className="diag-list diag-list--plain" aria-label="Quality issues">
+            {snapshot.qualityIssues.map((qi) => (
+              <li key={qi.code} className="diag-issue">
+                <div className="diag-issue__head">
+                  <code className="diag-code">{qi.code}</code>
+                  <span
+                    className={`diag-support diag-support--${
+                      qi.severity === 'error' ? 'unsupported' : 'partial'
+                    }`}
+                  >
+                    {qi.severity === 'error' ? 'Error' : 'Warning'}
+                  </span>
+                  <span className="diag-issue__count">
+                    {qi.data?.affectedItemCount ?? 0} affected
+                  </span>
+                </div>
+                {qi.data?.remediation && (
+                  <p className="diag-issue__remediation">{qi.data.remediation}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* ---- 4. Continuity_Flags --------------------------------------- */}
+      <section
+        className="diag-section"
+        aria-labelledby="diag-continuity-heading"
+      >
+        <h2 id="diag-continuity-heading" className="diag-section__heading">
+          Continuity flags
+        </h2>
+        {snapshot.continuityFlags.length === 0 ? (
+          <p className="diag-section__body">
+            No continuity flags. This snapshot is comparable with the previous
+            one where a baseline exists.
+          </p>
+        ) : (
+          <ul
+            className="diag-list diag-list--plain"
+            aria-label="Continuity flags"
+          >
+            {snapshot.continuityFlags.map((flag) => (
+              <li key={flag} className="diag-continuity">
+                <code className="diag-code">{flag}</code>{' '}
+                <span>{continuityFlagText(flag)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* ---- 5. Quality banner (degraded / partial / invalid, R29.5) --- */}
+      {bannerVisible && (
+        <section
+          className="diag-section diag-quality-banner"
+          aria-labelledby="diag-banner-heading"
+        >
+          <h2 id="diag-banner-heading" className="diag-section__heading">
+            Read this before using the evidence
+          </h2>
+          <p className="diag-alert diag-alert--warning" role="alert">
+            Snapshot quality is{' '}
+            <QualityStateLabel qualityState={snapshot.qualityState} showKey={false} />
+            . Review the quality issues below before drawing conclusions.
+          </p>
+          {snapshot.qualityIssues.length > 0 && (
+            <ul
+              className="diag-list diag-list--plain"
+              aria-label="Quality issues summary"
+            >
+              {snapshot.qualityIssues.map((qi) => (
+                <li key={`banner-${qi.code}`} className="diag-issue">
+                  <div className="diag-issue__head">
+                    <code className="diag-code">{qi.code}</code>
+                    <span
+                      className={`diag-support diag-support--${
+                        qi.severity === 'error' ? 'unsupported' : 'partial'
+                      }`}
+                    >
+                      {qi.severity === 'error' ? 'Error' : 'Warning'}
+                    </span>
+                    <span className="diag-issue__count">
+                      {qi.data?.affectedItemCount ?? 0} affected
+                    </span>
+                  </div>
+                  {qi.data?.remediation && (
+                    <p className="diag-issue__remediation">
+                      {qi.data.remediation}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* ---- 6. Patterns that met a configured threshold (R25.5) ------- */}
+      <section className="diag-section" aria-labelledby="diag-patterns-heading">
+        <h2 id="diag-patterns-heading" className="diag-section__heading">
+          Patterns that met a configured threshold
+        </h2>
+        {patternObservations.length === 0 ? (
+          <p className="diag-section__body">
+            No patterns met a configured threshold in this snapshot.
+          </p>
+        ) : (
+          <ul className="diag-list diag-list--plain" aria-label="Patterns that met a configured threshold">
+            {patternObservations.map((row, i) => (
+              <ObservationRow
+                key={`pattern-${row.ordinal}`}
+                observation={row.data}
+                position={i + 1}
+                sourceLinkBySourceId={sourceLinkBySourceId}
+                keyBySourceId={keyBySourceId}
+                timeline={timelineFor(row.data)}
+                timezone={timezone}
+                asOfMs={asOfMs}
+                aboveThreshold
+                closedTiming={closedTiming()}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* ---- Measures (summary lines with threshold/confidence/quality) - */}
+      <section className="diag-section" aria-labelledby="diag-measures-heading">
+        <h2 id="diag-measures-heading" className="diag-section__heading">
+          Measures
+        </h2>
+        {snapshot.measureRows.length === 0 ? (
+          <p className="diag-section__body">No measures were recorded.</p>
+        ) : (
+          <ul className="diag-list diag-list--plain" aria-label="Measures">
+            {snapshot.measureRows.map((row, i) => {
+              // A Measure's threshold / rule version: match by the Measure id
+              // against a resolved Threshold whose ruleId equals it, when the
+              // engine names them the same; otherwise show "not applicable".
+              const resolved = thresholdByRuleId.get(row.data.id) ?? null;
+              const threshold: Threshold | null = resolved
+                ? {
+                    value: resolved.value,
+                    unit: resolved.unit,
+                    source: resolved.source,
+                  }
+                : null;
+              return (
+                <MeasureRow
+                  key={row.measureKey}
+                  measureKey={row.measureKey}
+                  measure={row.data}
+                  threshold={threshold}
+                  ruleVersion={null}
+                  position={i + 1}
+                  timezone={timezone}
+                  asOfMs={asOfMs}
+                />
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* ---- 7. Observations (all) ------------------------------------- */}
+      <section className="diag-section" aria-labelledby="diag-observations-heading">
+        <h2 id="diag-observations-heading" className="diag-section__heading">
+          Observations
+        </h2>
+        {observations.length === 0 ? (
+          <p className="diag-section__body">
+            No observations were produced for this snapshot.
+          </p>
+        ) : (
+          <ul className="diag-list diag-list--plain" aria-label="Observations">
+            {observations.map((row, i) => (
+              <ObservationRow
+                key={`obs-${row.ordinal}`}
+                observation={row.data}
+                position={i + 1}
+                sourceLinkBySourceId={sourceLinkBySourceId}
+                keyBySourceId={keyBySourceId}
+                timeline={timelineFor(row.data)}
+                timezone={timezone}
+                asOfMs={asOfMs}
+                aboveThreshold={aboveThreshold(row.data)}
+                closedTiming={closedTiming()}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

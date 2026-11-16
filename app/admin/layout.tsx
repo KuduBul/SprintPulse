@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/lib/hooks/useAuth';
 import { AuthForm } from '@/components/auth/AuthForm';
+import { DIAGNOSTICS_ENABLED } from '@/lib/diagnostics/flag';
 import Link from 'next/link';
 
 export default function AdminLayout({
@@ -103,6 +104,26 @@ export default function AdminLayout({
           >
             Profile
           </Link>
+          {/*
+            Delivery Diagnostics nav entry. Rendered only when the
+            Diagnostics_Flag is enabled; with the flag off, no navigation entry,
+            link or page content for Delivery Diagnostics appears anywhere,
+            including the admin dashboard and help (Requirement 1.3). This
+            mirrors how the retro feature hides its UI behind RETRO_ENABLED.
+          */}
+          {DIAGNOSTICS_ENABLED && (
+            <Link
+              href="/admin/diagnostics"
+              style={{
+                color: 'var(--color-text-secondary)',
+                textDecoration: 'none',
+                fontWeight: 'var(--font-weight-medium)',
+                fontSize: 'var(--font-size-sm)',
+              }}
+            >
+              Diagnostics
+            </Link>
+          )}
           <Link
             href="/help/facilitator"
             style={{
@@ -114,6 +135,20 @@ export default function AdminLayout({
           >
             Help
           </Link>
+          {/* Diagnostics help entry — also gated by the flag (Requirement 1.3). */}
+          {DIAGNOSTICS_ENABLED && (
+            <Link
+              href="/help/diagnostics"
+              style={{
+                color: 'var(--color-text-secondary)',
+                textDecoration: 'none',
+                fontWeight: 'var(--font-weight-medium)',
+                fontSize: 'var(--font-size-sm)',
+              }}
+            >
+              Diagnostics Help
+            </Link>
+          )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
           <span

@@ -453,23 +453,23 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - Dev DB: concurrent lease claims yield one winner; concurrent refresh requests create one job; publish is atomic and staged rows stay invisible; published rows reject writes
     - _Requirements: 11.1, 11.4, 27.2, 27.5, 27.7_
 
-- [ ] 16. Minimal Evidence_View
-  - [ ] 16.1 Add the diagnostics admin shell
+- [x] 16. Minimal Evidence_View
+  - [x] 16.1 Add the diagnostics admin shell
     - `app/admin/diagnostics/layout.tsx` (`notFound()` when flag off, `dynamic = 'force-dynamic'`), nav entry in the admin dashboard and help only when `DIAGNOSTICS_ENABLED`, `components/diagnostics/diagnostics.css` with existing tokens, shared `UnknownValue` rendering ("Unknown — reason") and text labels for Confidence and Quality_State
     - _Requirements: 1.3, 1.6, 29.1, 29.6, 29.8, 29.9_
   - [ ]* 16.2 Write property test for unknown rendering
     - **Property 90: Unknown values render as text**
     - **Validates: Requirements 29.8**
-  - [ ] 16.3 Build connections and connection detail pages
+  - [x] 16.3 Build connections and connection detail pages
     - List with status text and accessible `prototype` label, create API-token connection, revoke, health check with remediation, capability table with text support levels, scope picker linking to a Team (reuse `TeamSelector`)
     - _Requirements: 4.3, 5.7, 5.8, 7.2, 29.1_
-  - [ ] 16.4 Build a minimal mapping step and the scope page
+  - [x] 16.4 Build a minimal mapping step and the scope page
     - Mapping page that shows the default proposal and saves it as version 1 (full editor in Milestone 3); scope page with Iteration list (multiple active shown separately), optional As_Of override, refresh and re-pull
     - _Requirements: 6.3, 6.7, 7.8, 9.11, 27.9, 29.1_
-  - [ ] 16.5 Build the job progress page
+  - [x] 16.5 Build the job progress page
     - Step loop (next call after 250 ms or at `resumeAt`, stop on terminal), `GET` poll every 3 s, wait countdown, phase / pages / items, request counts table with total, failure state with last phase, pages and reason, polite live region for phase changes and final state, note on closed-tab behaviour
     - _Requirements: 11.6, 12.6, 12.13, 29.3, 29.9, 29.12_
-  - [ ] 16.6 Build the snapshot detail page
+  - [x] 16.6 Build the snapshot detail page
     - Order: Quality_State → Completeness_Record (reason-code counts, DELETED_OR_MOVED note) → Quality_Issues → Continuity_Flags → quality banner → "Patterns that met a configured threshold" → Observations; summary lines with Threshold value, unit, source, Confidence, Quality_State; `<button aria-expanded>` rows with ascending timeline, source links or "no source link available", Rule_Version, As_Of_Time in UTC and business timezone, planned end / completion / closed early or late
     - _Requirements: 9.10, 14.8, 25.4, 25.5, 29.4, 29.5, 29.6, 29.7, 29.11, 29.13_
   - [ ]* 16.7 Write component tests for the minimal Evidence_View
