@@ -66,6 +66,38 @@ Production migrations are deliberately **not** automated here. When a feature is
 ready to ship, apply the same, reviewed SQL to the production database as an
 explicit, intentional step — never as a side effect of local development.
 
+## `CRON_SECRET` (retention purge)
+
+`CRON_SECRET` authorises the daily Vercel Cron `GET` on `/api/system/purge`.
+The route fails closed:
+
+- **Unset** → the scheduled `GET` returns **500** and nothing is purged.
+- **Wrong** → the `GET` returns **401**.
+
+| | Where it is set |
+|---|---|
+| Production | Vercel project → Environment Variables, set by the owner. Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically on cron calls. |
+| Local | `.env.local`, for testing only. |
+
+Never commit it. Generate a strong value with:
+
+```bash
+openssl rand -base64 32
+```
+
+### Dry run before the first purge
+
+```bash
+npm run purge:dry-run              # DEV database (.env.local), default
+npm run purge:dry-run -- --prod    # PRODUCTION (.env) — owner action only
+```
+
+The dry run is count-only: no deletes, no audit entry.
+
+> ⚠️ The **first production run permanently deletes all eligible data that has
+> accumulated** since retention last ran. Run the `--prod` dry run first and
+> review the counts before setting `CRON_SECRET` in Vercel.
+
 ## Production-safety guarantees in place
 
 - `.env` and `.env.local` are git-ignored; no DB credentials are committed.

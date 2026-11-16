@@ -19,6 +19,21 @@
 # Optional (have in-app defaults):
 #   RETENTION_RESPONSES_DAYS, RETENTION_AUDIT_DAYS, POLL_INTERVAL_MS
 #
+# Delivery Diagnostics (server-only, read by lib/diagnostics/env.ts; names
+# only, never commit values). Not pushed by this script; add deliberately.
+#   Feature flag: NEXT_PUBLIC_DIAGNOSTICS_ENABLED (exactly "true" to enable)
+#   Required when enabled: DIAGNOSTICS_VAULT_KEYS, DIAGNOSTICS_VAULT_ACTIVE_KID,
+#     DIAGNOSTICS_PSEUDONYM_KEY
+#   API-token prototype (dev only): DIAGNOSTICS_API_TOKEN_MODE,
+#     DIAGNOSTICS_JIRA_SITE_URL, DIAGNOSTICS_JIRA_EMAIL, DIAGNOSTICS_JIRA_API_TOKEN
+#   Optional (in-app defaults): DIAGNOSTICS_RATE_TENANT_PER_HOUR,
+#     DIAGNOSTICS_RATE_TENANT_PER_SECOND, DIAGNOSTICS_RATE_APP_RESERVE_FRACTION,
+#     DIAGNOSTICS_BACKOFF_BASE_MS, DIAGNOSTICS_BACKOFF_MAX_MS,
+#     DIAGNOSTICS_BACKOFF_MAX_ATTEMPTS, DIAGNOSTICS_STEP_BUDGET_SECONDS,
+#     DIAGNOSTICS_LEASE_SECONDS, DIAGNOSTICS_FUNCTION_MAX_SECONDS,
+#     DIAGNOSTICS_JOB_MAX_STEP_ATTEMPTS, DIAGNOSTICS_JOB_MAX_MINUTES,
+#     DIAGNOSTICS_SWEEP_MAX_JOBS, DIAGNOSTICS_SUPPLEMENTARY_MAX_ITEMS
+#
 # NOTE: ADMIN_SECRET is intentionally omitted — it is obsolete (replaced by
 # Supabase Auth) and is no longer read by any application code.
 
