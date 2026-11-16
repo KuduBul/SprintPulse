@@ -421,23 +421,23 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - Concurrent `acquire` calls against the dev DB never exceed the limit
     - _Requirements: 12.11_
 
-- [ ] 15. Extraction job runner, staging and atomic publish
-  - [ ] 15.1 Implement `snapshotService.requestRefresh`
+- [x] 15. Extraction job runner, staging and atomic publish
+  - [x] 15.1 Implement `snapshotService.requestRefresh`
     - Single-Iteration validation, As_Of_Time resolution (`AS_OF_OUT_OF_RANGE`, `ITERATION_REQUIRED`), idempotency hash, `INSERT … ON CONFLICT DO NOTHING` then `SELECT`, return existing published snapshot unless `repull`; audit refresh / re-pull; no source request
     - _Requirements: 11.1, 9.1, 9.2, 9.3, 9.11, 27.7, 27.8, 27.9, 32.1_
-  - [ ] 15.2 Implement `extractionJobRunner` lease and step control
+  - [x] 15.2 Implement `extractionJobRunner` lease and step control
     - Conditional lease claim SQL with tenant filter, step budget loop, `stepAttempts` / `JOB_ATTEMPTS_EXHAUSTED`, `JOB_TIMEOUT` excluding rate waits, cancellation, terminal-state claim refusal, API-token jobs excluded while mode is off, `get` and `cancel`
     - _Requirements: 11.2, 11.4, 11.5, 11.7, 11.11, 11.12, 4.4, 32.1_
-  - [ ] 15.3 Implement extraction phases with the Page_Ledger
+  - [x] 15.3 Implement extraction phases with the Page_Ledger
     - DISCOVER (iteration, earlier iterations, Configuration_Snapshot, fields, capabilities), SEARCH, SUPPLEMENTARY (board-filter pass, Sprint changelog filter, cap → `SUPPLEMENTARY_CAP_REACHED`, R14.7 recheck), HISTORY (bulk batches + per-item fallback); deterministic `sequenceKey`/`pageIndex`; ledger row `pending` before request, payload and status in the same transaction; resume at first non-completed entry; cursor loop → `CURSOR_LOOP`; rate waits set `waiting_rate_limit` with `resumeAt`
     - _Requirements: 8.1, 8.8, 8.9, 8.10, 10.1, 10.2, 10.3, 10.4, 10.6, 10.9, 10.10, 10.12, 11.3, 11.5, 12.6, 14.7, 28.1_
   - [ ]* 15.4 Write property test for idempotent resumable replay
     - **Property 26: Idempotent resumable replay** (in-memory simulation, numRuns 200)
     - **Validates: Requirements 11.5, 11.10**
-  - [ ] 15.5 Implement NORMALIZE and CALCULATE staging (`snapshotService.buildAndStage`) and `qualityAssessor`
+  - [x] 15.5 Implement NORMALIZE and CALCULATE staging (`snapshotService.buildAndStage`) and `qualityAssessor`
     - Read only stored payloads; call `evaluateEvidence`; write `EvidenceSnapshot` (`status='staged'`) and child rows with `createMany`; record As_Of_Time, config version, rule versions, connector version, thresholds; every read filters `status='published'`
     - _Requirements: 27.3, 27.4, 15.1, 23.9, 26.6, 32.4_
-  - [ ] 15.6 Implement atomic publish (`snapshotService.publish`)
+  - [x] 15.6 Implement atomic publish (`snapshotService.publish`)
     - Preconditions (no pending ledger, completeness reconciles with staged count, references resolve) → `PUBLISH_PRECONDITION_*`; publish transaction flips status/frozen/revision, audit `EVIDENCE_SNAPSHOT_PUBLISHED`, job `completed` with request counts; zero-row update returns existing id; app-level `SNAPSHOT_FROZEN` guard on writes
     - _Requirements: 27.1, 27.2, 27.5, 27.9, 27.11, 27.12, 12.13_
   - [ ]* 15.7 Write property test for publication preconditions
@@ -446,7 +446,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 15.8 Write property test for revision numbering
     - **Property 85: Revision numbering**
     - **Validates: Requirements 27.9**
-  - [ ] 15.9 Add refresh, job and snapshot read API routes
+  - [x] 15.9 Add refresh, job and snapshot read API routes
     - `POST /connection-scopes/[id]/refresh`, `GET /jobs/[jobId]`, `POST /jobs/[jobId]/step` (`maxDuration = 60`), `POST /jobs/[jobId]/cancel`, `GET /snapshots/[snapshotId]` (no people); `withDiagnosticsFlag(withAuth(...))` + Zod
     - _Requirements: 11.6, 11.7, 29.2, 29.10, 26.7_
   - [ ]* 15.10 Write smoke tests for leases, refresh concurrency and publish

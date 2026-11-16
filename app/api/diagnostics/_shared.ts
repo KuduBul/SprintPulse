@@ -17,6 +17,12 @@ import {
   ConnectionNotReadyError,
   DiscoveryFailedError,
 } from '@/lib/services/discoveryService';
+import {
+  AsOfOutOfRangeError,
+  IterationRequiredError,
+  PublishPreconditionError,
+  SnapshotFrozenError,
+} from '@/lib/services/snapshotService';
 
 /**
  * Shared error-mapping and request helpers for the Delivery Diagnostics API
@@ -88,10 +94,47 @@ function badRequestError(code: string, message: string): NextResponse<ApiError> 
  *   - `ReauthorizationRequiredError` → 409 (stored credentials unreadable, R3.6)
  *   - `ApiTokenModeDisabledError`→ 409 API_TOKEN_MODE_DISABLED (R4.4)
  *   - `ConnectionConfigError`    → 500 CONFIG_ERROR naming the variable (R4.6)
+ *   - `IterationRequiredError`   → 400 ITERATION_REQUIRED (refresh did not
+ *                                   identify exactly one Iteration, R11.1/R8.8)
+ *   - `AsOfOutOfRangeError`      → 400 AS_OF_OUT_OF_RANGE + the violated `bound`
+ *                                   (the requested/computed As_Of_Time is out of
+ *                                   range, R9.11); no job is created
+ *   - `PublishPreconditionError` → 409 PUBLISH_PRECONDITION_* (a staged Snapshot
+ *                                   failed a publication precondition if ever
+ *                                   surfaced to a route, R27.1/R27.11)
+ *   - `SnapshotFrozenError`      → 409 SNAPSHOT_FROZEN (a write against a
+ *                                   published/frozen Snapshot, R27.5)
  */
 export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
   // Missing or cross-tenant resource: identical body in both cases (R29.2, R32.6).
   if (isNotFoundError(error)) return tenantNotFound();
+
+  if (error instanceof IterationRequiredError) {
+    // The refresh request did not resolve to exactly one Iteration; no job was
+    // created. A client-input problem, so 400 rather than a conflict (R11.1).
+    return badRequestError(error.code, error.message);
+  }
+
+  if (error instanceof AsOfOutOfRangeError) {
+    // The requested or computed As_Of_Time fell outside the permitted range.
+    // The body carries only the violated bound enum, never an instant (R9.11).
+    return NextResponse.json(
+      { error: { code: error.code, message: error.message, details: { bound: error.bound } } },
+      { status: 400 },
+    );
+  }
+
+  if (error instanceof PublishPreconditionError) {
+    // A staged Snapshot failed a publication precondition. This normally lands
+    // on the failed Extraction_Job rather than a route, but if it ever surfaces
+    // synchronously it is a conflict carrying the specific precondition code.
+    return conflictWithDetail(error.code, error.message, {});
+  }
+
+  if (error instanceof SnapshotFrozenError) {
+    // A write was attempted against a published/frozen Snapshot (R27.5).
+    return conflictWithDetail(error.code, error.message, {});
+  }
 
   if (error instanceof ConfigConflictError) {
     return conflictWithDetail(error.code, error.message, {

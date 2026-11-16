@@ -115,3 +115,37 @@ export type {
 
 export { requestCounter, createRequestCounter } from './requestCounter';
 export type { RequestCounter, RequestCountSummary } from './requestCounter';
+
+export {
+  snapshotService,
+  createSnapshotService,
+  IterationRequiredError,
+  AsOfOutOfRangeError,
+  OPEN_JOB_STATES,
+} from './snapshotService';
+export type {
+  SnapshotService,
+  SnapshotServiceDeps,
+  RefreshInput,
+  RefreshResult,
+  AsOfBound,
+} from './snapshotService';
+
+export {
+  extractionJobRunner,
+  createExtractionJobRunner,
+  TERMINAL_JOB_STATES,
+  PHASE_ORDER,
+} from './extractionJobRunner';
+export type {
+  ExtractionJobRunner,
+  ExtractionJobRunnerDeps,
+  JobProgressDTO,
+  SweepResult,
+  JobState,
+  TerminalJobState,
+  Phase,
+  RunnerFailureReason,
+  PhaseStepFn,
+  PhaseStepOutcome,
+} from './extractionJobRunner';
