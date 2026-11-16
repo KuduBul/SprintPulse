@@ -102,17 +102,17 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 54: Clipping to the evidence window**
     - **Validates: Requirements 18.9**
 
-- [ ] 4. Pseudonyms, Jira payload mapping and normalizer
+- [x] 4. Pseudonyms, Jira payload mapping and normalizer
   - [x] 4.1 Implement `lib/services/pseudonymService.ts`
     - Two-level HMAC-SHA256 with `DIAGNOSTICS_PSEUDONYM_KEY`, `p_` prefix, stable per tenant; factory + singleton, exported from `lib/services/index.ts`
     - _Requirements: 26.1, 26.2, 32.4_
   - [ ]* 4.2 Write property test for pseudonymous references
     - **Property 82: Pseudonymous references**
     - **Validates: Requirements 26.1, 26.2**
-  - [ ] 4.3 Implement `lib/diagnostics/connectors/jira/mapJiraPayload.ts`
+  - [x] 4.3 Implement `lib/diagnostics/connectors/jira/mapJiraPayload.ts`
     - Raw Jira issue/changelog JSON → neutral `SourceItem` / `SourceHistory`; relevant changelog items only (status, sprint field, flagged field, assignee); computes pseudonym refs and drops `accountId`, `emailAddress`, `avatarUrls`; missing user context → no person
     - _Requirements: 13.1, 13.2, 13.5, 26.2, 26.3_
-  - [ ] 4.4 Implement `lib/diagnostics/core/normalizer.ts`
+  - [x] 4.4 Implement `lib/diagnostics/core/normalizer.ts`
     - Work_Items and Flow_Events from `SourceRecord`s: dedupe by source ID, hashed Flow_Event IDs, UTC + source offset timestamps, iteration list deltas (sorted added/removed), blocking changes, Stage mapping by status ID with `unmapped` findings, malformed-record isolation, stable ordering
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.11, 13.12, 13.13, 8.9_
   - [ ]* 4.5 Write property test for deduplication
@@ -140,8 +140,8 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 37: Iteration list delta round trip**
     - **Validates: Requirements 13.4, 13.13**
 
-- [ ] 5. Membership and as-of reconstruction
-  - [ ] 5.1 Implement `core/membership.ts`
+- [x] 5. Membership and as-of reconstruction
+  - [x] 5.1 Implement `core/membership.ts`
     - Membership intervals from `iteration_change` events, Iteration_Member classification, added/removed mid-iteration, `unknown` on insufficient history
     - _Requirements: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.11, 8.12_
   - [ ]* 5.2 Write model-based property test for membership
@@ -150,7 +150,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 5.3 Write property test for unknown membership
     - **Property 18: Insufficient history yields unknown membership**
     - **Validates: Requirements 8.7**
-  - [ ] 5.4 Implement `core/asOfReconstructor.ts`
+  - [x] 5.4 Implement `core/asOfReconstructor.ts`
     - As_Of_Time selection (closed, fixed offset, active, missing completion time, out-of-range errors) and replay of status, Stage, membership and blocking as of that time; ignore later events; `unknown` propagation for partial history
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.11_
   - [ ]* 5.5 Write property test for As_Of_Time selection
@@ -166,17 +166,17 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 23: Unknown propagation for partial history**
     - **Validates: Requirements 9.8, 16.4, 18.11, 19.4, 20.9, 21.2**
 
-- [ ] 6. Calculators and Measures
-  - [ ] 6.1 Implement carry-over in `core/calculator/carryOver.ts`
+- [x] 6. Calculators and Measures
+  - [x] 6.1 Implement carry-over in `core/calculator/carryOver.ts`
     - Earlier Iterations of the same Scope only, tri-state result, earlier-membership count
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8_
   - [ ]* 6.2 Write property test for carry-over
     - **Property 49: Carry-over tri-state and monotonicity**
     - **Validates: Requirements 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8**
-  - [ ] 6.3 Implement blocking incidents in `core/calculator/blocking.ts`
+  - [x] 6.3 Implement blocking incidents in `core/calculator/blocking.ts`
     - Blocked-status and Flagged intervals merged via `intervalMerge`, partial BLOCKING_HISTORY handling, clipping, `unknown` when history is not full
     - _Requirements: 18.1, 18.3, 18.8, 18.9, 18.11_
-  - [ ] 6.4 Implement status age and stale flow in `core/calculator/staleFlow.ts`
+  - [x] 6.4 Implement status age and stale flow in `core/calculator/staleFlow.ts`
     - Status age from last `status_change` or creation, `updated`-only days since last update (unknown after As_Of_Time), days since last flow event, active-Stage gating
     - _Requirements: 16.1, 16.4, 16.5, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7_
   - [ ]* 6.5 Write property test for stale update unknown
@@ -185,7 +185,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 6.6 Write property test for stale ordering
     - **Property 56: Stale ordering invariant**
     - **Validates: Requirements 19.7**
-  - [ ] 6.7 Implement rework in `core/calculator/rework.ts`
+  - [x] 6.7 Implement rework in `core/calculator/rework.ts`
     - Rework window, Stage ranks, blocked-detour collapse, backward overrides, cancelled-set handling, `unknown` for `unmapped` endpoints; per-item backward transition counts
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.10_
   - [ ]* 6.8 Write property test for rework reference model
@@ -194,12 +194,12 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 6.9 Write property test for rework metamorphic invariance
     - **Property 58: Rework metamorphic invariance**
     - **Validates: Requirements 20.2, 20.3, 20.7**
-  - [ ] 6.10 Implement never started in `core/calculator/neverStarted.ts`
+  - [x] 6.10 Implement never started in `core/calculator/neverStarted.ts`
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
   - [ ]* 6.11 Write property test for never started
     - **Property 59: Never-started reference model**
     - **Validates: Requirements 21.1, 21.3, 21.4, 21.5**
-  - [ ] 6.12 Implement `core/measures.ts`
+  - [x] 6.12 Implement `core/measures.ts`
     - Measure type, numerator, denominator, sample size, excluded-unknown count, Confidence; all proportion, incidence, count and distribution Measures from R22 including rework incidence and Backward transitions count (D10)
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.7, 22.8, 22.9_
   - [ ]* 6.13 Write property test for Measure invariants
@@ -212,11 +212,11 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 93: Rework Measures agree with per-item results**
     - **Validates: Requirements 22.7, 22.8**
 
-- [ ] 7. Fixed thresholds, completeness and quality state
-  - [ ] 7.1 Implement `core/thresholdResolver.ts` for the `fixed` source
+- [x] 7. Fixed thresholds, completeness and quality state
+  - [x] 7.1 Implement `core/thresholdResolver.ts` for the `fixed` source
     - Resolved Threshold records stored with value, unit and source; `team_percentile` and `iteration_relative` return a typed "not yet supported" fallback to `fixed` until Milestone 4
     - _Requirements: 23.1, 23.9, 23.10_
-  - [ ] 7.2 Implement `core/completeness.ts` and `core/qualityState.ts`
+  - [x] 7.2 Implement `core/completeness.ts` and `core/qualityState.ts`
     - Reason-code classification (404, moved, 403, retrieval failure), referenced-item rule, Completeness_Record reconciliation and ratio, Snapshot Quality_State precedence (`invalid` > `partial` > `degraded` > `complete`), Quality_Issues with code, severity, affected count, remediation; item and Measure Quality_State; `SUPPLEMENTARY_CAP_REACHED`, `BOARD_CONFIG_UNAVAILABLE`
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 15.10, 15.11, 15.12, 15.13, 8.10, 2.15_
   - [ ]* 7.3 Write property test for reason codes
@@ -244,8 +244,8 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 45: Item and Measure Quality_State**
     - **Validates: Requirements 15.11**
 
-- [ ] 8. Templates, prohibited terms, Observation engine and `evaluateEvidence`
-  - [ ] 8.1 Implement `core/prohibitedTerms.ts`, `core/templates.ts` and `core/ruleSet.ts`
+- [x] 8. Templates, prohibited terms, Observation engine and `evaluateEvidence`
+  - [x] 8.1 Implement `core/prohibitedTerms.ts`, `core/templates.ts` and `core/ruleSet.ts`
     - Versioned prohibited-term list with case-insensitive whole-word matching; typed-value-only template rendering with fixed numeric formatting; rule set loader rejecting templates or labels with prohibited terms (`RULESET_REJECTED` naming rule and term); Rule_Version per rule
     - _Requirements: 25.1, 25.2, 25.3, 25.6, 25.7, 25.8, 25.9, 25.10_
   - [ ]* 8.2 Write property test for template rendering
@@ -260,7 +260,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 8.5 Write property test for clean Observation text
     - **Property 81: Rendered Observation text is clean**
     - **Validates: Requirements 25.9, 25.10**
-  - [ ] 8.6 Implement `core/observationEngine.ts` and `core/ordering.ts`
+  - [x] 8.6 Implement `core/observationEngine.ts` and `core/ordering.ts`
     - Every R24.1 rule (SCOPE_OVERLOAD only when enabled), applicability, one Observation per match merged by item and interval, never-started Observation, DATA_QUALITY from Quality_Issues, capability gating, unknown-input suppression, low-completeness suppression of pattern rules, attributes and Confidence, ordering with normalized excess, primary category
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 24.11, 24.12, 24.13, 24.14, 24.15_
   - [ ]* 8.7 Write property test for rule applicability
@@ -287,7 +287,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 8.14 Write property test for Observation ordering
     - **Property 75: Observation ordering**
     - **Validates: Requirements 24.14, 24.15**
-  - [ ] 8.15 Implement `evaluateEvidence` in `core/index.ts`
+  - [x] 8.15 Implement `evaluateEvidence` in `core/index.ts`
     - Single pure entry point: strip `PersonContext`, reconstruct, calculate, resolve thresholds, evaluate rules, assess quality; returns Measures, Observations, per-item results, Completeness_Record and Quality_State
     - _Requirements: 24.16, 24.17, 26.6, 26.8, 27.10_
   - [ ]* 8.16 Write property test for reproducibility
@@ -300,8 +300,8 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 83: People do not affect evidence**
     - **Validates: Requirements 26.6, 26.8**
 
-- [ ] 9. Pure extraction helpers
-  - [ ] 9.1 Implement `core/backoff.ts` and Retry-After parsing
+- [x] 9. Pure extraction helpers
+  - [x] 9.1 Implement `core/backoff.ts` and Retry-After parsing
     - Full-jitter `backoffDelay(attempt, baseMs, maxMs, rand)`; `parseRetryAfter` for seconds and HTTP dates relative to a received-at instant
     - _Requirements: 12.1, 12.2, 12.3_
   - [ ]* 9.2 Write property test for Retry-After parsing
@@ -310,7 +310,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 9.3 Write property test for backoff bounds
     - **Property 29: Backoff bounds**
     - **Validates: Requirements 12.3**
-  - [ ] 9.4 Implement `core/pagination.ts`, changelog batching and history classification
+  - [x] 9.4 Implement `core/pagination.ts`, changelog batching and history classification
     - Cursor/offset page union with cursor-loop detection; deterministic batches of 250–500 sorted IDs; Full_History / partial classification from ledger states including the "failed pages after complete pages" rule
     - _Requirements: 7.1, 7.3, 10.1, 10.2, 10.3, 10.7, 10.8, 10.9, 10.11_
   - [ ]* 9.5 Write property test for pagination union
@@ -326,31 +326,31 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 25: History classification from the ledger**
     - **Validates: Requirements 10.7, 10.11**
 
-- [ ] 10. Golden fixture harness and core-calculation fixtures (required)
-  - [ ] 10.1 Build the golden fixture harness
+- [x] 10. Golden fixture harness and core-calculation fixtures (required)
+  - [x] 10.1 Build the golden fixture harness
     - `tests/unit/diagnostics/golden.test.ts` iterating `tests/fixtures/diagnostics/<scenario>/` (`source/*.json`, `config.json`, `input.json`, `expected.json`) through `mapJiraPayload` → normalizer → asOfReconstructor → calculator → thresholdResolver → observationEngine → qualityState with field-by-field readable diffs
     - Rule_Version pin check failing with `Fixture <name>: rule <ruleId> changed (<old> → <new>); re-record expected outputs`
     - `tests/fixtures/diagnostics/record.ts` re-records `expected.json` only when run with `RECORD_GOLDEN=1`
     - Fixture hygiene test failing on any `atlassian.net` host other than `example.atlassian.net` or any email-shaped value
     - _Requirements: 31.2, 31.5, 31.6_
-  - [ ] 10.2 Add the core-calculation golden fixtures (synthetic data only)
+  - [x] 10.2 Add the core-calculation golden fixtures (synthetic data only)
     - `blocked-detour` (rework count 0), `unmapped-status` (Stage `unmapped`, Quality_Issue naming the status, rework `unknown`), `created-in-active` (never started `false`, status age from creation), `working-days-dst-holiday` (business timezone, holiday excluded), `empty-iteration` (`items_total` 0, `degraded`, only DATA_QUALITY), `partial-history` (status age, never started and carry-over `unknown`)
     - _Requirements: 31.1, 31.2, 31.3, 31.5_
 
-- [ ] 11. Checkpoint: pure core
+- [x] 11. Checkpoint: pure core
   - Run `npx tsc --noEmit` and `npm test`; ensure all tests pass, ask the user if questions arise.
 
-- [ ] 12. Connector port and Jira adapter (API-token mode)
+- [x] 12. Connector port and Jira adapter (API-token mode)
   - [x] 12.1 Create `lib/diagnostics/connectors/port.ts` and `capabilities.ts`
     - `ConnectorPort`, `Capability`, `CapabilityReport` (one entry per capability, fixed order, request-cost note), `HealthResult`, `Page<T>`, `SourceBoardConfig`, `WorkItemQuery`, `HistoryRequest`, `ConnectorContext`
     - _Requirements: 5.3, 5.4_
-  - [ ] 12.2 Implement `jira/endpoints.ts` and `jira/httpClient.ts`
+  - [x] 12.2 Implement `jira/endpoints.ts` and `jira/httpClient.ts`
     - Allow-list of HTTP method + path patterns with logical endpoint names; throws before sending anything else; rejects any URL or body containing `expand` with `changelog`; Basic auth for API-token mode; allow-listed rate header capture (never auth headers); 10 s timeout for `myself`; per-request hook for the limiter and request counter
     - _Requirements: 4.8, 10.5, 12.9, 12.13_
   - [ ]* 12.3 Write property test for the read-only allow-list
     - **Property 7: Read-only HTTP allow-list**
     - **Validates: Requirements 4.8, 10.5**
-  - [ ] 12.4 Implement `jira/jiraAdapter.ts` discovery operations
+  - [x] 12.4 Implement `jira/jiraAdapter.ts` discovery operations
     - `health_check` (`/rest/api/3/myself`) with status derivation, `list_scopes`, `list_iterations` (`startAt`/`isLast`, `completeDate` → `completionTime`), `get_iteration`, `resolve_fields` (Sprint and Flagged by schema discriminators, exactly one match or unresolved), `get_scope_config` with the board-config 401/403 fallback, capability derivation table, `get_source_link`
     - _Requirements: 5.1, 5.2, 5.3, 7.1, 7.3, 7.4, 7.5, 7.6, 7.7, 2.15, 28.1, 29.13_
   - [ ]* 12.5 Write property test for health status derivation
@@ -362,15 +362,15 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 12.7 Write property test for field resolution
     - **Property 14: Field resolution requires a unique match**
     - **Validates: Requirements 7.5**
-  - [ ] 12.8 Implement `jiraAdapter` extraction operations
+  - [x] 12.8 Implement `jiraAdapter` extraction operations
     - `fetch_work_items` via `POST /rest/api/3/search/jql` with `nextPageToken` for members (`"<sprintField>" = <id>`, limited `fields`), supplementary (`filter = <boardFilterId> AND updated >= "<start − 1 day>"` with `project in (...)` fallback) and by-IDs recheck with single-issue 404/403 probe; `fetch_flow_events` via `POST /rest/api/3/changelog/bulkfetch` (`fieldIds` status, sprint, flagged, assignee) with per-issue `GET /rest/api/3/issue/{key}/changelog` fallback on 404/403 or failed batch; never `expand=changelog`
     - _Requirements: 8.1, 8.8, 10.1, 10.2, 10.3, 10.4, 10.5, 14.7_
   - [ ]* 12.9 Write Jira adapter contract tests
     - `tests/integration/diagnostics/jiraAdapter.contract.test.ts` with a fake `fetch` serving synthetic payloads: JQL clauses, `fields`, bulk body, `nextPageToken`, no `expand=changelog`, fallback on 404/403, board-config fallback, header capture without auth headers
     - _Requirements: 8.1, 8.8, 10.1, 10.3, 10.4, 10.5, 12.9, 2.15_
 
-- [ ] 13. Token vault, API-token connections, discovery and configuration
-  - [ ] 13.1 Implement `lib/services/tokenVault.ts`
+- [x] 13. Token vault, API-token connections, discovery and configuration
+  - [x] 13.1 Implement `lib/services/tokenVault.ts`
     - AES-256-GCM, 96-bit random IV, `kid` as AAD, envelope `{ v, kid, iv, ct, tag }`; keyring from `DIAGNOSTICS_VAULT_KEYS` / `DIAGNOSTICS_VAULT_ACTIVE_KID`; `VaultConfigError` and `VaultDecryptError` with no key material or plaintext in messages; factory + singleton
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.7, 3.8, 3.9, 32.4_
   - [ ]* 13.2 Write property test for vault round trip
@@ -382,10 +382,10 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 13.4 Write property test for tamper detection
     - **Property 6: Vault tamper detection**
     - **Validates: Requirements 3.5, 3.9**
-  - [ ] 13.5 Implement `lib/services/connectionService.ts` (API-token subset)
+  - [x] 13.5 Implement `lib/services/connectionService.ts` (API-token subset)
     - `createApiTokenConnection` (env read at request time, mode check, malformed-env errors naming the variable, source rejection → no Connection), `list`, `get`, `healthCheck` (stores capability report, `reauthorization_required` on rejection, no further requests), `revoke` (delete credentials, cancel non-terminal jobs, keep snapshots), `getContext` (decrypt failure → `reauthorization_required` + `DIAG_CONNECTION_CREDENTIALS_UNREADABLE`); tenant-filtered queries; audit in the same transaction with rollback on audit failure; DTOs never include credentials
     - _Requirements: 4.1, 4.4, 4.5, 4.6, 4.7, 5.1, 5.3, 5.5, 5.6, 5.7, 2.9, 3.6, 27.6, 32.1, 32.2, 32.3, 32.6, 32.7_
-  - [ ] 13.6 Implement `configurationService` and `discoveryService`
+  - [x] 13.6 Implement `configurationService` and `discoveryService`
     - Versioned Team_Configuration save with `baseVersion` conflict (409 `CONFIG_CONFLICT`), defaults on create, link/unlink scope with team ownership checks, soft delete; scopes sorted by name, iterations (no partial list on page failure), default mapping proposal from status categories (not persisted), `CONNECTION_NOT_READY` and source-unreachable errors
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.7, 6.9, 6.10, 6.11, 6.12, 6.13, 7.1, 7.2, 7.3, 7.8, 7.9, 7.10, 7.11, 32.1, 32.3, 32.6_
   - [ ]* 13.7 Write property test for status mapping keyed by ID
@@ -397,7 +397,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ]* 13.9 Write property test for configuration round trip
     - **Property 12: Team_Configuration serialization round trip**
     - **Validates: Requirements 6.9**
-  - [ ] 13.10 Add connection, scope, discovery and configuration API routes
+  - [x] 13.10 Add connection, scope, discovery and configuration API routes
     - Routes under `app/api/diagnostics/` from the design's API Routes table (connections, connection health, scopes, connection-scopes, iterations, mapping-proposal, configuration), each `withDiagnosticsFlag(withAuth(...))`, Zod before service call, `NotFoundError` → `notFoundError()`, JSON-only content type on mutations
     - _Requirements: 1.2, 29.2, 29.10, 32.6_
   - [ ]* 13.11 Write route tests for connections, discovery and configuration
