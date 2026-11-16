@@ -135,20 +135,12 @@ export default function AdminLayout({
           >
             Help
           </Link>
-          {/* Diagnostics help entry — also gated by the flag (Requirement 1.3). */}
-          {DIAGNOSTICS_ENABLED && (
-            <Link
-              href="/help/diagnostics"
-              style={{
-                color: 'var(--color-text-secondary)',
-                textDecoration: 'none',
-                fontWeight: 'var(--font-weight-medium)',
-                fontSize: 'var(--font-size-sm)',
-              }}
-            >
-              Diagnostics Help
-            </Link>
-          )}
+          {/*
+            Diagnostics help entry is deferred: the /help/diagnostics page is
+            not part of Milestone 1, and Next.js typed routes reject a Link to a
+            route that does not exist. Re-add this flag-gated entry when the help
+            page lands, rather than shipping a link to a 404.
+          */}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)' }}>
           <span

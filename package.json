@@ -17,6 +17,7 @@
     "db:studio": "node scripts/prisma-dev.js studio",
     "db:generate": "prisma generate",
     "purge:dry-run": "node scripts/purge-dry-run.js",
+    "diagnostics:probe": "tsx --conditions=react-server scripts/diagnostics-probe.ts",
     "verify": "npm run check:schema && npm run test && npm run test:smoke",
     "quality:review": "node scripts/run-quality-review.js",
     "quality:review:ci": "bash scripts/run-quality-review.sh"

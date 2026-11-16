@@ -476,8 +476,8 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - `tests/components/diagnostics/`: nav hidden with flag off, `prototype` label in accessible name, section order, banner content, Unknown rendering, keyboard expand/collapse, live region announcements, request count table
     - _Requirements: 1.3, 4.3, 29.3, 29.4, 29.5, 29.8, 29.9_
 
-- [ ] 17. Prototype validation tooling
-  - [ ] 17.1 Add a local-only probe script `scripts/diagnostics-probe.ts`
+- [x] 17. Prototype validation tooling
+  - [x] 17.1 Add a local-only probe script `scripts/diagnostics-probe.ts`
     - Reads only the env variable names from `.env.local`, runs field resolution (reports how many fields match the Flagged and Sprint discriminators) and the supplementary JQL plus `project in (...)` fallback for a board ID argument, and prints counts and logical endpoint request totals only; prints no credentials, titles, names or account IDs; refuses to write any output file inside the repo
     - _Requirements: 7.5, 8.8, 12.13, 4.5_
 
