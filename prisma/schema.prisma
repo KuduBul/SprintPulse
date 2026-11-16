@@ -17,7 +17,8 @@ model Team {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  polls Poll[]
+  polls            Poll[]
+  connectionScopes ConnectionScope[] // Delivery Diagnostics back-relation; adds no column
 
   @@index([userId])
   @@index([pin])
@@ -185,4 +186,375 @@ model RetroActionItem {
   createdAt DateTime  @default(now())
 
   @@index([boardId])
+}
+
+// ---------------------------------------------------------------------------
+// Delivery Diagnostics: Jira Evidence Engine — additive models.
+// See .kiro/specs/jira-evidence-engine/design.md (Data Models).
+// Every model carries tenantKey (owner's userId, set at creation, never updated).
+// ---------------------------------------------------------------------------
+
+model DiagnosticsConnection {
+  id                  String    @id @default(uuid())
+  tenantKey           String
+  userId              String
+  authType            String // "oauth" | "api_token"
+  siteId              String // cloudId or normalized site host
+  siteUrl             String
+  siteName            String    @db.VarChar(255)
+  status              String // "active" | "reauthorization_required" | "revoked"
+  credentials         Json? // vault envelope(s); null after revocation
+  tokenExpiresAt      DateTime? @db.Timestamptz(3)
+  grantedScopes       String[]
+  capabilityReport    Json?
+  capabilityCheckedAt DateTime? @db.Timestamptz(3)
+  healthStatus        String?
+  healthRemediation   String?
+  healthCheckedAt     DateTime? @db.Timestamptz(3)
+  rateSnapshot        Json?
+  isDeleted           Boolean   @default(false)
+  revokedAt           DateTime? @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+
+  scopes ConnectionScope[]
+  jobs   ExtractionJob[]
+
+  @@index([tenantKey])
+  @@index([tenantKey, siteId])
+}
+
+model ConnectionScope {
+  id           String   @id @default(uuid())
+  tenantKey    String
+  connectionId String
+  scopeId      String // source board ID
+  scopeName    String   @db.VarChar(255)
+  teamId       String
+  isDeleted    Boolean  @default(false)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  connection DiagnosticsConnection      @relation(fields: [connectionId], references: [id])
+  team       Team                       @relation(fields: [teamId], references: [id])
+  configs    TeamConfigurationVersion[]
+  snapshots  EvidenceSnapshot[]
+
+  @@index([tenantKey])
+  @@index([teamId])
+}
+
+model TeamConfigurationVersion {
+  id                String   @id @default(uuid())
+  tenantKey         String
+  connectionScopeId String
+  version           Int
+  config            Json // TeamConfiguration, validated by Zod on write and read
+  isDeleted         Boolean  @default(false)
+  createdBy         String
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  connectionScope ConnectionScope @relation(fields: [connectionScopeId], references: [id])
+
+  @@unique([connectionScopeId, version])
+  @@index([tenantKey])
+}
+
+model ExtractionJob {
+  id                String    @id @default(uuid())
+  tenantKey         String
+  connectionId      String
+  connectionScopeId String
+  iterationId       String
+  asOf              DateTime  @db.Timestamptz(3)
+  asOfMode          String // "completion" | "completion_offset" | "planned_end" | "now" | "explicit"
+  configVersion     Int
+  ruleSetVersion    String
+  idempotencyHash   String
+  repull            Boolean   @default(false)
+  state             String // queued | running | waiting_rate_limit | completed | failed | cancelled
+  phase             String    @default("DISCOVER")
+  phaseCursor       Json?
+  progressMarker    Int       @default(0)
+  lastClaimMarker   Int       @default(-1)
+  stepAttempts      Int       @default(0)
+  leaseOwner        String?
+  leaseExpiresAt    DateTime? @db.Timestamptz(3)
+  resumeAt          DateTime? @db.Timestamptz(3)
+  waitReason        String?
+  rateWaitMs        Int       @default(0)
+  pagesCompleted    Int       @default(0)
+  itemsRetrieved    Int       @default(0)
+  failureReason     String?
+  cancelRequestedAt DateTime? @db.Timestamptz(3)
+  requestCounts     Json? // { total, byEndpoint: { [endpoint]: count } }, fixed at terminal state (R12.13)
+  snapshotId        String?
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+  finishedAt        DateTime? @db.Timestamptz(3)
+
+  connection       DiagnosticsConnection       @relation(fields: [connectionId], references: [id])
+  pages            PageLedgerEntry[]
+  requestCountRows ExtractionJobRequestCount[]
+
+  @@index([tenantKey])
+  @@index([state, resumeAt])
+  @@index([idempotencyHash])
+}
+
+model ExtractionJobRequestCount {
+  jobId     String
+  tenantKey String
+  endpoint  String // logical endpoint name only
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  job ExtractionJob @relation(fields: [jobId], references: [id])
+
+  @@id([jobId, endpoint])
+  @@index([tenantKey])
+}
+
+model PageLedgerEntry {
+  id             String    @id @default(uuid())
+  tenantKey      String
+  jobId          String
+  phase          String
+  sequenceKey    String
+  pageIndex      Int
+  endpoint       String // logical name, e.g. "search_jql", "changelog_bulk"
+  itemSet        Json? // sorted IDs for history batches
+  requestCursor  String?
+  responseCursor String?
+  itemCount      Int       @default(0)
+  httpStatus     Int?
+  attempts       Int       @default(0)
+  status         String // pending | completed | failed
+  failureCode    String?
+  fetchedAt      DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+
+  job     ExtractionJob @relation(fields: [jobId], references: [id])
+  payload RawPayload?
+
+  @@unique([jobId, sequenceKey, pageIndex])
+  @@index([tenantKey])
+  @@index([jobId, status])
+}
+
+model RawPayload {
+  id        String   @id @default(uuid())
+  tenantKey String
+  ledgerId  String   @unique
+  body      Json
+  fetchedAt DateTime @db.Timestamptz(3)
+
+  ledger PageLedgerEntry @relation(fields: [ledgerId], references: [id])
+
+  @@index([fetchedAt])
+  @@index([tenantKey])
+}
+
+model EvidenceSnapshot {
+  id                String    @id @default(uuid())
+  tenantKey         String
+  connectionScopeId String
+  jobId             String    @unique
+  iterationId       String
+  iterationStart    DateTime? @db.Timestamptz(3)
+  iteration         Json // IterationSummary incl. planned end, completion time
+  idempotencyHash   String
+  revision          Int? // assigned at publish
+  status            String // staged | published
+  frozen            Boolean   @default(false)
+  asOf              DateTime  @db.Timestamptz(3)
+  asOfMode          String
+  connectorVersion  String
+  configVersion     Int
+  config            Json // full TeamConfiguration copy used
+  schemaVersion     String
+  ruleSet           Json // { version, rules: {id: ruleVersion}, prohibitedTermsVersion }
+  thresholds        Json // ResolvedThreshold[] (R23.9)
+  completeness      Json // Completeness_Record
+  qualityState      String
+  capabilityReport  Json
+  continuityFlags   String[]
+  continuityDetail  Json // differences, threshold drift, no-baseline marker
+  measures          Json // also in SnapshotMeasure rows; JSON copy for fast reads
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt       DateTime? @db.Timestamptz(3)
+
+  connectionScope       ConnectionScope        @relation(fields: [connectionScopeId], references: [id])
+  workItems             SnapshotWorkItem[]
+  flowEvents            SnapshotFlowEvent[]
+  measureRows           SnapshotMeasure[]
+  observations          SnapshotObservation[]
+  qualityIssues         SnapshotQualityIssue[]
+  configurationSnapshot ConfigurationSnapshot?
+  annotations           SnapshotAnnotation[]
+
+  @@unique([idempotencyHash, revision])
+  @@index([tenantKey])
+  @@index([connectionScopeId, status, iterationStart])
+  @@index([publishedAt])
+}
+
+model SnapshotWorkItem {
+  id         String @id @default(uuid())
+  snapshotId String
+  tenantKey  String
+  sourceId   String
+  data       Json // WorkItem without assignee, or {sourceId, reasonCode} only for excluded items (R14.5)
+  assignee   Json? // PersonContext; read only by itemDetail for owner
+  results    Json // membership, as-of state, tri-state calculations, history state, quality state
+
+  snapshot EvidenceSnapshot @relation(fields: [snapshotId], references: [id])
+
+  @@unique([snapshotId, sourceId])
+  @@index([tenantKey])
+}
+
+model SnapshotFlowEvent {
+  id               String @id @default(uuid())
+  snapshotId       String
+  tenantKey        String
+  eventId          String // deterministic Flow_Event ID
+  workItemSourceId String
+  seq              Int // deterministic order
+  data             Json // FlowEvent without actor
+  actor            Json?
+
+  snapshot EvidenceSnapshot @relation(fields: [snapshotId], references: [id])
+
+  @@unique([snapshotId, eventId])
+  @@index([snapshotId, workItemSourceId, seq])
+  @@index([tenantKey])
+}
+
+model SnapshotMeasure {
+  id         String @id @default(uuid())
+  snapshotId String
+  tenantKey  String
+  measureKey String // carry_over_rate | ageing_wip_rate | testing_wait_rate | rework_incidence | never_started_share | blocking_incidence_per_10 | completion_count | backward_transitions | status_age | time_in_testing
+  data       Json // Measure
+
+  snapshot EvidenceSnapshot @relation(fields: [snapshotId], references: [id])
+
+  @@unique([snapshotId, measureKey])
+  @@index([tenantKey])
+}
+
+model SnapshotObservation {
+  id         String @id @default(uuid())
+  snapshotId String
+  tenantKey  String
+  ordinal    Int
+  data       Json // rule IDs/versions, text, evidence, ranking factors, confidence, quality
+
+  snapshot EvidenceSnapshot @relation(fields: [snapshotId], references: [id])
+
+  @@unique([snapshotId, ordinal])
+  @@index([tenantKey])
+}
+
+model SnapshotQualityIssue {
+  id         String @id @default(uuid())
+  snapshotId String
+  tenantKey  String
+  code       String
+  severity   String // "error" | "warning"
+  data       Json // affected capabilities, measures, count, remediation
+
+  snapshot EvidenceSnapshot @relation(fields: [snapshotId], references: [id])
+
+  @@index([snapshotId])
+  @@index([tenantKey])
+}
+
+model ConfigurationSnapshot {
+  id            String @id @default(uuid())
+  snapshotId    String @unique
+  tenantKey     String
+  board         Json // columns with status IDs, scope filter
+  statuses      Json // [{id, name, category}]
+  configVersion Int
+
+  snapshot EvidenceSnapshot @relation(fields: [snapshotId], references: [id])
+
+  @@index([tenantKey])
+}
+
+model SnapshotAnnotation {
+  id         String   @id @default(uuid())
+  snapshotId String
+  tenantKey  String
+  authorId   String
+  text       String   @db.VarChar(2000)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  snapshot EvidenceSnapshot @relation(fields: [snapshotId], references: [id])
+
+  @@index([snapshotId])
+  @@index([tenantKey])
+}
+
+model RateBudget {
+  key         String   @id // "tenant:{tenantKey}:h" | "tenant:{tenantKey}:s"
+  tenantKey   String
+  windowStart BigInt // epoch ms of the window start
+  used        Int
+  limit       Int
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([tenantKey])
+}
+
+model RateGate {
+  id        String   @id @default(uuid())
+  tenantKey String
+  siteId    String
+  resumeAt  DateTime @db.Timestamptz(3)
+  reason    String
+
+  @@unique([tenantKey, siteId])
+  @@index([tenantKey])
+}
+
+model AppQuota {
+  id         String    @id @default("jira")
+  tenantKey  String    @default("app") // app-wide row; tenantKey kept for uniform tooling
+  limit      Int?
+  remaining  Int?
+  resetAt    DateTime? @db.Timestamptz(3)
+  receivedAt DateTime? @db.Timestamptz(3)
+
+  @@index([tenantKey])
+}
+
+model OAuthState {
+  id                String    @id @default(uuid())
+  tenantKey         String
+  userId            String
+  stateHash         String    @unique
+  nonceHash         String
+  expiresAt         DateTime  @db.Timestamptz(3)
+  usedAt            DateTime? @db.Timestamptz(3)
+  pendingCredential Json? // vault envelope, multi-site only
+  pendingSites      Json? // [{id, name, url}]
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([tenantKey])
+  @@index([expiresAt])
+}
+
+model DiagnosticsOpLog {
+  id        String   @id @default(uuid())
+  tenantKey String? // null for app-wide events (design)
+  level     String // info | warn | error
+  event     String // code, e.g. "PAGE_FAILED"
+  data      Json? // identifiers, counts, durations, codes only
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([tenantKey])
 }

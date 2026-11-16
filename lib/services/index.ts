@@ -44,3 +44,59 @@ export type { TokenService, ValidatedPoll } from './tokenService';
 
 export { qrService, createQRService } from './qrService';
 export type { QRService } from './qrService';
+
+export { pseudonymService, createPseudonymService } from './pseudonymService';
+export type { PseudonymService } from './pseudonymService';
+
+export {
+  tokenVault,
+  createTokenVault,
+  VaultConfigError,
+  VaultDecryptError,
+} from './tokenVault';
+export type { TokenVault, VaultEnvelope } from './tokenVault';
+
+export {
+  connectionService,
+  createConnectionService,
+  ApiTokenModeDisabledError,
+  ConnectionConfigError,
+  CredentialsRejectedError,
+  ReauthorizationRequiredError,
+} from './connectionService';
+export type {
+  ConnectionService,
+  ConnectionServiceDeps,
+  ConnectionDTO,
+  CapabilityReportDTO,
+  HealthDTO,
+} from './connectionService';
+
+export {
+  configurationService,
+  createConfigurationService,
+  ConfigConflictError,
+  ScopeLinkError,
+} from './configurationService';
+export type {
+  ConfigurationService,
+  ConfigurationServiceDeps,
+  TeamConfigurationDTO,
+  TeamConfigurationVersionSummary,
+  ConnectionScopeDTO,
+  ScopeLinkFailure,
+} from './configurationService';
+
+export {
+  discoveryService,
+  createDiscoveryService,
+  ConnectionNotReadyError,
+  DiscoveryFailedError,
+} from './discoveryService';
+export type {
+  DiscoveryService,
+  DiscoveryServiceDeps,
+  MappingProposal,
+  ProposedStatus,
+  StatusSetName,
+} from './discoveryService';

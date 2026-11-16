@@ -1,0 +1,49 @@
+{
+  "asOf": 1709913600000,
+  "iteration": {
+    "id": "IT-1",
+    "name": "Iteration 1",
+    "state": "closed",
+    "startTime": "2024-03-04T08:00:00.000Z",
+    "endTime": "2024-03-08T16:00:00.000Z",
+    "completionTime": "2024-03-08T16:00:00.000Z",
+    "scopeId": "SCOPE-1"
+  },
+  "earlierIterations": [],
+  "capabilities": {
+    "entries": [
+      { "capability": "ITERATIONS", "level": "supported" },
+      { "capability": "STAGE_HISTORY", "level": "supported" },
+      { "capability": "ITERATION_HISTORY", "level": "supported" },
+      { "capability": "BLOCKING_HISTORY", "level": "supported" },
+      { "capability": "UPDATED_TIMESTAMP", "level": "supported" },
+      { "capability": "STABLE_ITEM_LINK", "level": "supported" },
+      { "capability": "USER_CONTEXT", "level": "supported" }
+    ],
+    "requestCostNote": "1 request per work item for history"
+  },
+  "history": {
+    "10001": "full"
+  },
+  "reasonCodes": {},
+  "thresholds": [],
+  "items": [
+    {
+      "sourceId": "10001",
+      "key": "TST-1",
+      "type": "Task",
+      "title": "Created directly in an active status",
+      "currentStatusId": "s-active",
+      "currentStage": "active",
+      "createdAt": { "utcMs": 1709542800000, "sourceOffset": "+00:00" },
+      "updatedAt": { "utcMs": 1709542800000, "sourceOffset": "+00:00" },
+      "resolvedAt": null,
+      "currentIterationIds": ["IT-1"],
+      "currentBlocked": false,
+      "projectId": "SCOPE-1",
+      "sourceLink": null,
+      "assignee": null
+    }
+  ],
+  "events": []
+}

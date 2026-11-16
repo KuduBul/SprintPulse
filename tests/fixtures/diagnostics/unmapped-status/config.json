@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "scopeId": "SCOPE-1",
+  "iterationFieldId": "customfield_10020",
+  "blockingFieldId": "customfield_10021",
+  "statuses": {
+    "s-todo": { "name": "To Do" },
+    "s-active": { "name": "In Progress" },
+    "s-test": { "name": "In Review" },
+    "s-blocked": { "name": "Blocked" },
+    "s-done": { "name": "Done" },
+    "s-cancelled": { "name": "Cancelled" },
+    "s-review": { "name": "Awaiting Sign-off" }
+  },
+  "sets": {
+    "not_started": ["s-todo"],
+    "active": ["s-active"],
+    "testing": ["s-test"],
+    "blocked": ["s-blocked"],
+    "terminal": ["s-done"],
+    "cancelled": ["s-cancelled"]
+  },
+  "stageRanks": {
+    "not_started": 0,
+    "active": 10,
+    "blocked": 10,
+    "testing": 20,
+    "terminal": 30
+  },
+  "backwardOverrides": [],
+  "timezone": "Africa/Johannesburg",
+  "holidays": [],
+  "workingWeekdays": [1, 2, 3, 4, 5],
+  "thresholds": {
+    "AGEING_WIP": { "source": "fixed", "fixed": 5, "unit": "working_days" },
+    "TESTING_WAIT": { "source": "fixed", "fixed": 3, "unit": "working_days" },
+    "STALE_FLOW": { "source": "fixed", "fixed": 5, "unit": "working_days" },
+    "REPEATEDLY_BLOCKED": { "source": "fixed", "fixed": 1, "unit": "incidents" },
+    "SCOPE_OVERLOAD": { "source": "fixed", "fixed": 0.5, "unit": "ratio" }
+  },
+  "blockingMergeToleranceMinutes": 60,
+  "minSampleSize": 1,
+  "minCompleteness": 0.9,
+  "percentileMinSampleSize": 20,
+  "asOfOffsetMinutes": 0,
+  "scopeOverloadEnabled": false
+}

@@ -1,0 +1,27 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "10001",
+      "entries": [
+        {
+          "id": "9001",
+          "created": "2024-03-05T10:00:00.000Z",
+          "author": { "accountId": "synthetic-account-1" },
+          "items": [
+            { "fieldId": "status", "field": "status", "from": "s-active", "to": "s-blocked" },
+            { "fieldId": "customfield_10021", "field": "Flagged", "from": null, "to": "Impediment", "toString": "Impediment" }
+          ]
+        },
+        {
+          "id": "9002",
+          "created": "2024-03-06T10:00:00.000Z",
+          "author": { "accountId": "synthetic-account-1" },
+          "items": [
+            { "fieldId": "status", "field": "status", "from": "s-blocked", "to": "s-active" },
+            { "fieldId": "customfield_10021", "field": "Flagged", "from": "Impediment", "to": null, "toString": null }
+          ]
+        }
+      ]
+    }
+  ]
+}

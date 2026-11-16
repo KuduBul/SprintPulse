@@ -1,0 +1,17 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "10001",
+      "entries": [
+        {
+          "id": "9001",
+          "created": "2024-03-06T10:00:00.000Z",
+          "author": { "accountId": "synthetic-account-1" },
+          "items": [
+            { "fieldId": "status", "field": "status", "from": "s-active", "to": "s-review" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,305 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration test": {
+      "status": "passed",
+      "lastRunTimestamp": 1794563773079
+    },
+    "2. Write preservation property tests (BEFORE implementing fix)": {
+      "status": "passed",
+      "lastRunTimestamp": 1794563778400
+    },
+    "3.5 Write property test for dry-run count parity": {
+      "status": "passed",
+      "lastRunTimestamp": 1794562880394
+    },
+    "3.10 Write property test for cron step isolation": {
+      "status": "passed",
+      "lastRunTimestamp": 1794563621376
+    },
+    "3.13 Write property test for unauthorized and misconfigured GETs": {
+      "status": "passed",
+      "lastRunTimestamp": 1794565026264
+    },
+    "3.18 Verify bug condition exploration test now passes": {
+      "status": "passed",
+      "lastRunTimestamp": 1794567166932
+    },
+    "3.19 Verify preservation tests still pass": {
+      "status": "passed",
+      "lastRunTimestamp": 1794567753239
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration test": [
+      {
+        "executionId": "930ba683-3808-413e-a9e1-bcd5e91c3f1d",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794558703776
+      },
+      {
+        "executionId": "930ba683-3808-413e-a9e1-bcd5e91c3f1d",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794558791163
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "0a5c581a-260b-4f63-b772-74df05618c3b",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794559064528
+      },
+      {
+        "executionId": "0a5c581a-260b-4f63-b772-74df05618c3b",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794559145301
+      }
+    ],
+    "3.1 Extract `buildPurgeCriteria()` in `lib/services/retentionService.ts`": [
+      {
+        "executionId": "2ea09fde-1545-4e09-8587-53bf082ea915",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794559279056
+      },
+      {
+        "executionId": "2ea09fde-1545-4e09-8587-53bf082ea915",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794559340327
+      }
+    ],
+    "3.2 Write unit tests for `buildPurgeCriteria()`": [
+      {
+        "executionId": "70df659b-6435-4d29-a5e7-fbd8057781a5",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794559711981
+      },
+      {
+        "executionId": "70df659b-6435-4d29-a5e7-fbd8057781a5",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794559767061
+      }
+    ],
+    "3.3 Add read-only `countPurgeable(now?: Date)` to `RetentionService`": [
+      {
+        "executionId": "117cd911-5e22-43ab-ae93-9dc61dae6e77",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794560871349
+      },
+      {
+        "executionId": "117cd911-5e22-43ab-ae93-9dc61dae6e77",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794560929426
+      }
+    ],
+    "3.4 Write unit tests for `countPurgeable()`": [
+      {
+        "executionId": "895829b1-3bed-4c67-949a-44fba7a99c33",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794562708448
+      },
+      {
+        "executionId": "895829b1-3bed-4c67-949a-44fba7a99c33",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794562765568
+      }
+    ],
+    "3.5 Write property test for dry-run count parity": [
+      {
+        "executionId": "ed9da0b2-60ef-46bf-b945-57a9def15bc8",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794562805889
+      },
+      {
+        "executionId": "ed9da0b2-60ef-46bf-b945-57a9def15bc8",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794562895746
+      }
+    ],
+    "3.6 Create `lib/system/cronAuth.ts` with `isAuthorizedCronRequest(header, secret)`": [
+      {
+        "executionId": "913dbc51-7561-46dc-a6f4-0c4818613bc1",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563085894
+      },
+      {
+        "executionId": "913dbc51-7561-46dc-a6f4-0c4818613bc1",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563160288
+      }
+    ],
+    "3.7 Write unit tests for `isAuthorizedCronRequest`": [
+      {
+        "executionId": "7776a988-2cbe-4254-b689-02d3079b1b34",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563189935
+      },
+      {
+        "executionId": "7776a988-2cbe-4254-b689-02d3079b1b34",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563232032
+      }
+    ],
+    "3.8 Create `lib/system/cronSteps.ts`": [
+      {
+        "executionId": "741f395a-3fc1-458b-96fd-b5a3242569d6",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563274707
+      },
+      {
+        "executionId": "741f395a-3fc1-458b-96fd-b5a3242569d6",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563324924
+      }
+    ],
+    "3.9 Write unit tests for `runCronSteps`": [
+      {
+        "executionId": "bd196d02-18e2-4c4d-b14c-f7884bf1313e",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563478550
+      },
+      {
+        "executionId": "bd196d02-18e2-4c4d-b14c-f7884bf1313e",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563528892
+      }
+    ],
+    "3.10 Write property test for cron step isolation": [
+      {
+        "executionId": "bb56af49-f3a7-445e-a5ac-c98c129fc5f0",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563563745
+      },
+      {
+        "executionId": "bb56af49-f3a7-445e-a5ac-c98c129fc5f0",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563634468
+      }
+    ],
+    "3.11 Add the `GET` handler and route segment config to `app/api/system/purge/route.ts`": [
+      {
+        "executionId": "a572e403-f44d-4508-bb99-e53966d11eb1",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563707363
+      },
+      {
+        "executionId": "a572e403-f44d-4508-bb99-e53966d11eb1",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794563793391
+      }
+    ],
+    "3.12 Extend unit tests for the cron `GET`": [
+      {
+        "executionId": "f311a885-adac-4342-961b-0d657d21b0fe",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794564686715
+      },
+      {
+        "executionId": "f311a885-adac-4342-961b-0d657d21b0fe",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794564842336
+      }
+    ],
+    "3.13 Write property test for unauthorized and misconfigured GETs": [
+      {
+        "executionId": "738cec11-2a98-495e-9300-fbd7d5c238a2",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794564936717
+      },
+      {
+        "executionId": "738cec11-2a98-495e-9300-fbd7d5c238a2",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794565050739
+      }
+    ],
+    "3.14 Add the local dry-run script, npm script and pinned `tsx`": [
+      {
+        "executionId": "83b3bf13-7a26-43a5-a79c-a4c7721882d2",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794566105278
+      },
+      {
+        "executionId": "83b3bf13-7a26-43a5-a79c-a4c7721882d2",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794566240150
+      }
+    ],
+    "3.15 Write unit tests for `resolveTarget`": [
+      {
+        "executionId": "f9bd9cb6-7282-4a09-a680-8b4ade215ff4",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794566392064
+      },
+      {
+        "executionId": "f9bd9cb6-7282-4a09-a680-8b4ade215ff4",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794566455772
+      }
+    ],
+    "3.16 Document `CRON_SECRET`": [
+      {
+        "executionId": "2e4653c5-a848-42cf-b52c-80c2bd31da55",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794566531217
+      },
+      {
+        "executionId": "2e4653c5-a848-42cf-b52c-80c2bd31da55",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794566574270
+      }
+    ],
+    "3.18 Verify bug condition exploration test now passes": [
+      {
+        "executionId": "76781951-f77c-438a-adfc-db0987a89e86",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794567142879
+      },
+      {
+        "executionId": "76781951-f77c-438a-adfc-db0987a89e86",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794567178723
+      }
+    ],
+    "3.19 Verify preservation tests still pass": [
+      {
+        "executionId": "0edc5f74-7c99-432a-979c-9d4145a86766",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794567724456
+      },
+      {
+        "executionId": "0edc5f74-7c99-432a-979c-9d4145a86766",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794567766384
+      }
+    ],
+    "3. Fix for the daily purge cron returning 405 and never purging": [
+      {
+        "executionId": "0edc5f74-7c99-432a-979c-9d4145a86766",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794567766447
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "7cda8c76-4e2f-4fce-aae8-b9bb8d32b69a",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794567825505
+      },
+      {
+        "executionId": "7cda8c76-4e2f-4fce-aae8-b9bb8d32b69a",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794568243029
+      }
+    ],
+    "5. Final local verification against the DEV database only": [
+      {
+        "executionId": "aee70cd7-1b06-4f02-803a-d75ee8d17d9c",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794568310453
+      },
+      {
+        "executionId": "aee70cd7-1b06-4f02-803a-d75ee8d17d9c",
+        "chatSessionId": "sess_78af95b1-6e82-4e81-90d7-0baf339b441c",
+        "timestamp": 1794568371131
+      }
+    ]
+  }
+}

@@ -1,0 +1,185 @@
+import { NextResponse } from 'next/server';
+import { isNotFoundError, tenantNotFound } from '@/lib/api/diagnosticsGuard';
+import {
+  conflictError,
+  internalError,
+  validationError,
+  type ApiError,
+} from '@/lib/api/errors';
+import {
+  ApiTokenModeDisabledError,
+  ConnectionConfigError,
+  CredentialsRejectedError,
+  ReauthorizationRequiredError,
+} from '@/lib/services/connectionService';
+import { ConfigConflictError, ScopeLinkError } from '@/lib/services/configurationService';
+import {
+  ConnectionNotReadyError,
+  DiscoveryFailedError,
+} from '@/lib/services/discoveryService';
+
+/**
+ * Shared error-mapping and request helpers for the Delivery Diagnostics API
+ * routes (task 13.10). Centralising the mapping keeps every route file to its
+ * HTTP shape and guarantees that:
+ *   - a missing OR cross-tenant resource returns the IDENTICAL `notFoundError()`
+ *     body, so a tenant mismatch is indistinguishable from a missing record
+ *     (R29.2, R32.6); and
+ *   - each service's typed error maps to one agreed HTTP status with a stable
+ *     error code and no credential or source detail in the body.
+ *
+ * The ordering contract — Diagnostics_Flag guard OUTSIDE auth, auth before Zod,
+ * Zod before the service call — is enforced by the route composition
+ * `withDiagnosticsFlag(withAuth(handler))` plus per-route validation; this
+ * module is only reached once a handler is actually executing.
+ */
+
+// ---------------------------------------------------------------------------
+// Error responses not already provided by lib/api/errors
+// ---------------------------------------------------------------------------
+
+/** 503 — a retryable dependency failure (connection not ready / unreachable). */
+function serviceUnavailableError(
+  code: string,
+  message: string,
+  extra?: Record<string, unknown>,
+): NextResponse<ApiError> {
+  return NextResponse.json(
+    { error: { code, message, ...(extra ? { details: extra } : {}) } },
+    { status: 503 },
+  );
+}
+
+/** 502 — an upstream source could not be reached after retries. */
+function badGatewayError(code: string, message: string): NextResponse<ApiError> {
+  return NextResponse.json({ error: { code, message } }, { status: 502 });
+}
+
+/** 409 — a typed conflict carrying structured detail (e.g. `currentVersion`). */
+function conflictWithDetail(
+  code: string,
+  message: string,
+  details: Record<string, unknown>,
+): NextResponse<ApiError> {
+  return NextResponse.json({ error: { code, message, details } }, { status: 409 });
+}
+
+/** 400 — a bad-request with an explicit code (distinct from Zod validation). */
+function badRequestError(code: string, message: string): NextResponse<ApiError> {
+  return NextResponse.json({ error: { code, message } }, { status: 400 });
+}
+
+// ---------------------------------------------------------------------------
+// Central error mapper
+// ---------------------------------------------------------------------------
+
+/**
+ * Maps a thrown service error to its HTTP response. Unknown errors fall through
+ * to {@link internalError} so no stack or source detail ever leaks (R29.2).
+ *
+ * Status choices follow the design's API Routes table and service contracts:
+ *   - `NotFoundError`            → 404 identical to a missing resource (R32.6)
+ *   - `ConfigConflictError`      → 409 CONFIG_CONFLICT + `currentVersion` (R6.11)
+ *   - `ScopeLinkError`           → 409 (duplicate) / 400 (team not owned/deleted)
+ *   - `ConnectionNotReadyError`  → 409 CONNECTION_NOT_READY (client must act:
+ *                                   re-run the health check) (R7.9)
+ *   - `DiscoveryFailedError`     → 502 (upstream page failed after retries, R7.11)
+ *   - `CredentialsRejectedError` → 502 (source rejected the credentials)
+ *   - `ReauthorizationRequiredError` → 409 (stored credentials unreadable, R3.6)
+ *   - `ApiTokenModeDisabledError`→ 409 API_TOKEN_MODE_DISABLED (R4.4)
+ *   - `ConnectionConfigError`    → 500 CONFIG_ERROR naming the variable (R4.6)
+ */
+export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
+  // Missing or cross-tenant resource: identical body in both cases (R29.2, R32.6).
+  if (isNotFoundError(error)) return tenantNotFound();
+
+  if (error instanceof ConfigConflictError) {
+    return conflictWithDetail(error.code, error.message, {
+      currentVersion: error.currentVersion,
+    });
+  }
+
+  if (error instanceof ScopeLinkError) {
+    // A live duplicate link is a conflict; an un-owned or deleted Team is a
+    // bad request naming the field so the Facilitator can correct it (R7.10).
+    if (error.reason === 'DUPLICATE') return conflictError(error.message);
+    return badRequestError(error.code, `teamId: ${error.message}`);
+  }
+
+  if (error instanceof ConnectionNotReadyError) {
+    // The connection exists but its last health check was not healthy; the
+    // client must re-run the health check before discovery (R7.9).
+    return conflictWithDetail(error.code, error.message, {
+      status: error.status,
+      remediation: error.remediation,
+    });
+  }
+
+  if (error instanceof DiscoveryFailedError) {
+    return badGatewayError(error.code, error.message);
+  }
+
+  if (error instanceof CredentialsRejectedError) {
+    return badGatewayError(error.code, error.message);
+  }
+
+  if (error instanceof ReauthorizationRequiredError) {
+    return conflictError(error.message);
+  }
+
+  if (error instanceof ApiTokenModeDisabledError) {
+    return conflictWithDetail(error.code, error.message, {});
+  }
+
+  if (error instanceof ConnectionConfigError) {
+    // Names only the variable, never its value (R4.6).
+    return internalError(error.message);
+  }
+
+  return internalError();
+}
+
+// ---------------------------------------------------------------------------
+// JSON content-type guard for mutations
+// ---------------------------------------------------------------------------
+
+/**
+ * Enforces a JSON request body on mutations (POST). Returns a 415 response when
+ * the `Content-Type` is not JSON, so a mutation never reaches Zod or the
+ * service with a non-JSON body. `GET`/`DELETE` routes do not call this.
+ */
+export function requireJsonContentType(request: Request): NextResponse<ApiError> | null {
+  const contentType = request.headers.get('content-type') ?? '';
+  // Match `application/json` with optional parameters (e.g. `; charset=utf-8`).
+  if (!/^application\/json\b/i.test(contentType.trim())) {
+    return NextResponse.json(
+      {
+        error: {
+          code: 'UNSUPPORTED_MEDIA_TYPE',
+          message: 'Content-Type must be application/json',
+        },
+      },
+      { status: 415 },
+    );
+  }
+  return null;
+}
+
+/**
+ * Parses a JSON body, returning `validationError` when the body is absent or not
+ * valid JSON so the caller can short-circuit before touching the service. The
+ * content-type is assumed to have been checked by {@link requireJsonContentType}.
+ */
+export async function readJsonBody(
+  request: Request,
+): Promise<{ ok: true; value: unknown } | { ok: false; response: NextResponse<ApiError> }> {
+  try {
+    const value = await request.json();
+    return { ok: true, value };
+  } catch {
+    return {
+      ok: false,
+      response: validationError([{ path: [], message: 'Request body must be valid JSON' }]),
+    };
+  }
+}

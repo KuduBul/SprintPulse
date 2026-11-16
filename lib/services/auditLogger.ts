@@ -22,7 +22,27 @@ export type AuditAction =
   | 'TOKEN_REGENERATED'
   | 'DATA_PURGED'
   | 'RETRO_BOARD_CREATED'
-  | 'RETRO_PHASE_CHANGED';
+  | 'RETRO_PHASE_CHANGED'
+  // Delivery Diagnostics (Jira Evidence Engine), R32.1. Entries set
+  // pollId = null and carry tenantKey inside metadata built with
+  // `buildAuditMetadata` from `lib/diagnostics/auditMetadata.ts` (R32.8).
+  | 'DIAG_CONNECTION_CREATED'
+  | 'DIAG_CONNECTION_REAUTHORIZED'
+  | 'DIAG_CONNECTION_REVOKED'
+  | 'DIAG_CONNECTION_DELETED'
+  | 'DIAG_CONNECTION_CREDENTIALS_UNREADABLE'
+  | 'DIAG_OAUTH_CALLBACK_REJECTED'
+  | 'DIAG_OAUTH_CALLBACK_FAILED'
+  | 'DIAG_SCOPE_LINKED'
+  | 'DIAG_SCOPE_DELETED'
+  | 'DIAG_CONFIG_VERSION_CREATED'
+  | 'DIAG_REFRESH_REQUESTED'
+  | 'DIAG_JOB_CANCELLED'
+  | 'DIAG_REPULL_REQUESTED'
+  | 'DIAG_SNAPSHOT_PUBLISHED'
+  | 'DIAG_ANNOTATION_CREATED'
+  | 'DIAG_RETENTION_RUN'
+  | 'EVIDENCE_SNAPSHOT_PUBLISHED';
 
 /**
  * An audit log entry to be recorded.
