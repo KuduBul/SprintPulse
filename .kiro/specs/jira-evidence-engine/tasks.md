@@ -481,7 +481,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - Reads only the env variable names from `.env.local`, runs field resolution (reports how many fields match the Flagged and Sprint discriminators) and the supplementary JQL plus `project in (...)` fallback for a board ID argument, and prints counts and logical endpoint request totals only; prints no credentials, titles, names or account IDs; refuses to write any output file inside the repo
     - _Requirements: 7.5, 8.8, 12.13, 4.5_
 
-- [ ] 18. Checkpoint: Milestone 1 complete
+- [x] 18. Checkpoint: Milestone 1 complete
   - Run `npx tsc --noEmit`, `npm test` and `npm run build`; run `npm test` with `NEXT_PUBLIC_DIAGNOSTICS_ENABLED` unset to confirm the existing suite passes with the flag off; run `npm run test:smoke` against the dev DB via `.env.local`. Ensure all tests pass, ask the user if questions arise.
   - Owner-assisted local test checklist (board 919, `npm run dev`, dev DB via `.env.local`). The owner supplies the API token and site/email values in `.env.local`; the agent never handles or prints them:
     - Run the supplementary removed-items JQL (`filter = <boardFilterId> AND updated >= …` and the `project in (…)` fallback) against board 919 and confirm it returns at least one item known to have been removed from a past sprint
