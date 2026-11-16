@@ -404,14 +404,14 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - `tests/unit/api/diagnostics/`: flag-off 404 with no DB call, 401 without session, Zod errors naming fields with no service call, tenant mismatch 404 identical to missing with no writes, audit failure rolls back
     - _Requirements: 1.2, 29.2, 29.10, 32.6, 32.7_
 
-- [ ] 14. Rate limiter and request counters
-  - [ ] 14.1 Implement `lib/services/rateLimiter.ts`
+- [x] 14. Rate limiter and request counters
+  - [x] 14.1 Implement `lib/services/rateLimiter.ts`
     - `acquire` with atomic hourly and per-second `RateBudget` upserts in one transaction, `RateGate` resume check, `AppQuota` reserve check; `recordResponse` handling 429/503/5xx/401/403 per the design table, `GREATEST` gate updates, allow-listed header persistence; raw SQL via `$queryRaw` tagged templates only
     - _Requirements: 12.1, 12.2, 12.4, 12.5, 12.7, 12.8, 12.9, 12.10, 12.11, 12.12_
   - [ ]* 14.2 Write property test for budgets
     - **Property 30: Budget model never exceeded** (in-memory model of the upsert semantics)
     - **Validates: Requirements 12.4, 12.5**
-  - [ ] 14.3 Implement per-job request counters
+  - [x] 14.3 Implement per-job request counters
     - `ExtractionJobRequestCount` increment per request actually sent (retries included, refusals excluded), logical endpoint names only; copy `{ total, byEndpoint }` into `ExtractionJob.requestCounts` in the terminal-state transaction; live counts in `JobProgressDTO`
     - _Requirements: 12.13_
   - [ ]* 14.4 Write property test for request counters

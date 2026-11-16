@@ -100,3 +100,18 @@ export type {
   ProposedStatus,
   StatusSetName,
 } from './discoveryService';
+
+export { rateLimiter, createRateLimiter } from './rateLimiter';
+export type {
+  RateLimiter,
+  RateLimiterDeps,
+  AcquireKey,
+  AcquireResult,
+  RecordResponseKey,
+  RecordResponseOptions,
+  RetryDecision,
+  WaitReason,
+} from './rateLimiter';
+
+export { requestCounter, createRequestCounter } from './requestCounter';
+export type { RequestCounter, RequestCountSummary } from './requestCounter';
