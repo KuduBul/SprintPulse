@@ -471,7 +471,7 @@ async function readCancelFlag(jobId: string, tenantKey: string): Promise<boolean
  * waits exceeds the limit (R11.11). The predicate is evaluated in SQL so it
  * uses the DB clock consistently with the claim:
  *
- *   now() - "createdAt" - make_interval(secs => "rateWaitMs"/1000) > maxMinutes
+ *   EXTRACT(EPOCH FROM now() - "createdAt") - "rateWaitMs"/1000 > maxMinutes*60
  *
  * i.e. accumulated `waiting_rate_limit` time does not count toward the timeout.
  * The transition, audit entry and request-count finalisation run in one
@@ -497,9 +497,9 @@ async function failIfTimedOut(
         AND "tenantKey" = ${job.tenantKey}
         AND "state" IN ('queued', 'running', 'waiting_rate_limit')
         AND (
-          now() - "createdAt"
-            - make_interval(secs => ("rateWaitMs"::double precision) / 1000.0)
-          > make_interval(mins => ${maxMinutes}::double precision)
+          EXTRACT(EPOCH FROM (now() - "createdAt"))
+            - (("rateWaitMs"::double precision) / 1000.0)
+          > (${maxMinutes}::double precision * 60.0)
         )
       RETURNING *
     `;
@@ -699,5 +699,17 @@ function isTerminal(state: string): state is TerminalJobState {
   return (TERMINAL_JOB_STATES as readonly string[]).includes(state);
 }
 
-/** Singleton instance for app-wide use. */
-export const extractionJobRunner = createExtractionJobRunner();
+/**
+ * Singleton instance for app-wide use, wired with the real per-phase extraction
+ * body ({@link extractionPhases}, task 15.3) so DISCOVER → SEARCH → SUPPLEMENTARY
+ * → HISTORY → NORMALIZE/CALCULATE → PUBLISH actually runs. The `runPhaseStep`
+ * seam is resolved lazily on first use to avoid any module load-order coupling
+ * between this file and `extractionPhases` (whose own imports reference this
+ * file for the `PhaseStepFn` type only).
+ */
+export const extractionJobRunner = createExtractionJobRunner({
+  runPhaseStep: async (job) => {
+    const { extractionPhases } = await import('@/lib/services/extractionPhases');
+    return extractionPhases(job);
+  },
+});

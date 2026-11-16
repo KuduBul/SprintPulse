@@ -1391,6 +1391,18 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
     if (!cursor.scopeId) cursor.scopeId = scopeId;
     if (!cursor.siteId) cursor.siteId = siteId;
 
+    // Overlay the Sprint/Flagged field IDs that DISCOVER resolved onto the
+    // connector context. getContext() returns a context with null field IDs
+    // (resolution needs a source request); SEARCH/SUPPLEMENTARY/HISTORY build
+    // JQL and changelog requests from ctx.fields, so without this the Sprint
+    // field is unresolved and fetch_work_items throws (R7.5, R8.1, R10.3).
+    if (cursor.fields) {
+      ctx.fields = {
+        iterationFieldId: cursor.fields.iterationFieldId ?? ctx.fields.iterationFieldId,
+        blockingFieldId: cursor.fields.blockingFieldId ?? ctx.fields.blockingFieldId,
+      };
+    }
+
     switch (job.phase as SourcePhase) {
       case 'DISCOVER':
         return runDiscover(job, ctx, adapter, gate, scopeId);

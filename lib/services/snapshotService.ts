@@ -1167,6 +1167,23 @@ function measureKeyFor(measureId: string): string {
  * is guarded by `status='staged'`, and the immutability triggers reject any
  * write to a published row regardless (R27.5).
  */
+/**
+ * Deep-copy a value for `jsonb` storage, removing NUL (`\u0000`) code points
+ * from every string. Postgres `jsonb`/`text` cannot store a NUL byte and raises
+ * `22P05 unsupported Unicode escape sequence`. The pure core uses `\u0000` as an
+ * internal separator in some hashed IDs and ordering tie-break keys, which can
+ * surface inside an Observation/Work_Item payload; strip them before persisting.
+ * The stored evidence is for display, so dropping NULs is lossless in practice.
+ */
+function jsonSafe(value: unknown): Prisma.InputJsonValue {
+  const cleaned = JSON.parse(
+    JSON.stringify(value ?? null, (_key, v) =>
+      typeof v === 'string' ? v.replace(/\u0000/g, '') : v,
+    ),
+  );
+  return cleaned as Prisma.InputJsonValue;
+}
+
 async function stageSnapshot(args: {
   job: ExtractionJob;
   config: TeamConfiguration;
@@ -1210,7 +1227,7 @@ async function stageSnapshot(args: {
         jobId: job.id,
         iterationId: job.iterationId,
         iterationStart: iterationStartIso,
-        iteration: iteration as unknown as Prisma.InputJsonValue,
+        iteration: jsonSafe(iteration),
         idempotencyHash: job.idempotencyHash,
         // revision is assigned at publish (task 15.6); staged rows have none.
         status: 'staged',
@@ -1219,19 +1236,19 @@ async function stageSnapshot(args: {
         asOfMode: job.asOfMode,
         connectorVersion,
         configVersion: job.configVersion,
-        config: config as unknown as Prisma.InputJsonValue,
+        config: jsonSafe(config),
         schemaVersion: SNAPSHOT_SCHEMA_VERSION,
-        ruleSet: ruleSet as unknown as Prisma.InputJsonValue,
-        thresholds: thresholds as unknown as Prisma.InputJsonValue,
-        completeness: output.completeness as unknown as Prisma.InputJsonValue,
+        ruleSet: jsonSafe(ruleSet),
+        thresholds: jsonSafe(thresholds),
+        completeness: jsonSafe(output.completeness),
         qualityState: quality.qualityState,
-        capabilityReport: capabilityReport as unknown as Prisma.InputJsonValue,
+        capabilityReport: jsonSafe(capabilityReport),
         // Continuity is computed against the Previous_Published_Snapshot in a
         // later task (R28.10); staged rows record an empty flag set and a
         // no-baseline-yet detail so the columns are well-formed.
         continuityFlags: [],
-        continuityDetail: { noBaseline: true } as unknown as Prisma.InputJsonValue,
-        measures: output.measures as unknown as Prisma.InputJsonValue,
+        continuityDetail: jsonSafe({ noBaseline: true }),
+        measures: jsonSafe(output.measures),
       },
       select: { id: true },
     });
@@ -1255,8 +1272,8 @@ async function stageSnapshot(args: {
         snapshotId,
         tenantKey,
         sourceId: item.sourceId,
-        data: data as unknown as Prisma.InputJsonValue,
-        results: (result ?? {}) as unknown as Prisma.InputJsonValue,
+        data: jsonSafe(data),
+        results: jsonSafe(result ?? {}),
       };
     });
     if (workItemRows.length > 0) {
@@ -1275,7 +1292,7 @@ async function stageSnapshot(args: {
         eventId: event.id,
         workItemSourceId: event.workItemId,
         seq,
-        data: eventWithoutActor as unknown as Prisma.InputJsonValue,
+        data: jsonSafe(eventWithoutActor),
       };
     });
     if (flowEventRows.length > 0) {
@@ -1287,7 +1304,7 @@ async function stageSnapshot(args: {
       snapshotId,
       tenantKey,
       measureKey: measureKeyFor(measure.id),
-      data: measure as unknown as Prisma.InputJsonValue,
+      data: jsonSafe(measure),
     }));
     if (measureRows.length > 0) {
       await tx.snapshotMeasure.createMany({ data: measureRows });
@@ -1298,7 +1315,7 @@ async function stageSnapshot(args: {
       snapshotId,
       tenantKey,
       ordinal: index,
-      data: observation as unknown as Prisma.InputJsonValue,
+      data: jsonSafe(observation),
     }));
     if (observationRows.length > 0) {
       await tx.snapshotObservation.createMany({ data: observationRows });
@@ -1310,12 +1327,12 @@ async function stageSnapshot(args: {
       tenantKey,
       code: issue.code,
       severity: issue.severity,
-      data: {
+      data: jsonSafe({
         affectedCapabilities: issue.affectedCapabilities,
         affectedMeasures: issue.affectedMeasures,
         affectedItemCount: issue.affectedItemCount,
         remediation: issue.remediation,
-      } as unknown as Prisma.InputJsonValue,
+      }),
     }));
     if (qualityIssueRows.length > 0) {
       await tx.snapshotQualityIssue.createMany({ data: qualityIssueRows });
@@ -1331,11 +1348,11 @@ async function stageSnapshot(args: {
         snapshotId,
         tenantKey,
         configVersion: job.configVersion,
-        board: {
+        board: jsonSafe({
           columns: boardConfig?.columns ?? [],
           scopeFilter: boardConfig?.scopeFilter ?? { id: null, query: null },
-        } as unknown as Prisma.InputJsonValue,
-        statuses: (boardConfig?.statuses ?? []) as unknown as Prisma.InputJsonValue,
+        }),
+        statuses: jsonSafe(boardConfig?.statuses ?? []),
       },
     });
   });
