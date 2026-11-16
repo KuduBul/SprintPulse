@@ -67,38 +67,38 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 3.1 Create `lib/diagnostics/core/types.ts`
     - `Stage`, `Tri<T>`, `UnknownReason`, `FlowEventType`, `Instant`, `WorkItem`, `FlowEvent`, `PersonContext`, `EvidenceInput`, `EvidenceOutput`, `TeamConfiguration`, `HistoryState`, `ReasonCode`, `RuleSet`, `ResolvedThreshold` (connector-neutral, no Jira terms)
     - _Requirements: 13.10_
-  - [ ]* 3.2 Write the core purity static scan test
+  - [x]* 3.2 Write the core purity static scan test
     - Scan `lib/diagnostics/core` for `jira`, `sprint`, `issue`, `customfield`, `/rest/`, `Date.now`, `new Date()`, `Math.random`, `fetch` and `prisma` imports
     - _Requirements: 13.10_
   - [x] 3.3 Implement `core/workingDays.ts`
     - Calendar-day and Working_Day fractions between instants in the business timezone using `@date-fns/tz`, DST-correct local midnights, configured weekdays and holidays; invalid timezone yields `unknown`
     - Create shared arbitraries in `tests/properties/diagnostics/arbitraries.ts` (timezones including DST zones from the design)
     - _Requirements: 16.2, 16.3, 16.6, 16.7, 16.8, 16.9, 16.10, 16.11, 16.12_
-  - [ ]* 3.4 Write property test for working-day bounds
+  - [x]* 3.4 Write property test for working-day bounds
     - **Property 46: Working-day bounds**
     - **Validates: Requirements 16.3, 16.7, 16.8, 16.10**
-  - [ ]* 3.5 Write property test for day-count additivity
+  - [x]* 3.5 Write property test for day-count additivity
     - **Property 47: Day-count additivity** (numRuns 200)
     - **Validates: Requirements 16.2, 16.9**
-  - [ ]* 3.6 Write property test for full local days
+  - [x]* 3.6 Write property test for full local days
     - **Property 48: Full local days count as one** (numRuns 200)
     - **Validates: Requirements 16.11, 16.12**
   - [x] 3.7 Implement `core/intervalMerge.ts`
     - Merge with tolerance, clip to the evidence window, deterministic output order
     - _Requirements: 18.1, 18.2, 18.4, 18.5, 18.6, 18.7, 18.9, 18.10_
-  - [ ]* 3.8 Write property test for disjoint merged incidents
+  - [x]* 3.8 Write property test for disjoint merged incidents
     - **Property 50: Merged incidents are disjoint**
     - **Validates: Requirements 18.2, 18.4**
-  - [ ]* 3.9 Write property test for tight coverage
+  - [x]* 3.9 Write property test for tight coverage
     - **Property 51: Merged incidents cover inputs tightly**
     - **Validates: Requirements 18.1, 18.5, 18.10**
-  - [ ]* 3.10 Write property test for merge idempotence
+  - [x]* 3.10 Write property test for merge idempotence
     - **Property 52: Merge is idempotent**
     - **Validates: Requirements 18.6**
-  - [ ]* 3.11 Write property test for merge order independence
+  - [x]* 3.11 Write property test for merge order independence
     - **Property 53: Merge is order-independent**
     - **Validates: Requirements 18.7**
-  - [ ]* 3.12 Write property test for clipping
+  - [x]* 3.12 Write property test for clipping
     - **Property 54: Clipping to the evidence window**
     - **Validates: Requirements 18.9**
 
@@ -106,7 +106,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 4.1 Implement `lib/services/pseudonymService.ts`
     - Two-level HMAC-SHA256 with `DIAGNOSTICS_PSEUDONYM_KEY`, `p_` prefix, stable per tenant; factory + singleton, exported from `lib/services/index.ts`
     - _Requirements: 26.1, 26.2, 32.4_
-  - [ ]* 4.2 Write property test for pseudonymous references
+  - [x]* 4.2 Write property test for pseudonymous references
     - **Property 82: Pseudonymous references**
     - **Validates: Requirements 26.1, 26.2**
   - [x] 4.3 Implement `lib/diagnostics/connectors/jira/mapJiraPayload.ts`
@@ -115,28 +115,28 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 4.4 Implement `lib/diagnostics/core/normalizer.ts`
     - Work_Items and Flow_Events from `SourceRecord`s: dedupe by source ID, hashed Flow_Event IDs, UTC + source offset timestamps, iteration list deltas (sorted added/removed), blocking changes, Stage mapping by status ID with `unmapped` findings, malformed-record isolation, stable ordering
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.11, 13.12, 13.13, 8.9_
-  - [ ]* 4.5 Write property test for deduplication
+  - [x]* 4.5 Write property test for deduplication
     - **Property 19: Deduplication by source ID**
     - **Validates: Requirements 8.9, 13.1**
-  - [ ]* 4.6 Write property test for relevant changelog items
+  - [x]* 4.6 Write property test for relevant changelog items
     - **Property 31: Relevant changelog items only**
     - **Validates: Requirements 13.2, 13.5**
-  - [ ]* 4.7 Write property test for timestamp round trip
+  - [x]* 4.7 Write property test for timestamp round trip
     - **Property 32: Timestamp round trip**
     - **Validates: Requirements 13.6**
-  - [ ]* 4.8 Write property test for unmapped status findings
+  - [x]* 4.8 Write property test for unmapped status findings
     - **Property 33: Unmapped statuses produce one finding each**
     - **Validates: Requirements 13.8**
-  - [ ]* 4.9 Write property test for malformed record isolation
+  - [x]* 4.9 Write property test for malformed record isolation
     - **Property 34: Malformed source records are isolated**
     - **Validates: Requirements 13.9**
-  - [ ]* 4.10 Write property test for normalization determinism
+  - [x]* 4.10 Write property test for normalization determinism
     - **Property 35: Normalization determinism**
     - **Validates: Requirements 13.3, 13.7, 13.11**
-  - [ ]* 4.11 Write property test for Flow_Event ordering
+  - [x]* 4.11 Write property test for Flow_Event ordering
     - **Property 36: Flow_Event order is non-decreasing**
     - **Validates: Requirements 13.12**
-  - [ ]* 4.12 Write property test for iteration list deltas
+  - [x]* 4.12 Write property test for iteration list deltas
     - **Property 37: Iteration list delta round trip**
     - **Validates: Requirements 13.4, 13.13**
 
@@ -144,25 +144,25 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 5.1 Implement `core/membership.ts`
     - Membership intervals from `iteration_change` events, Iteration_Member classification, added/removed mid-iteration, `unknown` on insufficient history
     - _Requirements: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.11, 8.12_
-  - [ ]* 5.2 Write model-based property test for membership
+  - [x]* 5.2 Write model-based property test for membership
     - **Property 17: Model-based Iteration membership** (numRuns 200)
     - **Validates: Requirements 8.2, 8.3, 8.4, 8.5, 8.6, 8.11, 8.12**
-  - [ ]* 5.3 Write property test for unknown membership
+  - [x]* 5.3 Write property test for unknown membership
     - **Property 18: Insufficient history yields unknown membership**
     - **Validates: Requirements 8.7**
   - [x] 5.4 Implement `core/asOfReconstructor.ts`
     - As_Of_Time selection (closed, fixed offset, active, missing completion time, out-of-range errors) and replay of status, Stage, membership and blocking as of that time; ignore later events; `unknown` propagation for partial history
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.11_
-  - [ ]* 5.5 Write property test for As_Of_Time selection
+  - [x]* 5.5 Write property test for As_Of_Time selection
     - **Property 20: As_Of_Time selection**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.9, 9.11**
-  - [ ]* 5.6 Write property test for future events
+  - [x]* 5.6 Write property test for future events
     - **Property 21: Future events do not change evidence**
     - **Validates: Requirements 9.4, 9.5, 9.6, 20.8**
-  - [ ]* 5.7 Write property test for replay to latest event
+  - [x]* 5.7 Write property test for replay to latest event
     - **Property 22: Replay to the latest event reproduces current values**
     - **Validates: Requirements 9.7**
-  - [ ]* 5.8 Write property test for unknown propagation
+  - [x]* 5.8 Write property test for unknown propagation
     - **Property 23: Unknown propagation for partial history**
     - **Validates: Requirements 9.8, 16.4, 18.11, 19.4, 20.9, 21.2**
 
@@ -170,7 +170,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 6.1 Implement carry-over in `core/calculator/carryOver.ts`
     - Earlier Iterations of the same Scope only, tri-state result, earlier-membership count
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8_
-  - [ ]* 6.2 Write property test for carry-over
+  - [x]* 6.2 Write property test for carry-over
     - **Property 49: Carry-over tri-state and monotonicity**
     - **Validates: Requirements 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8**
   - [x] 6.3 Implement blocking incidents in `core/calculator/blocking.ts`
@@ -179,36 +179,36 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 6.4 Implement status age and stale flow in `core/calculator/staleFlow.ts`
     - Status age from last `status_change` or creation, `updated`-only days since last update (unknown after As_Of_Time), days since last flow event, active-Stage gating
     - _Requirements: 16.1, 16.4, 16.5, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7_
-  - [ ]* 6.5 Write property test for stale update unknown
+  - [x]* 6.5 Write property test for stale update unknown
     - **Property 55: Stale update unknown after As_Of_Time**
     - **Validates: Requirements 19.3, 19.6**
-  - [ ]* 6.6 Write property test for stale ordering
+  - [x]* 6.6 Write property test for stale ordering
     - **Property 56: Stale ordering invariant**
     - **Validates: Requirements 19.7**
   - [x] 6.7 Implement rework in `core/calculator/rework.ts`
     - Rework window, Stage ranks, blocked-detour collapse, backward overrides, cancelled-set handling, `unknown` for `unmapped` endpoints; per-item backward transition counts
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 20.8, 20.9, 20.10_
-  - [ ]* 6.8 Write property test for rework reference model
+  - [x]* 6.8 Write property test for rework reference model
     - **Property 57: Rework classification matches the reference** (numRuns 200)
     - **Validates: Requirements 20.1, 20.3, 20.4, 20.5, 20.6, 20.10**
-  - [ ]* 6.9 Write property test for rework metamorphic invariance
+  - [x]* 6.9 Write property test for rework metamorphic invariance
     - **Property 58: Rework metamorphic invariance**
     - **Validates: Requirements 20.2, 20.3, 20.7**
   - [x] 6.10 Implement never started in `core/calculator/neverStarted.ts`
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
-  - [ ]* 6.11 Write property test for never started
+  - [x]* 6.11 Write property test for never started
     - **Property 59: Never-started reference model**
     - **Validates: Requirements 21.1, 21.3, 21.4, 21.5**
   - [x] 6.12 Implement `core/measures.ts`
     - Measure type, numerator, denominator, sample size, excluded-unknown count, Confidence; all proportion, incidence, count and distribution Measures from R22 including rework incidence and Backward transitions count (D10)
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.7, 22.8, 22.9_
-  - [ ]* 6.13 Write property test for Measure invariants
+  - [x]* 6.13 Write property test for Measure invariants
     - **Property 60: Measure invariants**
     - **Validates: Requirements 22.1, 22.2, 22.6, 22.9**
-  - [ ]* 6.14 Write property test for Measure Confidence
+  - [x]* 6.14 Write property test for Measure Confidence
     - **Property 61: Measure Confidence function**
     - **Validates: Requirements 22.3, 22.4**
-  - [ ]* 6.15 Write property test for rework Measure agreement
+  - [x]* 6.15 Write property test for rework Measure agreement
     - **Property 93: Rework Measures agree with per-item results**
     - **Validates: Requirements 22.7, 22.8**
 

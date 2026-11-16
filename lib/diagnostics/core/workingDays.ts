@@ -56,8 +56,14 @@ function getSupportedZones(): Set<string> | null {
 export function isValidTimeZone(tz: unknown): tz is string {
   if (typeof tz !== 'string' || tz.length === 0) return false;
   if (tz === 'UTC') return true;
+  // Fast path: the canonical supported-zones set, when available.
   const zones = getSupportedZones();
-  if (zones) return zones.has(tz);
+  if (zones && zones.has(tz)) return true;
+  // Authoritative check: `Intl.supportedValuesOf('timeZone')` returns only
+  // CANONICAL zone names (e.g. `Asia/Calcutta`), so valid IANA aliases
+  // (`Asia/Kolkata`) and `UTC` are absent from the set. Constructing a
+  // formatter accepts any zone the runtime can resolve, including aliases, so
+  // a set miss must fall through to construction rather than reject (R16.6).
   try {
     new Intl.DateTimeFormat('en', { timeZone: tz });
     return true;
