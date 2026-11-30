@@ -65,8 +65,9 @@ export interface RetrievalOutcome {
  *   somewhere unreadable, or not visible. The source returns 404 in all three
  *   cases, so the code does not separate them (R14.1).
  * - retrieved but current project outside the Scope → `MOVED_OUT_OF_SCOPE`;
- *   the item keeps its membership and history state and is counted by history
- *   under R15.3, so this returns `null` here and is tracked separately (R14.2).
+ *   the item keeps its membership and history state and is still counted by
+ *   history under R15.3 (`categorize` falls through for this code), and its
+ *   item quality state is `degraded` (R14.2).
  * - HTTP 403 with a `healthy` Connection → `EXCLUDED_PERMISSION` (R14.3).
  * - anything else that still could not be retrieved — attempts exhausted on a
  *   non-404/403 response, or 403 while the Connection is not `healthy` —
@@ -80,9 +81,9 @@ export function classifyReasonCode(outcome: RetrievalOutcome): ReasonCode | null
   }
 
   // Retrieved successfully but left the Scope: not an exclusion. Counted by its
-  // history state (R14.2); the record tracks it via `itemsMovedOutOfScope`.
+  // history state (R14.2, R15.3), so `categorize` treats the code like null.
   if (outcome.movedOutOfScope && outcome.httpStatus !== null && outcome.httpStatus < 400) {
-    return null;
+    return 'MOVED_OUT_OF_SCOPE';
   }
 
   // Still unretrievable after the retry limit on a non-404/403 response (R14.4).

@@ -76,7 +76,7 @@ describe('Property 38: reason-code classification', () => {
   // with MOVED_OUT_OF_SCOPE. classifyReasonCode returns null instead (its doc
   // says "tracked separately"), which contradicts the requirement. Kept as
   // it.fails so it flips loudly once lib/ is fixed.
-  it.fails('records MOVED_OUT_OF_SCOPE for a successful read outside the Scope (R14.2)', () => {
+  it('records MOVED_OUT_OF_SCOPE for a successful read outside the Scope (R14.2)', () => {
     fc.assert(
       fc.property(fc.constantFrom(200, 204), healthArb, (httpStatus, health) => {
         expect(

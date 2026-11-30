@@ -443,6 +443,7 @@ export function evaluateObservations(context: ObservationContext): ObservationEv
     appendNeverStartedAggregate(items, {
       asOf,
       capabilities,
+      qualityIssues,
       versionOf,
       render,
       matches,
@@ -453,6 +454,7 @@ export function evaluateObservations(context: ObservationContext): ObservationEv
     if (scopeOverloadEnabled) {
       appendScopeOverload(items, {
         asOf,
+        qualityIssues,
         iterationStart,
         thresholds,
         capabilities,
@@ -781,6 +783,7 @@ interface AggregateDeps {
   render: RuleTextRenderer;
   matches: RawMatch[];
   ruleResults: RuleResult[];
+  qualityIssues: readonly QualityIssue[];
 }
 
 /**
@@ -845,7 +848,8 @@ function appendNeverStartedAggregate(
     primaryValue: sortedIds.length,
     confidence: lowestConfidence(confidences),
     qualityState,
-    qualityIssueCodes: [],
+    // R24.9: a partial capability references the Quality_Issue naming the missing source.
+    qualityIssueCodes: support === 'partial' ? missingSourceIssueCodes(deps.qualityIssues, 'NEVER_STARTED') : [],
     sourceLinks,
     text: deps.render({ rule: 'NEVER_STARTED', count: sortedIds.length }),
     itemKey: '',
@@ -867,6 +871,7 @@ interface ScopeOverloadDeps {
   render: RuleTextRenderer;
   matches: RawMatch[];
   ruleResults: RuleResult[];
+  qualityIssues: readonly QualityIssue[];
 }
 
 /**
@@ -927,7 +932,8 @@ function appendScopeOverload(items: readonly ObservationItem[], deps: ScopeOverl
     primaryValue: ratio,
     confidence: lowestConfidence(confidences),
     qualityState: 'complete',
-    qualityIssueCodes: [],
+    // R24.9: SCOPE_OVERLOAD depends on STAGE_HISTORY; partial → reference the naming issue.
+    qualityIssueCodes: support === 'partial' ? missingSourceIssueCodes(deps.qualityIssues, 'SCOPE_OVERLOAD') : [],
     sourceLinks: [],
     text: deps.render({
       rule: 'SCOPE_OVERLOAD',

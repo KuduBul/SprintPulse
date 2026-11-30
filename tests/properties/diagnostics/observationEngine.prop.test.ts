@@ -988,7 +988,7 @@ describe('Property 71: Capability gating (R24.8, R24.9)', () => {
   // Confidence `low` but never references the Quality_Issue naming the missing source (R24.9).
   // Minimal counterexample: STAGE_HISTORY partial, issue MISSING_STAGE_HISTORY naming it, one open
   // item with neverStarted known(true) -> aggregate.qualityIssueCodes is []. Remove `.fails` once fixed.
-  it.fails('a partial Capability also lowers Confidence and references the naming issue on the aggregate NEVER_STARTED Observation', () => {
+  it('a partial Capability also lowers Confidence and references the naming issue on the aggregate NEVER_STARTED Observation', () => {
     fc.assert(
       fc.property(contextArb(), (ctx) => {
         if (levelOf(ctx, 'STAGE_HISTORY') !== 'partial') return;
