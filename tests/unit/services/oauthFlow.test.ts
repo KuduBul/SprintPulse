@@ -7,6 +7,7 @@ type Row = Record<string, any>;
 const db = vi.hoisted(() => ({
   states: [] as Row[],
   conns: [] as Row[],
+  jobs: [] as Row[],
 }));
 
 vi.mock('@/lib/db/client', () => {
@@ -58,7 +59,14 @@ vi.mock('@/lib/db/client', () => {
       return r;
     },
   };
-  const client = { oAuthState, diagnosticsConnection } as Row;
+  const extractionJob = {
+    updateMany: async ({ where, data }: Row) => {
+      const hits = db.jobs.filter((r) => matches(r, where));
+      hits.forEach((r) => Object.assign(r, data));
+      return { count: hits.length };
+    },
+  };
+  const client = { oAuthState, diagnosticsConnection, extractionJob } as Row;
   client.$transaction = async (fn: (tx: Row) => unknown) => fn(client);
   return { prisma: client };
 });
@@ -117,6 +125,7 @@ function build() {
 beforeEach(() => {
   db.states.length = 0;
   db.conns.length = 0;
+  db.jobs.length = 0;
   clock = new Date('2025-06-01T12:00:00Z');
   sites = [SITE_A];
   counter = 0;
@@ -341,6 +350,55 @@ describe('handleCallback outcomes', () => {
       'DIAG_CONNECTION_CREATED',
       'DIAG_CONNECTION_REAUTHORIZED',
     ]);
+  });
+});
+
+describe('reauthorization resumes parked jobs', () => {
+  const FAR = new Date('9999-12-31T00:00:00.000Z');
+  const parked = (connectionId: string, tenantKey = USER, waitReason = 'AUTH') => ({
+    id: randomUUID(),
+    connectionId,
+    tenantKey,
+    state: 'waiting_rate_limit',
+    waitReason,
+    resumeAt: FAR,
+  });
+
+  it('resumes only this connection\'s AUTH-parked jobs, clearing the wait', async () => {
+    const svc = build();
+    const s1 = await start(svc);
+    await svc.handleCallback(USER, { code: 'c', state: s1.state, nonceFromCookie: s1.nonce });
+    const connId = db.conns[0]!.id;
+    const mine = parked(connId);
+    const rateWait = parked(connId, USER, 'HOURLY_BUDGET');
+    const otherConn = parked('other-conn');
+    const otherTenant = parked(connId, OTHER);
+    db.jobs.push(mine, rateWait, otherConn, otherTenant);
+
+    const s2 = await start(svc);
+    await svc.handleCallback(USER, { code: 'c', state: s2.state, nonceFromCookie: s2.nonce });
+
+    expect(mine).toMatchObject({ state: 'running', waitReason: null, resumeAt: null });
+    expect(rateWait.state).toBe('waiting_rate_limit');
+    expect(otherConn.state).toBe('waiting_rate_limit');
+    expect(otherTenant.state).toBe('waiting_rate_limit');
+  });
+});
+
+describe('getPendingSites', () => {
+  it('returns only id/name/url for the owner and 404s otherwise', async () => {
+    sites = [SITE_A, SITE_B];
+    const svc = build();
+    const s = await start(svc);
+    const res = await svc.handleCallback(USER, { code: 'c', state: s.state, nonceFromCookie: s.nonce });
+    if (res.status !== 'site_selection_required') throw new Error('expected picker');
+    expect(await svc.getPendingSites(USER, res.pendingId)).toEqual([SITE_A, SITE_B]);
+    await expect(svc.getPendingSites(OTHER, res.pendingId)).rejects.toBeInstanceOf(
+      OAuthPendingNotFoundError,
+    );
+    await expect(svc.getPendingSites(USER, 'missing')).rejects.toBeInstanceOf(
+      OAuthPendingNotFoundError,
+    );
   });
 });
 

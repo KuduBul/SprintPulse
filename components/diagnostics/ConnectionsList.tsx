@@ -31,8 +31,13 @@ import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
 import type { ConnectionDTO, HealthDTO } from '@/lib/services';
 import { ConnectionStatusLabel, HealthStatusLabel } from './connectionLabels';
+import {
+  OAUTH_RESULT_MESSAGES,
+  OAUTH_START_PATH,
+  type OAuthResultCode,
+} from './oauthResults';
 
-export function ConnectionsList() {
+export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthResultCode | null }) {
   const { get, post, del } = useApi();
 
   const [connections, setConnections] = useState<ConnectionDTO[]>([]);
@@ -62,6 +67,19 @@ export function ConnectionsList() {
   useEffect(() => {
     fetchConnections();
   }, [fetchConnections]);
+
+  // Show the OAuth outcome once, then drop `?result=` so a reload or shared URL
+  // does not replay it. replaceState avoids a navigation / re-render.
+  useEffect(() => {
+    if (!oauthResult) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('result')) {
+      url.searchParams.delete('result');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+  }, [oauthResult]);
+
+  const oauthOutcome = oauthResult ? OAUTH_RESULT_MESSAGES[oauthResult] : null;
 
   async function handleCreate() {
     setCreating(true);
@@ -120,15 +138,36 @@ export function ConnectionsList() {
         <h2 id="diag-connections-heading" className="diag-section__heading">
           Connections
         </h2>
-        <button
-          type="button"
-          className="diag-btn diag-btn--primary"
-          onClick={handleCreate}
-          disabled={creating}
-        >
-          {creating ? 'Creating…' : 'Create API-token connection'}
-        </button>
+        <div className="diag-card__actions">
+          {/* Plain anchor: the start route 302s to Atlassian, it is not a page. */}
+          <a href={OAUTH_START_PATH} className="diag-btn diag-btn--primary">
+            Connect with Atlassian (OAuth)
+          </a>
+          <button
+            type="button"
+            className="diag-btn"
+            onClick={handleCreate}
+            disabled={creating}
+          >
+            {creating ? 'Creating…' : 'Create API-token connection'}
+          </button>
+        </div>
       </div>
+
+      {oauthOutcome && (
+        <div
+          className={`diag-alert ${oauthResult === 'connected' ? '' : 'diag-alert--warning'}`}
+          role="status"
+          aria-live="polite"
+        >
+          <p className="diag-section__body">{oauthOutcome.message}</p>
+          {oauthOutcome.canRetry && (
+            <a href={OAUTH_START_PATH} className="diag-btn">
+              Retry
+            </a>
+          )}
+        </div>
+      )}
 
       <p className="diag-section__body">
         API-token connections are prototype connections for local validation.

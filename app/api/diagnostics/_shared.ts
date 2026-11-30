@@ -12,6 +12,12 @@ import {
   CredentialsRejectedError,
   ReauthorizationRequiredError,
 } from '@/lib/services/connectionService';
+import {
+  OAuthCallbackFailedError,
+  OAuthCallbackRejectedError,
+  OAuthPendingNotFoundError,
+  OAuthSiteNotAllowedError,
+} from '@/lib/services/oauthService';
 import { ConfigConflictError, ScopeLinkError } from '@/lib/services/configurationService';
 import {
   ConnectionNotReadyError,
@@ -108,6 +114,20 @@ function badRequestError(code: string, message: string): NextResponse<ApiError> 
 export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
   // Missing or cross-tenant resource: identical body in both cases (R29.2, R32.6).
   if (isNotFoundError(error)) return tenantNotFound();
+
+  // OAuth. A missing/expired/foreign pending selection is the generic 404 (R29.2).
+  if (error instanceof OAuthPendingNotFoundError) return tenantNotFound();
+  if (error instanceof OAuthSiteNotAllowedError) {
+    return badRequestError(error.code, 'The selected site is not available');
+  }
+  // The callback route turns these into `?result=` redirects; this mapping is
+  // the fallback for any other caller. Bodies never carry reason/failure detail.
+  if (error instanceof OAuthCallbackRejectedError) {
+    return badRequestError(error.code, 'The authorization callback was rejected');
+  }
+  if (error instanceof OAuthCallbackFailedError) {
+    return badGatewayError(error.code, 'The authorization could not be completed');
+  }
 
   if (error instanceof IterationRequiredError) {
     // The refresh request did not resolve to exactly one Iteration; no job was

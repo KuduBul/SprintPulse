@@ -153,6 +153,8 @@ export interface OAuthService {
   startOAuth(userId: string): Promise<StartOAuthResult>;
   handleCallback(userId: string, input: OAuthCallbackInput): Promise<OAuthCallbackResult>;
   selectSite(userId: string, input: SelectSiteInput): Promise<ConnectionDTO>;
+  /** Sites of a pending multi-site grant (id/name/url only); tenant-filtered. */
+  getPendingSites(userId: string, pendingId: string): Promise<SiteSummary[]>;
 }
 
 export interface OAuthServiceDeps {
@@ -277,6 +279,20 @@ export function createOAuthService(deps: OAuthServiceDeps = {}): OAuthService {
       : await tx.diagnosticsConnection.create({
           data: { ...data, tenantKey, userId, authType: 'oauth', siteId: site.id },
         });
+
+    // Resume jobs parked by 19.6 (`waiting_rate_limit` / `AUTH`, far-future
+    // resumeAt). Clearing resumeAt + waitReason and setting `running` matches
+    // extractionPhases.clearWait; the claim SQL then takes them again. Same
+    // transaction as the credentials so a failed upsert never resumes jobs.
+    await tx.extractionJob.updateMany({
+      where: {
+        connectionId: row.id,
+        tenantKey,
+        state: 'waiting_rate_limit',
+        waitReason: 'AUTH',
+      },
+      data: { state: 'running', waitReason: null, resumeAt: null },
+    });
 
     await audit.log(
       {
@@ -450,6 +466,29 @@ export function createOAuthService(deps: OAuthServiceDeps = {}): OAuthService {
       } catch {
         return fail(userId, 'OAUTH_PERSIST_FAILED');
       }
+    },
+
+    async getPendingSites(userId, pendingId): Promise<SiteSummary[]> {
+      if (typeof pendingId !== 'string' || pendingId.length === 0 || pendingId.length > 64) {
+        throw new OAuthPendingNotFoundError();
+      }
+      const row = await prisma.oAuthState.findFirst({
+        where: {
+          id: pendingId,
+          userId,
+          tenantKey: userId,
+          usedAt: { not: null },
+          expiresAt: { gt: now() },
+          pendingCredential: { not: Prisma.DbNull },
+        },
+      });
+      if (!row || !Array.isArray(row.pendingSites)) throw new OAuthPendingNotFoundError();
+      // Project explicitly so nothing but the picker fields can ever leave.
+      return (row.pendingSites as unknown as SiteSummary[]).map((s) => ({
+        id: s.id,
+        name: s.name,
+        url: s.url,
+      }));
     },
 
     async selectSite(userId, input): Promise<ConnectionDTO> {
