@@ -494,10 +494,10 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
 ### Milestone 2: OAuth 2.0 (3LO), scope guard and vault rotation
 
 - [ ] 19. OAuth connection flow
-  - [ ] 19.1 Add `jira/scopes.ts` with `JIRA_OAUTH_SCOPES` and the scope guard
+  - [x] 19.1 Add `jira/scopes.ts` with `JIRA_OAUTH_SCOPES` and the scope guard
     - `isAllowedScope` (allow-list, no `write:`/`delete:`/`manage:`, no `admin` except `read:board-scope.admin:jira-software`), `assertReadOnlyScopes` at module load and before every authorization URL
     - _Requirements: 2.1, 2.2, 2.14_
-  - [ ]* 19.2 Write property test for the scope guard
+  - [x]* 19.2 Write property test for the scope guard
     - **Property 2: Read-only scope guard**
     - **Validates: Requirements 2.1, 2.2, 2.14**
   - [ ] 19.3 Derive capabilities from granted scopes
