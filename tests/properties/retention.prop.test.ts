@@ -136,9 +136,10 @@ import { createRetentionService } from '@/lib/services/retentionService';
 
 /** Generates a date that is a certain number of days ago from now */
 function daysAgo(days: number): Date {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d;
+  // Millisecond arithmetic, matching how the purge computes its cutoffs.
+  // `setDate` does calendar-day arithmetic, which differs by an hour across
+  // DST changes in a local timezone and could straddle a cutoff.
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 }
 
 /**
@@ -404,7 +405,13 @@ describe('Property 27: Soft-deleted poll hard-deletion after grace period', () =
   it('purge hard-deletes soft-deleted polls older than 30 days and leaves newer ones', async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.array(fc.integer({ min: 0, max: 120 }), { minLength: 1, maxLength: 15 }),
+        // Exclude the exact 30-day boundary: fixtures are built at one instant and
+        // the purge runs a few ms later, so an age of exactly 30 days is already
+        // past the cutoff by then (same reason daysAgoArb excludes 90 and 365).
+        fc.array(
+          fc.integer({ min: 0, max: 120 }).filter((days) => days !== 30),
+          { minLength: 1, maxLength: 15 },
+        ),
         async (ages) => {
           resetStore();
 
