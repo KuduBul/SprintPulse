@@ -33,7 +33,12 @@ export interface AccessibleSite {
 
 /** Token exchange or resource lookup failed. Carries a stable code only. */
 export class OAuthHttpError extends Error {
-  readonly code: 'OAUTH_TOKEN_EXCHANGE_FAILED' | 'OAUTH_RESOURCES_FAILED';
+  readonly code:
+    | 'OAUTH_TOKEN_EXCHANGE_FAILED'
+    | 'OAUTH_RESOURCES_FAILED'
+    | 'OAUTH_REFRESH_FAILED'
+    /** The refresh token was rejected as revoked/expired (`invalid_grant`). */
+    | 'OAUTH_REFRESH_INVALID_GRANT';
   constructor(code: OAuthHttpError['code']) {
     super(code);
     this.name = 'OAuthHttpError';
@@ -91,6 +96,82 @@ export async function exchangeAuthorizationCode(
     refreshToken,
     expiresIn,
     scopes: scope.split(' ').filter((s) => s.length > 0),
+  };
+}
+
+export interface RefreshTokenInput {
+  refreshToken: string;
+  clientId: string;
+  clientSecret: string;
+}
+
+export interface RefreshedTokens {
+  accessToken: string;
+  /** Atlassian rotates refresh tokens; absent only if the server omits it. */
+  refreshToken: string | null;
+  /** Seconds until the new access token expires. */
+  expiresIn: number;
+  /** Granted scopes when the response carries them, otherwise null. */
+  scopes: string[] | null;
+}
+
+/**
+ * `refresh_token` grant against the fixed Atlassian token URL. A rejection whose
+ * JSON body says `invalid_grant` becomes `OAUTH_REFRESH_INVALID_GRANT` (the
+ * refresh token is revoked/expired); every other failure (network, timeout,
+ * 5xx, malformed body) is `OAUTH_REFRESH_FAILED` and is retryable. The response
+ * body is parsed only to classify; it is never attached to an error.
+ */
+export async function refreshAccessToken(
+  fetchFn: FetchLike,
+  input: RefreshTokenInput,
+): Promise<RefreshedTokens> {
+  let status = 0;
+  let body: unknown = null;
+  try {
+    const res = await fetchFn(ATLASSIAN_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'refresh_token',
+        client_id: input.clientId,
+        client_secret: input.clientSecret,
+        refresh_token: input.refreshToken,
+      }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    status = res.status;
+    body = await res.json().catch(() => null);
+    if (!res.ok) {
+      const err = (body as Record<string, unknown> | null)?.error;
+      throw new OAuthHttpError(
+        err === 'invalid_grant' && status >= 400 && status < 500
+          ? 'OAUTH_REFRESH_INVALID_GRANT'
+          : 'OAUTH_REFRESH_FAILED',
+      );
+    }
+  } catch (e) {
+    if (e instanceof OAuthHttpError) throw e;
+    throw new OAuthHttpError('OAUTH_REFRESH_FAILED');
+  }
+
+  const b = body as Record<string, unknown> | null;
+  const accessToken = b?.access_token;
+  const refreshToken = b?.refresh_token;
+  const expiresIn = b?.expires_in;
+  const scope = b?.scope;
+  if (
+    typeof accessToken !== 'string' || accessToken === '' ||
+    typeof expiresIn !== 'number' || !Number.isFinite(expiresIn) || expiresIn <= 0
+  ) {
+    throw new OAuthHttpError('OAUTH_REFRESH_FAILED');
+  }
+  return {
+    accessToken,
+    refreshToken: typeof refreshToken === 'string' && refreshToken !== '' ? refreshToken : null,
+    expiresIn,
+    scopes: typeof scope === 'string' ? scope.split(' ').filter((s) => s.length > 0) : null,
   };
 }
 
