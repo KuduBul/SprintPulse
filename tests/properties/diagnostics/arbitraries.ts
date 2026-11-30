@@ -382,3 +382,177 @@ export function assigneeChangeEvent(
     actor: null,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Whole-pipeline EvidenceInput scenarios (properties 76, 77, 78, 81, 83)
+// ---------------------------------------------------------------------------
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { resolveThresholds } from '@/lib/diagnostics/core/thresholdResolver';
+import type { EvidenceInput, TeamConfiguration } from '@/lib/diagnostics/core/types';
+
+const SCENARIO_DIR = join(__dirname, '..', '..', 'fixtures', 'diagnostics', 'working-days-dst-holiday');
+
+/** Realistic seed: team configuration, Iteration and As_Of_Time of a recorded golden fixture. */
+const SEED_CONFIG = JSON.parse(readFileSync(join(SCENARIO_DIR, 'config.json'), 'utf8')) as TeamConfiguration;
+const SEED_INPUT = JSON.parse(readFileSync(join(SCENARIO_DIR, 'input.json'), 'utf8')) as Pick<
+  EvidenceInput,
+  'iteration' | 'capabilities' | 'asOf'
+>;
+const ITERATION_START_MS = Date.parse(SEED_INPUT.iteration.startTime ?? '');
+const HOUR_MS = 3_600_000;
+const SCENARIO_STATUSES = ['s-todo', 's-active', 's-test', 's-blocked', 's-done', 's-cancelled'] as const;
+
+function scenarioStage(statusId: string): Stage {
+  const { sets } = SEED_CONFIG;
+  if (sets.not_started.includes(statusId)) return 'not_started';
+  if (sets.active.includes(statusId)) return 'active';
+  if (sets.testing.includes(statusId)) return 'testing';
+  if (sets.blocked.includes(statusId)) return 'blocked';
+  if (sets.terminal.includes(statusId)) return 'terminal';
+  return 'unmapped';
+}
+
+/** Free-text tokens that must never reach Observation text (R25.3, R26.1). */
+export interface ScenarioTokens {
+  titles: string[];
+  keys: string[];
+  people: string[];
+  iterationName: string;
+}
+
+export interface EvidenceScenario {
+  input: EvidenceInput;
+  tokens: ScenarioTokens;
+}
+
+const scenarioItemArb = fc.record({
+  statusPath: fc.array(fc.constantFrom(...SCENARIO_STATUSES, 's-active', 's-test'), { minLength: 1, maxLength: 4 }),
+  offsetsHours: fc.array(fc.integer({ min: 1, max: 280 }), { minLength: 4, maxLength: 4 }),
+  blockOffsetsHours: fc.array(fc.integer({ min: 1, max: 280 }), { maxLength: 4 }),
+  createdBeforeStart: fc.boolean(),
+  inIteration: fc.constantFrom(true, true, true, true, false),
+  // Mostly Full_History so completeness stays above the 0.9 minimum and pattern rules fire.
+  full: fc.constantFrom(true, true, true, true, true, true, true, true, true, false),
+  token: fc.nat({ max: 99_999 }),
+});
+
+const levelArb = fc.constantFrom<SupportLevel>('supported', 'supported', 'supported', 'supported', 'supported', 'supported', 'partial', 'unsupported');
+
+/**
+ * Multi-item EvidenceInput built by perturbing the `working-days-dst-holiday`
+ * golden fixture (config, Iteration, As_Of_Time). Items carry a status path, blocking
+ * toggles, assignees and actors, and distinctive free-text tokens.
+ */
+export const evidenceScenarioArb: fc.Arbitrary<EvidenceScenario> = fc
+  .record({
+    items: fc.array(scenarioItemArb, { minLength: 1, maxLength: 6 }),
+    asOfDays: fc.integer({ min: 1, max: 12 }),
+    levels: fc.array(levelArb, { minLength: ALL_CAPABILITIES.length, maxLength: ALL_CAPABILITIES.length }),
+    freezeThresholds: fc.boolean(),
+  })
+  .map(({ items: specs, asOfDays, levels, freezeThresholds }): EvidenceScenario => {
+    const asOf = ITERATION_START_MS + asOfDays * 24 * HOUR_MS;
+    const workItems: WorkItem[] = [];
+    const events: FlowEvent[] = [];
+    const history: EvidenceInput['history'] = {};
+    const tokens: ScenarioTokens = { titles: [], keys: [], people: [], iterationName: 'Iterzqx Alpha' };
+
+    specs.forEach((spec, i) => {
+      const sourceId = `2000${i}`;
+      const person: PersonContext = { ref: `p_zqxref${spec.token}x${i}`, displayName: `Zqxname${spec.token}x${i} Smith` };
+      const createdMs = ITERATION_START_MS + (spec.createdBeforeStart ? -48 * HOUR_MS : HOUR_MS);
+      const offsets = [...spec.offsetsHours].sort((a, b) => a - b).slice(0, spec.statusPath.length);
+      let previous = 'not-set';
+      let current = 's-todo';
+      let position = 0;
+      const push = (e: Omit<FlowEvent, 'id' | 'workItemId' | 'entryId' | 'position' | 'actor' | 'from' | 'to'> & Partial<Pick<FlowEvent, 'from' | 'to'>>): void => {
+        position += 1;
+        events.push({
+          from: null,
+          to: null,
+          ...e,
+          id: `ev-${sourceId}-${position}`,
+          workItemId: sourceId,
+          entryId: `${900 + position}`,
+          position: 0,
+          actor: person,
+        });
+      };
+      void previous;
+      if (spec.inIteration) {
+        push({ type: 'iteration_change', at: { utcMs: createdMs, sourceOffset: '+00:00' }, added: ['IT-1'], removed: [] });
+      }
+      spec.statusPath.forEach((statusId, k) => {
+        push({
+          type: 'status_change',
+          at: { utcMs: ITERATION_START_MS + (offsets[k] ?? 1) * HOUR_MS, sourceOffset: '+00:00' },
+          from: current,
+          to: statusId,
+          fromStage: scenarioStage(current),
+          toStage: scenarioStage(statusId),
+        });
+        previous = current;
+        current = statusId;
+      });
+      let blocked = false;
+      [...spec.blockOffsetsHours].sort((a, b) => a - b).forEach((h) => {
+        blocked = !blocked;
+        push({ type: 'blocking_change', at: { utcMs: ITERATION_START_MS + h * HOUR_MS, sourceOffset: '+00:00' }, blocked });
+      });
+      const title = `Titlezqx${spec.token}x${i}`;
+      const key = `ZQX-${spec.token}${i}`;
+      tokens.titles.push(title);
+      tokens.keys.push(key);
+      tokens.people.push(person.ref, person.displayName);
+      workItems.push({
+        sourceId,
+        key,
+        type: 'Task',
+        title,
+        currentStatusId: current,
+        currentStage: scenarioStage(current),
+        createdAt: { utcMs: createdMs, sourceOffset: '+00:00' },
+        updatedAt: { utcMs: ITERATION_START_MS + (offsets[0] ?? 1) * HOUR_MS, sourceOffset: '+00:00' },
+        resolvedAt: null,
+        currentIterationIds: spec.inIteration ? ['IT-1'] : [],
+        currentBlocked: blocked,
+        projectId: 'SCOPE-1',
+        sourceLink: `https://example.atlassian.net/browse/${key}`,
+        assignee: person,
+      });
+      history[sourceId] = spec.full ? 'full' : 'partial';
+    });
+
+    return {
+      tokens,
+      input: {
+        items: workItems,
+        events,
+        history,
+        reasonCodes: {},
+        iteration: { ...SEED_INPUT.iteration, name: tokens.iterationName },
+        earlierIterations: [],
+        asOf,
+        config: SEED_CONFIG,
+        capabilities: {
+          ...SEED_INPUT.capabilities,
+          entries: ALL_CAPABILITIES.map((capability, idx) => ({
+            ...(SEED_INPUT.capabilities.entries.find((e) => e.capability === capability) ?? { capability }),
+            level: levels[idx] ?? 'supported',
+          })) as CapabilityReport['entries'],
+        },
+        thresholds: freezeThresholds ? resolveThresholds(SEED_CONFIG) : [],
+        ruleSet: { version: 'diagnostics-rules@1.0.0', rules: {}, prohibitedTermsVersion: 'prohibited-terms@1.0.0' },
+      },
+    };
+  });
+
+/** Deterministic permutation of `values` driven by one sort key per element. */
+export function permuteByKeys<T>(values: readonly T[], keys: readonly number[]): T[] {
+  return values
+    .map((value, index) => ({ value, key: keys[index] ?? 0, index }))
+    .sort((a, b) => a.key - b.key || a.index - b.index)
+    .map((entry) => entry.value);
+}

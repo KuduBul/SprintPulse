@@ -248,16 +248,16 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 8.1 Implement `core/prohibitedTerms.ts`, `core/templates.ts` and `core/ruleSet.ts`
     - Versioned prohibited-term list with case-insensitive whole-word matching; typed-value-only template rendering with fixed numeric formatting; rule set loader rejecting templates or labels with prohibited terms (`RULESET_REJECTED` naming rule and term); Rule_Version per rule
     - _Requirements: 25.1, 25.2, 25.3, 25.6, 25.7, 25.8, 25.9, 25.10_
-  - [ ]* 8.2 Write property test for template rendering
+  - [x]* 8.2 Write property test for template rendering
     - **Property 78: Template rendering uses only typed values**
     - **Validates: Requirements 25.1, 25.2, 25.3**
-  - [ ]* 8.3 Write property test for prohibited-term matching
+  - [x]* 8.3 Write property test for prohibited-term matching
     - **Property 79: Prohibited-term matching**
     - **Validates: Requirements 25.7**
-  - [ ]* 8.4 Write property test for rule set rejection
+  - [x]* 8.4 Write property test for rule set rejection
     - **Property 80: Rule sets with prohibited terms are rejected**
     - **Validates: Requirements 25.8**
-  - [ ]* 8.5 Write property test for clean Observation text
+  - [x]* 8.5 Write property test for clean Observation text
     - **Property 81: Rendered Observation text is clean**
     - **Validates: Requirements 25.9, 25.10**
   - [x] 8.6 Implement `core/observationEngine.ts` and `core/ordering.ts`
@@ -290,13 +290,13 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 8.15 Implement `evaluateEvidence` in `core/index.ts`
     - Single pure entry point: strip `PersonContext`, reconstruct, calculate, resolve thresholds, evaluate rules, assess quality; returns Measures, Observations, per-item results, Completeness_Record and Quality_State
     - _Requirements: 24.16, 24.17, 26.6, 26.8, 27.10_
-  - [ ]* 8.16 Write property test for reproducibility
+  - [x]* 8.16 Write property test for reproducibility
     - **Property 76: Evaluation is reproducible from frozen inputs**
     - **Validates: Requirements 23.10, 24.16, 27.10**
-  - [ ]* 8.17 Write property test for permutation invariance
+  - [x]* 8.17 Write property test for permutation invariance
     - **Property 77: Evaluation is permutation-invariant**
     - **Validates: Requirements 24.17**
-  - [ ]* 8.18 Write property test for people independence
+  - [x]* 8.18 Write property test for people independence
     - **Property 83: People do not affect evidence**
     - **Validates: Requirements 26.6, 26.8**
 
