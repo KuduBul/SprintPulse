@@ -89,6 +89,37 @@ export function getApiTokenModeEnv(env: Env = process.env): ApiTokenModeEnv {
 }
 
 // ---------------------------------------------------------------------------
+// Jira OAuth 2.0 (3LO) app settings (R2.1)
+// ---------------------------------------------------------------------------
+
+export interface JiraOAuthEnv {
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+}
+
+/**
+ * Reads the OAuth app settings at call time. Errors name the variable only.
+ * The redirect URI must be https (http only for localhost development).
+ */
+export function getJiraOAuthEnv(env: Env = process.env): JiraOAuthEnv {
+  const clientId = readRequired(env, 'JIRA_OAUTH_CLIENT_ID').trim();
+  const clientSecret = readRequired(env, 'JIRA_OAUTH_CLIENT_SECRET');
+  const redirectUri = readRequired(env, 'JIRA_OAUTH_REDIRECT_URI').trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(redirectUri);
+  } catch {
+    throw new DiagnosticsConfigError('JIRA_OAUTH_REDIRECT_URI');
+  }
+  const isLocalHttp = parsed.protocol === 'http:' && parsed.hostname === 'localhost';
+  if (parsed.protocol !== 'https:' && !isLocalHttp) {
+    throw new DiagnosticsConfigError('JIRA_OAUTH_REDIRECT_URI');
+  }
+  return { clientId, clientSecret, redirectUri };
+}
+
+// ---------------------------------------------------------------------------
 // Vault and pseudonym keys
 // ---------------------------------------------------------------------------
 

@@ -506,7 +506,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x]* 19.4 Write property test for capability reports
     - **Property 3: Capability report from granted scopes**
     - **Validates: Requirements 2.6, 5.3**
-  - [ ] 19.5 Implement `connectionService.startOAuth`, `handleCallback` and `selectSite`
+  - [x] 19.5 Implement `connectionService.startOAuth`, `handleCallback` and `selectSite`
     - 256-bit state hashed at rest, 10-minute expiry, `HttpOnly; Secure; SameSite=Lax` nonce cookie, single-use conditional update, rejection and failure audits without state values, single-site upsert, multi-site pending credential and site picker, encrypted tokens via the vault; env `JIRA_OAUTH_CLIENT_ID`, `JIRA_OAUTH_CLIENT_SECRET`, `JIRA_OAUTH_REDIRECT_URI` by name only
     - _Requirements: 2.1, 2.3, 2.4, 2.5, 2.10, 2.11, 2.12, 2.13, 3.1, 32.1_
   - [ ] 19.6 Implement token refresh, re-encryption and OAuth revocation

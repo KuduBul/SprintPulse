@@ -647,5 +647,8 @@ function toDTO(row: DiagnosticsConnection): ConnectionDTO {
   };
 }
 
+/** Credential-free DTO mapper, shared with the OAuth service. */
+export { toDTO as toConnectionDTO };
+
 /** Singleton instance for app-wide use. */
 export const connectionService = createConnectionService();

@@ -64,6 +64,21 @@ export {
   CredentialsRejectedError,
   ReauthorizationRequiredError,
 } from './connectionService';
+export {
+  oauthService,
+  createOAuthService,
+  OAuthCallbackRejectedError,
+  OAuthCallbackFailedError,
+  OAuthPendingNotFoundError,
+  OAuthSiteNotAllowedError,
+} from './oauthService';
+export type {
+  OAuthService,
+  OAuthServiceDeps,
+  OAuthCallbackResult,
+  StartOAuthResult,
+} from './oauthService';
+
 export type {
   ConnectionService,
   ConnectionServiceDeps,
