@@ -500,10 +500,10 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x]* 19.2 Write property test for the scope guard
     - **Property 2: Read-only scope guard**
     - **Validates: Requirements 2.1, 2.2, 2.14**
-  - [ ] 19.3 Derive capabilities from granted scopes
+  - [x] 19.3 Derive capabilities from granted scopes
     - Missing scopes → `unsupported` with the scope name; Connect-app style credential report with request-cost note
     - _Requirements: 2.6, 5.3, 5.4_
-  - [ ]* 19.4 Write property test for capability reports
+  - [x]* 19.4 Write property test for capability reports
     - **Property 3: Capability report from granted scopes**
     - **Validates: Requirements 2.6, 5.3**
   - [ ] 19.5 Implement `connectionService.startOAuth`, `handleCallback` and `selectSite`

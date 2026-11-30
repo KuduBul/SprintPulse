@@ -35,6 +35,63 @@ export function buildCapabilityReport(
   return requestCostNote === undefined ? { entries } : { entries, requestCostNote };
 }
 
+/**
+ * Scope -> Capability requirements for OAuth connections (R2.6). STABLE_ITEM_LINK needs only
+ * the site URL, so it requires no scope. Scope names are the allow-listed Jira scope strings.
+ */
+export const CAPABILITY_REQUIRED_SCOPES: Readonly<Record<Capability, readonly string[]>> = {
+  ITERATIONS: ['read:board-scope:jira-software', 'read:sprint:jira-software'],
+  STAGE_HISTORY: ['read:jira-work'],
+  ITERATION_HISTORY: ['read:jira-work'],
+  BLOCKING_HISTORY: ['read:jira-work'],
+  UPDATED_TIMESTAMP: ['read:jira-work'],
+  STABLE_ITEM_LINK: [],
+  USER_CONTEXT: ['read:jira-user'],
+};
+
+/**
+ * Derives the report from granted scopes (R2.6, R5.3). A capability missing any required scope
+ * is `unsupported`, with every missing scope name in its reason. Pure; no I/O.
+ */
+export function deriveCapabilitiesFromScopes(
+  grantedScopes: readonly string[],
+  requestCostNote?: string,
+): CapabilityReport {
+  const granted = new Set(grantedScopes);
+  const levels: CapabilityLevels = {};
+  for (const capability of ALL_CAPABILITIES) {
+    const missing = CAPABILITY_REQUIRED_SCOPES[capability].filter((s) => !granted.has(s));
+    levels[capability] =
+      missing.length > 0
+        ? { level: 'unsupported', reason: `Missing scope: ${missing.join(', ')}` }
+        : { level: 'supported' };
+  }
+  return buildCapabilityReport(levels, requestCostNote);
+}
+
+export const CONNECT_APP_REQUEST_COST_NOTE =
+  'Per-issue changelog fallback: one source request per Work_Item for changelog retrieval';
+
+/** Connect-app style credentials cannot use bulk changelog retrieval (R5.4). */
+export function deriveConnectAppCapabilityReport(): CapabilityReport {
+  const partial = {
+    level: 'partial',
+    reason: 'Bulk changelog unavailable; using per-issue changelog fallback',
+  } as const;
+  return buildCapabilityReport(
+    {
+      ITERATIONS: 'supported',
+      STAGE_HISTORY: partial,
+      ITERATION_HISTORY: partial,
+      BLOCKING_HISTORY: partial,
+      UPDATED_TIMESTAMP: 'supported',
+      STABLE_ITEM_LINK: 'supported',
+      USER_CONTEXT: 'supported',
+    },
+    CONNECT_APP_REQUEST_COST_NOTE,
+  );
+}
+
 /** True when the report has exactly one entry per capability, in the fixed order. */
 export function isCompleteCapabilityReport(report: CapabilityReport): boolean {
   return (
