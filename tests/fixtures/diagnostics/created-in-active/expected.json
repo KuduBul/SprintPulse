@@ -375,8 +375,8 @@
     "AGEING_WIP": "1.0.0",
     "STALE_FLOW": "1.0.0",
     "CARRY_OVER": "1.0.1",
-    "NEVER_STARTED": "1.0.0",
-    "SCOPE_OVERLOAD": "1.0.1",
+    "NEVER_STARTED": "1.0.1",
+    "SCOPE_OVERLOAD": "1.0.2",
     "DATA_QUALITY": "1.0.1"
   }
 }

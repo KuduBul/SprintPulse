@@ -27,7 +27,7 @@ import {
 import type { Capability, RuleId, RuleSet } from '@/lib/diagnostics/core/types';
 
 /** Semantic version of the built-in rule catalogue, folded into {@link RuleSet.version}. */
-export const RULE_SET_VERSION = 'diagnostics-rules@1.0.1' as const;
+export const RULE_SET_VERSION = 'diagnostics-rules@1.0.2' as const;
 
 /** Which Work_Items a rule is evaluated against (design registry note, R24.3). */
 export type RuleScope = 'open_in_iteration' | 'all_members' | 'iteration' | 'snapshot';
@@ -155,7 +155,8 @@ export const DEFAULT_RULE_DEFINITIONS: readonly RuleDefinition[] = [
   },
   {
     id: 'NEVER_STARTED',
-    version: '1.0.0',
+    // R31.6: qualityIssueCodes now populated on partial STAGE_HISTORY
+    version: '1.0.1',
     capabilities: ['STAGE_HISTORY'],
     appliesTo: 'open_in_iteration',
     template: '{value} never left the not started stage',
@@ -163,7 +164,8 @@ export const DEFAULT_RULE_DEFINITIONS: readonly RuleDefinition[] = [
   },
   {
     id: 'SCOPE_OVERLOAD',
-    version: '1.0.1',
+    // R31.6: qualityIssueCodes now populated on partial STAGE_HISTORY
+    version: '1.0.2',
     capabilities: ['STAGE_HISTORY'],
     appliesTo: 'iteration',
     template: 'Not started share {value} — threshold {threshold} ({source})',
