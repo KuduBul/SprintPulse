@@ -219,28 +219,28 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 7.2 Implement `core/completeness.ts` and `core/qualityState.ts`
     - Reason-code classification (404, moved, 403, retrieval failure), referenced-item rule, Completeness_Record reconciliation and ratio, Snapshot Quality_State precedence (`invalid` > `partial` > `degraded` > `complete`), Quality_Issues with code, severity, affected count, remediation; item and Measure Quality_State; `SUPPLEMENTARY_CAP_REACHED`, `BOARD_CONFIG_UNAVAILABLE`
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 15.10, 15.11, 15.12, 15.13, 8.10, 2.15_
-  - [ ]* 7.3 Write property test for reason codes
+  - [x]* 7.3 Write property test for reason codes
     - **Property 38: Reason-code classification**
     - **Validates: Requirements 14.1, 14.2, 14.3, 14.4**
-  - [ ]* 7.4 Write property test for referenced items
+  - [x]* 7.4 Write property test for referenced items
     - **Property 39: Only referenced items are counted**
     - **Validates: Requirements 14.6**
-  - [ ]* 7.5 Write property test for completeness reconciliation
+  - [x]* 7.5 Write property test for completeness reconciliation
     - **Property 40: Completeness reconciles**
     - **Validates: Requirements 14.5, 15.1, 15.3**
-  - [ ]* 7.6 Write property test for ratio bounds
+  - [x]* 7.6 Write property test for ratio bounds
     - **Property 41: Completeness ratio is bounded**
     - **Validates: Requirements 15.4**
-  - [ ]* 7.7 Write property test for ratio monotonicity
+  - [x]* 7.7 Write property test for ratio monotonicity
     - **Property 42: Completeness ratio is monotone**
     - **Validates: Requirements 15.5**
-  - [ ]* 7.8 Write property test for Quality_State precedence
+  - [x]* 7.8 Write property test for Quality_State precedence
     - **Property 43: Snapshot Quality_State is a total precedence function**
     - **Validates: Requirements 15.6, 15.7, 15.8, 15.9, 15.12**
-  - [ ]* 7.9 Write property test for Quality_Issue completeness
+  - [x]* 7.9 Write property test for Quality_Issue completeness
     - **Property 44: Quality_Issue completeness**
     - **Validates: Requirements 15.10**
-  - [ ]* 7.10 Write property test for item and Measure Quality_State
+  - [x]* 7.10 Write property test for item and Measure Quality_State
     - **Property 45: Item and Measure Quality_State**
     - **Validates: Requirements 15.11**
 
@@ -263,28 +263,28 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [x] 8.6 Implement `core/observationEngine.ts` and `core/ordering.ts`
     - Every R24.1 rule (SCOPE_OVERLOAD only when enabled), applicability, one Observation per match merged by item and interval, never-started Observation, DATA_QUALITY from Quality_Issues, capability gating, unknown-input suppression, low-completeness suppression of pattern rules, attributes and Confidence, ordering with normalized excess, primary category
     - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.9, 24.10, 24.11, 24.12, 24.13, 24.14, 24.15_
-  - [ ]* 8.7 Write property test for rule applicability
+  - [x]* 8.7 Write property test for rule applicability
     - **Property 68: Rule applicability**
     - **Validates: Requirements 24.3**
-  - [ ]* 8.8 Write property test for one Observation per match
+  - [x]* 8.8 Write property test for one Observation per match
     - **Property 69: One Observation per match, merged by item and interval**
     - **Validates: Requirements 24.4, 24.5**
-  - [ ]* 8.9 Write property test for DATA_QUALITY mirroring
+  - [x]* 8.9 Write property test for DATA_QUALITY mirroring
     - **Property 70: DATA_QUALITY mirrors Quality_Issues**
     - **Validates: Requirements 24.7**
-  - [ ]* 8.10 Write property test for capability gating
+  - [x]* 8.10 Write property test for capability gating
     - **Property 71: Capability gating**
     - **Validates: Requirements 24.8, 24.9**
-  - [ ]* 8.11 Write property test for unknown inputs
+  - [x]* 8.11 Write property test for unknown inputs
     - **Property 72: Unknown inputs produce no Observation**
     - **Validates: Requirements 24.10**
-  - [ ]* 8.12 Write property test for low completeness suppression
+  - [x]* 8.12 Write property test for low completeness suppression
     - **Property 73: Low completeness suppresses pattern rules**
     - **Validates: Requirements 24.11**
-  - [ ]* 8.13 Write property test for Observation attributes
+  - [x]* 8.13 Write property test for Observation attributes
     - **Property 74: Observation attributes and Confidence**
     - **Validates: Requirements 24.12, 24.13**
-  - [ ]* 8.14 Write property test for Observation ordering
+  - [x]* 8.14 Write property test for Observation ordering
     - **Property 75: Observation ordering**
     - **Validates: Requirements 24.14, 24.15**
   - [x] 8.15 Implement `evaluateEvidence` in `core/index.ts`

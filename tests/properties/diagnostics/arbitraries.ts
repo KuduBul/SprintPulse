@@ -556,3 +556,32 @@ export function permuteByKeys<T>(values: readonly T[], keys: readonly number[]):
     .sort((a, b) => a.key - b.key || a.index - b.index)
     .map((entry) => entry.value);
 }
+
+// ---------------------------------------------------------------------------
+// Completeness / Quality_State (group 7)
+// ---------------------------------------------------------------------------
+
+export const reasonCodeArb: fc.Arbitrary<import('@/lib/diagnostics/core/types').ReasonCode | null> =
+  fc.constantFrom(
+    null,
+    'DELETED_OR_MOVED',
+    'MOVED_OUT_OF_SCOPE',
+    'EXCLUDED_PERMISSION',
+    'EXCLUDED_ERROR',
+  );
+
+/** Referenced Work_Items with distinct source IDs `wi-<n>` (n < 40). */
+export const uniqueReferencedItemsArb: fc.Arbitrary<
+  import('@/lib/diagnostics/core/completeness').ReferencedItem[]
+> = fc.uniqueArray(fc.integer({ min: 0, max: 39 }), { maxLength: 25 }).chain((ids) =>
+  fc.tuple(
+    ...ids.map((n) =>
+      fc.record({
+        sourceId: fc.constant(`wi-${n}`),
+        historyState: fc.constantFrom<'full' | 'partial'>('full', 'partial'),
+        membership: fc.constantFrom<'member' | 'unknown'>('member', 'unknown'),
+        reasonCode: reasonCodeArb,
+      }),
+    ),
+  ),
+) as fc.Arbitrary<import('@/lib/diagnostics/core/completeness').ReferencedItem[]>;
