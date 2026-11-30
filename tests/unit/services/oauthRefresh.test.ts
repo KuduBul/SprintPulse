@@ -7,6 +7,8 @@ type Row = Record<string, any>;
 const db = vi.hoisted(() => ({
   conns: [] as Row[],
   jobs: [] as Row[],
+  /** Every pg_advisory_xact_lock query: template text + bound values. */
+  lockQueries: [] as { sql: string; values: unknown[] }[],
 }));
 
 vi.mock('@/lib/db/client', () => {
@@ -56,7 +58,31 @@ vi.mock('@/lib/db/client', () => {
     },
   };
   const client = { diagnosticsConnection, extractionJob } as Row;
-  client.$transaction = async (fn: (tx: Row) => unknown) => fn(client);
+  // Transaction-scoped advisory lock: a per-key FIFO mutex held until the
+  // transaction callback settles (commit/rollback), like pg_advisory_xact_lock.
+  const tails = new Map<string, Promise<void>>();
+  client.$transaction = async (fn: (tx: Row) => unknown) => {
+    const releases: (() => void)[] = [];
+    const tx: Row = {
+      ...client,
+      $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        db.lockQueries.push({ sql: strings.join('?'), values });
+        const key = String(values[0]);
+        const prev = tails.get(key) ?? Promise.resolve();
+        let release!: () => void;
+        const mine = new Promise<void>((r) => (release = r));
+        tails.set(key, prev.then(() => mine));
+        releases.push(release);
+        await prev;
+        return [];
+      },
+    };
+    try {
+      return await fn(tx);
+    } finally {
+      releases.forEach((r) => r());
+    }
+  };
   return { prisma: client };
 });
 
@@ -180,6 +206,7 @@ let logSpies: ReturnType<typeof vi.spyOn>[];
 beforeEach(() => {
   db.conns.length = 0;
   db.jobs.length = 0;
+  db.lockQueries.length = 0;
   activeKid = 'k1';
   refreshCalls = 0;
   auditLog = vi.fn(async () => undefined);
@@ -282,12 +309,23 @@ describe('persisting refreshed credentials (R2.7, R3.6)', () => {
   });
 });
 
-describe('concurrent refresh', () => {
-  it('lets one rotation win; the loser adopts the winner credentials', async () => {
+describe('concurrent refresh (serialized per connection)', () => {
+  it('issues the advisory lock with a parameterised connection id', async () => {
+    seed(10);
+    await build().getContext(TENANT, CONN_ID);
+    expect(db.lockQueries).toHaveLength(1);
+    const [q] = db.lockQueries;
+    expect(q!.sql).toContain('pg_advisory_xact_lock(hashtext(?))');
+    expect(q!.sql).not.toContain(CONN_ID);
+    expect(q!.values).toEqual([CONN_ID]);
+  });
+
+  it('makes exactly ONE Atlassian call; the second caller adopts the fresh credentials', async () => {
     seed(10);
     let n = 0;
     fetchFn.mockImplementation(async () => {
       n += 1;
+      await new Promise((r) => setTimeout(r, 5));
       return tokenResponse({ access_token: `ACCESS_${n}`, refresh_token: `REFRESH_${n}` });
     });
     const svc = build();
@@ -296,31 +334,43 @@ describe('concurrent refresh', () => {
       svc.getContext(TENANT, CONN_ID),
     ]);
 
-    expect(fetchFn).toHaveBeenCalledTimes(2); // both raced to the source...
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(db.lockQueries).toHaveLength(2);
     expect(stored()).toMatchObject({ accessToken: 'ACCESS_1', refreshToken: 'REFRESH_1' });
-    // ...but only the first guarded write landed, and both callers use it.
     expect(a.credentials).toMatchObject({ accessToken: 'ACCESS_1', refreshToken: 'REFRESH_1' });
     expect(b.credentials).toMatchObject({ accessToken: 'ACCESS_1', refreshToken: 'REFRESH_1' });
   });
 
-  it('adopts the winner when the loser is told invalid_grant for the rotated token', async () => {
+  it('serializes many callers into a single refresh', async () => {
     seed(10);
-    let n = 0;
+    const svc = build();
+    const ctxs = await Promise.all(
+      Array.from({ length: 5 }, () => svc.getContext(TENANT, CONN_ID)),
+    );
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    for (const c of ctxs) expect(c.credentials).toMatchObject({ accessToken: NEW_ACCESS });
+  });
+
+  it('on invalid_grant the first caller marks reauth; waiting callers send nothing', async () => {
+    seed(10);
+    seedJobs();
     fetchFn.mockImplementation(async () => {
-      n += 1;
-      return n === 1
-        ? tokenResponse({ access_token: 'ACCESS_1', refresh_token: 'REFRESH_1' })
-        : new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 403 });
+      refreshCalls += 1;
+      await new Promise((r) => setTimeout(r, 5));
+      return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 403 });
     });
     const svc = build();
-    const [a, b] = await Promise.all([
+    const results = await Promise.allSettled([
       svc.getContext(TENANT, CONN_ID),
       svc.getContext(TENANT, CONN_ID),
     ]);
-    expect(a.credentials).toMatchObject({ accessToken: 'ACCESS_1' });
-    expect(b.credentials).toMatchObject({ accessToken: 'ACCESS_1' });
-    expect(db.conns[0]!.status).toBe('active');
-    expect(auditLog).not.toHaveBeenCalled();
+    for (const r of results) {
+      expect(r.status).toBe('rejected');
+      expect((r as PromiseRejectedResult).reason).toBeInstanceOf(ReauthorizationRequiredError);
+    }
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(db.conns[0]!.status).toBe('reauthorization_required');
+    expect(auditLog).toHaveBeenCalledTimes(1);
   });
 });
 

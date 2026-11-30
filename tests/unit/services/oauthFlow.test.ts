@@ -8,6 +8,8 @@ const db = vi.hoisted(() => ({
   states: [] as Row[],
   conns: [] as Row[],
   jobs: [] as Row[],
+  /** Called inside connection.create; may throw to simulate DB errors. */
+  onCreate: null as null | ((data: Row) => void),
 }));
 
 vi.mock('@/lib/db/client', () => {
@@ -48,6 +50,7 @@ vi.mock('@/lib/db/client', () => {
   const diagnosticsConnection = {
     findFirst: async ({ where }: Row) => db.conns.find((r) => matches(r, where)) ?? null,
     create: async ({ data }: Row) => {
+      db.onCreate?.(data);
       const now = new Date('2025-01-01T00:00:00Z');
       const row = { id: randomUUID(), createdAt: now, updatedAt: now, revokedAt: null, isDeleted: false, healthStatus: null, healthRemediation: null, healthCheckedAt: null, ...data };
       db.conns.push(row);
@@ -126,6 +129,7 @@ beforeEach(() => {
   db.states.length = 0;
   db.conns.length = 0;
   db.jobs.length = 0;
+  db.onCreate = null;
   clock = new Date('2025-06-01T12:00:00Z');
   sites = [SITE_A];
   counter = 0;
@@ -355,13 +359,22 @@ describe('handleCallback outcomes', () => {
 
 describe('reauthorization resumes parked jobs', () => {
   const FAR = new Date('9999-12-31T00:00:00.000Z');
-  const parked = (connectionId: string, tenantKey = USER, waitReason = 'AUTH') => ({
+  const parked = (
+    connectionId: string,
+    tenantKey = USER,
+    waitReason = 'AUTH',
+    progress: Row = {},
+  ) => ({
     id: randomUUID(),
     connectionId,
     tenantKey,
     state: 'waiting_rate_limit',
     waitReason,
     resumeAt: FAR,
+    pagesCompleted: 0,
+    progressMarker: 0,
+    leaseOwner: null,
+    ...progress,
   });
 
   it('resumes only this connection\'s AUTH-parked jobs, clearing the wait', async () => {
@@ -373,15 +386,101 @@ describe('reauthorization resumes parked jobs', () => {
     const rateWait = parked(connId, USER, 'HOURLY_BUDGET');
     const otherConn = parked('other-conn');
     const otherTenant = parked(connId, OTHER);
-    db.jobs.push(mine, rateWait, otherConn, otherTenant);
+    const withPages = parked(connId, USER, 'AUTH', { pagesCompleted: 3 });
+    const withMarker = parked(connId, USER, 'AUTH', { progressMarker: 2 });
+    const leased = parked(connId, USER, 'AUTH', { leaseOwner: 'worker-1' });
+    db.jobs.push(mine, rateWait, otherConn, otherTenant, withPages, withMarker, leased);
 
     const s2 = await start(svc);
     await svc.handleCallback(USER, { code: 'c', state: s2.state, nonceFromCookie: s2.nonce });
 
-    expect(mine).toMatchObject({ state: 'running', waitReason: null, resumeAt: null });
+    // No progress and no lease: back to queued.
+    expect(mine).toMatchObject({ state: 'queued', waitReason: null, resumeAt: null });
+    // Any progress or a lease: running.
+    for (const j of [withPages, withMarker, leased]) {
+      expect(j).toMatchObject({ state: 'running', waitReason: null, resumeAt: null });
+    }
     expect(rateWait.state).toBe('waiting_rate_limit');
     expect(otherConn.state).toBe('waiting_rate_limit');
     expect(otherTenant.state).toBe('waiting_rate_limit');
+  });
+});
+
+describe('simultaneous first connection (unique-index race)', () => {
+  const p2002 = () =>
+    new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+
+  it('retries in a fresh transaction and reauthorizes the winner row', async () => {
+    const svc = build();
+    const s = await start(svc);
+    let creates = 0;
+    db.onCreate = (data) => {
+      creates += 1;
+      // A competing request wins the insert, then ours hits the unique index.
+      db.conns.push({
+        id: randomUUID(),
+        ...data,
+        credentials: vault.encrypt('{"winner":true}'),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        revokedAt: null,
+        isDeleted: false,
+        healthStatus: null,
+        healthRemediation: null,
+        healthCheckedAt: null,
+      });
+      throw p2002();
+    };
+
+    const res = await svc.handleCallback(USER, { code: 'c', state: s.state, nonceFromCookie: s.nonce });
+
+    expect(res.status).toBe('connected');
+    expect(creates).toBe(1);
+    expect(db.conns).toHaveLength(1);
+    expect(auditLog.mock.calls.map((c) => c[0].action)).toEqual(['DIAG_CONNECTION_REAUTHORIZED']);
+    // Our (loser) tokens replaced the winner's credentials, encrypted.
+    expect(JSON.parse(vault.decrypt(db.conns[0]!.credentials))).toMatchObject({
+      accessToken: ACCESS,
+      refreshToken: REFRESH,
+    });
+    const blob = JSON.stringify([res, auditLog.mock.calls, db.conns]);
+    for (const secret of [ACCESS, REFRESH, SECRET]) expect(blob).not.toContain(secret);
+  });
+
+  it('surfaces a typed failure when the conflict persists after one retry', async () => {
+    const svc = build();
+    const s = await start(svc);
+    let creates = 0;
+    db.onCreate = () => {
+      creates += 1;
+      throw p2002();
+    };
+    const err = await svc
+      .handleCallback(USER, { code: 'c', state: s.state, nonceFromCookie: s.nonce })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(OAuthCallbackFailedError);
+    expect(err.failure).toBe('OAUTH_CONNECTION_CONFLICT');
+    expect(creates).toBe(2);
+    expect(db.conns).toHaveLength(0);
+    expect(JSON.stringify(auditLog.mock.calls)).not.toContain(ACCESS);
+  });
+
+  it('does not retry non-unique database errors', async () => {
+    const svc = build();
+    const s = await start(svc);
+    let creates = 0;
+    db.onCreate = () => {
+      creates += 1;
+      throw new Error('boom');
+    };
+    const err = await svc
+      .handleCallback(USER, { code: 'c', state: s.state, nonceFromCookie: s.nonce })
+      .catch((e) => e);
+    expect(err.failure).toBe('OAUTH_PERSIST_FAILED');
+    expect(creates).toBe(1);
   });
 });
 

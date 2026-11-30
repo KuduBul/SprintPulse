@@ -149,6 +149,15 @@ export class OAuthSiteNotAllowedError extends Error {
   }
 }
 
+/** Two simultaneous first connections for one site kept conflicting after one retry. */
+export class OAuthConnectionConflictError extends Error {
+  readonly code = 'OAUTH_CONNECTION_CONFLICT' as const;
+  constructor() {
+    super('The connection for this site is being created concurrently');
+    this.name = 'OAuthConnectionConflictError';
+  }
+}
+
 export interface OAuthService {
   startOAuth(userId: string): Promise<StartOAuthResult>;
   handleCallback(userId: string, input: OAuthCallbackInput): Promise<OAuthCallbackResult>;
@@ -281,16 +290,25 @@ export function createOAuthService(deps: OAuthServiceDeps = {}): OAuthService {
         });
 
     // Resume jobs parked by 19.6 (`waiting_rate_limit` / `AUTH`, far-future
-    // resumeAt). Clearing resumeAt + waitReason and setting `running` matches
-    // extractionPhases.clearWait; the claim SQL then takes them again. Same
-    // transaction as the credentials so a failed upsert never resumes jobs.
+    // resumeAt). The pre-park state is not stored (no schema change), so infer
+    // it: a job that never progressed (no pages, no progress marker, no lease)
+    // goes back to `queued`; everything else to `running`. Clearing resumeAt +
+    // waitReason matches extractionPhases.clearWait; the claim SQL accepts both
+    // states. The `queued` update runs first, so the second one only sees the
+    // remainder. Same transaction as the credentials so a failed upsert never
+    // resumes jobs.
+    const parkedWhere = {
+      connectionId: row.id,
+      tenantKey,
+      state: 'waiting_rate_limit',
+      waitReason: 'AUTH',
+    };
     await tx.extractionJob.updateMany({
-      where: {
-        connectionId: row.id,
-        tenantKey,
-        state: 'waiting_rate_limit',
-        waitReason: 'AUTH',
-      },
+      where: { ...parkedWhere, pagesCompleted: 0, progressMarker: 0, leaseOwner: null },
+      data: { state: 'queued', waitReason: null, resumeAt: null },
+    });
+    await tx.extractionJob.updateMany({
+      where: parkedWhere,
       data: { state: 'running', waitReason: null, resumeAt: null },
     });
 
@@ -309,6 +327,28 @@ export function createOAuthService(deps: OAuthServiceDeps = {}): OAuthService {
       tx,
     );
     return toConnectionDTO(row);
+  }
+
+  /**
+   * Runs one connection-writing transaction, retrying ONCE on a unique
+   * violation (P2002) of the partial unique index on (tenantKey, siteId) for
+   * live connections. A failed INSERT aborts the Postgres transaction, so the
+   * retry must be a FRESH transaction: this wraps the whole `$transaction`
+   * call. On retry `upsertConnection` finds the winner's row and takes the
+   * update / REAUTHORIZED path. A second conflict surfaces a typed error.
+   */
+  async function withCreateRaceRetry<T>(run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+    }
+    try {
+      return await run();
+    } catch (err) {
+      if (isUniqueViolation(err)) throw new OAuthConnectionConflictError();
+      throw err;
+    }
   }
 
   return {
@@ -431,8 +471,8 @@ export function createOAuthService(deps: OAuthServiceDeps = {}): OAuthService {
       try {
         const [only] = sites;
         if (sites.length === 1 && only) {
-          const connection = await prisma.$transaction((tx) =>
-            upsertConnection(tx, userId, only, stored),
+          const connection = await withCreateRaceRetry(() =>
+            prisma.$transaction((tx) => upsertConnection(tx, userId, only, stored)),
           );
           return { status: 'connected', connection };
         }
@@ -463,8 +503,13 @@ export function createOAuthService(deps: OAuthServiceDeps = {}): OAuthService {
           pendingId: row.id,
           sites,
         };
-      } catch {
-        return fail(userId, 'OAUTH_PERSIST_FAILED');
+      } catch (err) {
+        return fail(
+          userId,
+          err instanceof OAuthConnectionConflictError
+            ? err.code
+            : 'OAUTH_PERSIST_FAILED',
+        );
       }
     },
 
@@ -525,7 +570,7 @@ export function createOAuthService(deps: OAuthServiceDeps = {}): OAuthService {
         throw new OAuthPendingNotFoundError();
       }
 
-      return prisma.$transaction(async (tx) => {
+      return withCreateRaceRetry(() => prisma.$transaction(async (tx) => {
         // Clear the pending credential with a conditional update so two
         // concurrent selections cannot both complete.
         const cleared = await tx.oAuthState.updateMany({
@@ -539,9 +584,15 @@ export function createOAuthService(deps: OAuthServiceDeps = {}): OAuthService {
           expiresAt: new Date(tokens.expiresAt),
           scopes: tokens.scopes,
         });
-      });
+      }));
     },
   };
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
+  );
 }
 
 function sha256(value: string): string {

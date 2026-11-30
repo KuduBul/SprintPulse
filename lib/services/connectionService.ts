@@ -288,92 +288,44 @@ export function createConnectionService(deps: ConnectionServiceDeps = {}): Conne
     return readCredentials(tenantKey, current);
   }
 
+  /** True when an OAuth access token is at/within the refresh window (R2.7). */
+  function isRefreshDue(row: DiagnosticsConnection, credentials: DecryptedCredentials): boolean {
+    if (credentials.mode !== 'oauth') return false;
+    const expiresAtMs = row.tokenExpiresAt?.getTime() ?? Date.parse(credentials.expiresAt);
+    // Unknown/NaN expiry refreshes; exactly 60 s left refreshes, 61 s does not.
+    return !(expiresAtMs - now().getTime() > OAUTH_REFRESH_WINDOW_MS);
+  }
+
+  function loadOAuthEnv(): ReturnType<typeof getJiraOAuthEnv> {
+    try {
+      return readOAuthEnv();
+    } catch (err) {
+      const variable =
+        err && typeof err === 'object' && 'variable' in err
+          ? String((err as { variable: unknown }).variable)
+          : 'JIRA_OAUTH_CLIENT_ID';
+      throw new ConnectionConfigError(variable);
+    }
+  }
+
   /**
-   * Returns usable credentials for the row, refreshing OAuth access tokens at
-   * or within 60 s of expiry (R2.7, R2.8) and re-encrypting under the ACTIVE vault
-   * key whenever the stored envelope uses an older kid (R3.6). Both writes go
-   * through one conditional UPDATE guarded on the credentials and expiry that
-   * were read, so two concurrent refreshes cannot both rotate: the loser's
-   * guarded write matches no row and it adopts the winner's credentials.
+   * Re-encrypts `next` under the ACTIVE vault key and writes it with ONE
+   * conditional UPDATE guarded on the credentials and expiry that were read
+   * (R3.6). Returns false when the guard matched no row (someone else wrote).
+   * No write happens when nothing changed and the kid is already active.
    */
-  async function resolveCredentials(
+  async function guardedWrite(
+    db: PrismaTransactionClient,
     tenantKey: string,
     row: DiagnosticsConnection,
-  ): Promise<DecryptedCredentials> {
-    // A flagged OAuth connection never sends another source request (R2.8).
-    if (row.authType === 'oauth' && row.status === 'reauthorization_required') {
-      throw new ReauthorizationRequiredError();
-    }
-    const credentials = await readCredentials(tenantKey, row);
+    next: DecryptedCredentials,
+    refreshed: { expiresAt: Date; scopes: string[] | null } | null,
+  ): Promise<'unchanged' | 'written' | 'lost'> {
     const storedKid = (row.credentials as unknown as VaultEnvelope).kid;
-
-    const expiresAtMs =
-      row.tokenExpiresAt?.getTime() ??
-      (credentials.mode === 'oauth' ? Date.parse(credentials.expiresAt) : Number.NaN);
-    // Unknown/NaN expiry refreshes; exactly 60 s left refreshes, 61 s does not.
-    const needsRefresh =
-      credentials.mode === 'oauth' && !(expiresAtMs - now().getTime() > OAUTH_REFRESH_WINDOW_MS);
-
-    let next: DecryptedCredentials = credentials;
-    let nextExpiresAt: Date | null = null;
-    let nextScopes: string[] | null = null;
-
-    if (credentials.mode === 'oauth' && needsRefresh) {
-      let oauthEnv: ReturnType<typeof getJiraOAuthEnv>;
-      try {
-        oauthEnv = readOAuthEnv();
-      } catch (err) {
-        const variable =
-          err && typeof err === 'object' && 'variable' in err
-            ? String((err as { variable: unknown }).variable)
-            : 'JIRA_OAUTH_CLIENT_ID';
-        throw new ConnectionConfigError(variable);
-      }
-
-      let tokens: Awaited<ReturnType<typeof refreshAccessToken>>;
-      try {
-        tokens = await refreshAccessToken(fetchFn, {
-          refreshToken: credentials.refreshToken,
-          clientId: oauthEnv.clientId,
-          clientSecret: oauthEnv.clientSecret,
-        });
-      } catch (err) {
-        if (err instanceof OAuthHttpError && err.code === 'OAUTH_REFRESH_INVALID_GRANT') {
-          // A concurrent caller may already have rotated the token we sent; if
-          // the stored credentials changed, use them instead of failing.
-          const current = await prisma.diagnosticsConnection.findFirst({
-            where: { id: row.id, tenantKey, isDeleted: false, status: 'active' },
-          });
-          // Revoked or already flagged meanwhile: nothing to mark, no request.
-          if (!current) throw new ReauthorizationRequiredError();
-          if (!isSameJson(current.credentials, row.credentials)) {
-            return readCredentials(tenantKey, current);
-          }
-          await markReauthorizationRequired(audit, tenantKey, row, 'OAUTH_REFRESH_INVALID_GRANT');
-          throw new ReauthorizationRequiredError();
-        }
-        // Transient failure: keep the connection as-is; the caller may retry.
-        throw err;
-      }
-
-      nextExpiresAt = new Date(now().getTime() + tokens.expiresIn * 1000);
-      nextScopes = tokens.scopes;
-      next = {
-        mode: 'oauth',
-        cloudId: credentials.cloudId,
-        accessToken: tokens.accessToken,
-        // Atlassian rotates refresh tokens; the NEW one must be persisted.
-        refreshToken: tokens.refreshToken ?? credentials.refreshToken,
-        expiresAt: nextExpiresAt.toISOString(),
-      };
-    }
-
-    // Always encrypt under the active key; no write when nothing changed and
-    // the stored envelope already uses the active kid.
     const envelope = vault.encrypt(serializeCredentials(next));
-    if (!needsRefresh && envelope.kid === storedKid) return credentials;
+    if (!refreshed && envelope.kid === storedKid) return 'unchanged';
 
-    const written = await prisma.diagnosticsConnection.updateMany({
+    const written = await db.diagnosticsConnection.updateMany({
       where: {
         id: row.id,
         tenantKey,
@@ -384,12 +336,149 @@ export function createConnectionService(deps: ConnectionServiceDeps = {}): Conne
       },
       data: {
         credentials: envelope as unknown as Prisma.InputJsonValue,
-        ...(nextExpiresAt ? { tokenExpiresAt: nextExpiresAt } : {}),
-        ...(nextScopes ? { grantedScopes: nextScopes } : {}),
+        ...(refreshed ? { tokenExpiresAt: refreshed.expiresAt } : {}),
+        ...(refreshed?.scopes ? { grantedScopes: refreshed.scopes } : {}),
       },
     });
-    if (written.count === 1) return next;
+    return written.count === 1 ? 'written' : 'lost';
+  }
+
+  /**
+   * Refresh, SERIALIZED per connection. Two concurrent refreshes must not both
+   * call Atlassian: with rotating refresh tokens the loser can burn the chain,
+   * and a row version would not prevent the second call. So everything
+   * (read -> decide -> Atlassian -> guarded write) runs in one interactive
+   * transaction that first takes `pg_advisory_xact_lock`.
+   *
+   * The lock is TRANSACTION-scoped on purpose: it is released automatically at
+   * COMMIT/ROLLBACK on the same server connection, so it is safe behind
+   * pgbouncer transaction pooling (a session-level `pg_advisory_lock` could be
+   * left on, or taken on, a different pooled backend). The row is RE-READ under
+   * the lock; if another refresher already rotated it, the Atlassian call is
+   * skipped and the fresh credentials are used.
+   *
+   * invalid_grant: the reauthorization marking (status, parked jobs, audit) is
+   * written inside this transaction and the transaction COMMITS (the outcome is
+   * returned, not thrown), so the failure marking is never rolled back and the
+   * next waiter sees `reauthorization_required` instead of re-sending a dead
+   * token. Transient failures throw and roll back (nothing was written).
+   */
+  async function refreshUnderLock(
+    tenantKey: string,
+    row: DiagnosticsConnection,
+  ): Promise<DecryptedCredentials> {
+    type Outcome =
+      | { kind: 'done'; credentials: DecryptedCredentials }
+      | { kind: 'stale' }
+      | { kind: 'reauth' };
+
+    const outcome = await prisma.$transaction(
+      async (tx): Promise<Outcome> => {
+        // Value is parameterised (tagged template), never string-concatenated.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${row.id}))`;
+
+        const fresh = await tx.diagnosticsConnection.findFirst({
+          where: { id: row.id, tenantKey, isDeleted: false, status: { not: 'revoked' } },
+        });
+        if (!fresh) throw new NotFoundError();
+        if (fresh.status === 'reauthorization_required') return { kind: 'reauth' };
+
+        let credentials: DecryptedCredentials;
+        try {
+          credentials = decryptCredentials(vault, fresh.credentials);
+        } catch (err) {
+          if (err instanceof VaultDecryptError) {
+            await markReauthorizationRequiredTx(audit, tx, tenantKey, fresh);
+            return { kind: 'reauth' };
+          }
+          throw err;
+        }
+
+        let next: DecryptedCredentials = credentials;
+        let refreshed: { expiresAt: Date; scopes: string[] | null } | null = null;
+
+        if (credentials.mode === 'oauth' && isRefreshDue(fresh, credentials)) {
+          const oauthEnv = loadOAuthEnv();
+          let tokens: Awaited<ReturnType<typeof refreshAccessToken>>;
+          try {
+            tokens = await refreshAccessToken(fetchFn, {
+              refreshToken: credentials.refreshToken,
+              clientId: oauthEnv.clientId,
+              clientSecret: oauthEnv.clientSecret,
+            });
+          } catch (err) {
+            if (err instanceof OAuthHttpError && err.code === 'OAUTH_REFRESH_INVALID_GRANT') {
+              // Revoked or flagged meanwhile: nothing to mark, no request.
+              const current = await tx.diagnosticsConnection.findFirst({
+                where: { id: row.id, tenantKey, isDeleted: false, status: 'active' },
+              });
+              if (!current) return { kind: 'reauth' };
+              if (!isSameJson(current.credentials, fresh.credentials)) {
+                return { kind: 'stale' };
+              }
+              await markReauthorizationRequiredTx(
+                audit,
+                tx,
+                tenantKey,
+                fresh,
+                'OAUTH_REFRESH_INVALID_GRANT',
+              );
+              return { kind: 'reauth' };
+            }
+            // Transient failure: keep the connection as-is; the caller may retry.
+            throw err;
+          }
+
+          const expiresAt = new Date(now().getTime() + tokens.expiresIn * 1000);
+          refreshed = { expiresAt, scopes: tokens.scopes };
+          next = {
+            mode: 'oauth',
+            cloudId: credentials.cloudId,
+            accessToken: tokens.accessToken,
+            // Atlassian rotates refresh tokens; the NEW one must be persisted.
+            refreshToken: tokens.refreshToken ?? credentials.refreshToken,
+            expiresAt: expiresAt.toISOString(),
+          };
+        }
+
+        const result = await guardedWrite(tx, tenantKey, fresh, next, refreshed);
+        if (result === 'lost') return { kind: 'stale' };
+        return { kind: 'done', credentials: result === 'written' ? next : credentials };
+      },
+      // Atlassian round trip happens while the transaction is open.
+      { timeout: 20_000, maxWait: 5_000 },
+    );
+
+    if (outcome.kind === 'done') return outcome.credentials;
+    if (outcome.kind === 'reauth') throw new ReauthorizationRequiredError();
     return adoptCurrent(tenantKey, row.id);
+  }
+
+  /**
+   * Returns usable credentials for the row, refreshing OAuth access tokens at
+   * or within 60 s of expiry (R2.7, R2.8) and re-encrypting under the ACTIVE vault
+   * key whenever the stored envelope uses an older kid (R3.6). Refreshes are
+   * serialized per connection (see {@link refreshUnderLock}); every write stays
+   * a conditional UPDATE guarded on the credentials and expiry that were read.
+   */
+  async function resolveCredentials(
+    tenantKey: string,
+    row: DiagnosticsConnection,
+  ): Promise<DecryptedCredentials> {
+    // A flagged OAuth connection never sends another source request (R2.8).
+    if (row.authType === 'oauth' && row.status === 'reauthorization_required') {
+      throw new ReauthorizationRequiredError();
+    }
+    const credentials = await readCredentials(tenantKey, row);
+
+    if (credentials.mode === 'oauth' && isRefreshDue(row, credentials)) {
+      return refreshUnderLock(tenantKey, row);
+    }
+
+    // No refresh: only re-encrypt under the active kid when it is stale.
+    const result = await guardedWrite(prisma, tenantKey, row, credentials, null);
+    if (result === 'lost') return adoptCurrent(tenantKey, row.id);
+    return credentials;
   }
 
   return {
@@ -696,39 +785,50 @@ async function markReauthorizationRequired(
   row: DiagnosticsConnection,
   errorCode?: string,
 ): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    await tx.diagnosticsConnection.update({
-      where: { id: row.id },
-      data: { status: 'reauthorization_required' },
-    });
-    // Park every non-terminal job so the claim SQL (`resumeAt <= now()`) never
-    // picks it up and no further source request is sent (R2.8, R3.6).
-    await tx.extractionJob.updateMany({
-      where: {
-        connectionId: row.id,
-        tenantKey,
-        state: { in: [...NON_TERMINAL_JOB_STATES] },
-      },
-      data: {
-        state: 'waiting_rate_limit',
-        waitReason: AUTH_WAIT_REASON,
-        resumeAt: PAUSED_RESUME_AT,
-      },
-    });
-    // No dedicated "refresh rejected" audit action exists; REAUTHORIZED means
-    // "reauthorization completed", so the unreadable-credentials action is used
-    // with an allow-listed errorCode.
-    await logAudit(audit, tx, {
-      action: 'DIAG_CONNECTION_CREDENTIALS_UNREADABLE',
-      actor: row.userId,
-      metadata: buildAuditMetadata({
-        tenantKey,
-        connectionId: row.id,
-        previousStatus: row.status,
-        status: 'reauthorization_required',
-        ...(errorCode ? { errorCode } : {}),
-      }),
-    });
+  await prisma.$transaction((tx) =>
+    markReauthorizationRequiredTx(audit, tx, tenantKey, row, errorCode),
+  );
+}
+
+/** Same as {@link markReauthorizationRequired}, inside the caller's transaction. */
+async function markReauthorizationRequiredTx(
+  audit: AuditLogger,
+  tx: PrismaTransactionClient,
+  tenantKey: string,
+  row: DiagnosticsConnection,
+  errorCode?: string,
+): Promise<void> {
+  await tx.diagnosticsConnection.update({
+    where: { id: row.id },
+    data: { status: 'reauthorization_required' },
+  });
+  // Park every non-terminal job so the claim SQL (`resumeAt <= now()`) never
+  // picks it up and no further source request is sent (R2.8, R3.6).
+  await tx.extractionJob.updateMany({
+    where: {
+      connectionId: row.id,
+      tenantKey,
+      state: { in: [...NON_TERMINAL_JOB_STATES] },
+    },
+    data: {
+      state: 'waiting_rate_limit',
+      waitReason: AUTH_WAIT_REASON,
+      resumeAt: PAUSED_RESUME_AT,
+    },
+  });
+  // No dedicated "refresh rejected" audit action exists; REAUTHORIZED means
+  // "reauthorization completed", so the unreadable-credentials action is used
+  // with an allow-listed errorCode.
+  await logAudit(audit, tx, {
+    action: 'DIAG_CONNECTION_CREDENTIALS_UNREADABLE',
+    actor: row.userId,
+    metadata: buildAuditMetadata({
+      tenantKey,
+      connectionId: row.id,
+      previousStatus: row.status,
+      status: 'reauthorization_required',
+      ...(errorCode ? { errorCode } : {}),
+    }),
   });
 }
 
