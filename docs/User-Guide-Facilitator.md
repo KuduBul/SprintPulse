@@ -68,7 +68,7 @@ Teams let you organize polls for different groups. Each team has a unique PIN th
 
 ### Creating a New Poll
 
-1. From the admin dashboard, click **Create New Poll**
+1. From the **Sessions** page (your admin home), click **Create New Poll**
 2. Fill in:
    - **Team** (required) — select which team this poll belongs to
    - **Title** (required, max 200 characters) — displayed to participants
@@ -78,12 +78,17 @@ Teams let you organize polls for different groups. Each team has a unique PIN th
 
 ### Editing a Poll
 
-1. Find the poll in the dashboard list
+1. Find the poll in the list on the **Sessions** page
 2. Click **Edit**
 3. Update the title, description, team assignment, or background image
 4. Add or edit questions in the **Questions** section
 5. Position questions on the **Visual Canvas Editor**
 6. Click **Save Changes** at the bottom of the page (below all sections)
+
+**After saving:**
+
+- **Success** — you are returned to the **Sessions** page and a brief **"Changes saved."** confirmation appears at the top of the list
+- **Failure** — you stay on the Edit page and an error banner appears. The page scrolls to the banner automatically, so you will not miss it on a long page. Fix the problem described and click **Save Changes** again
 
 ### Filtering Polls by Team
 
@@ -93,7 +98,17 @@ Teams let you organize polls for different groups. Each team has a unique PIN th
 
 1. Click **Clone** next to the poll
 2. A new poll is created with "(Copy)" appended to the title
-3. All questions are duplicated; responses are not copied
+
+**What is copied**
+
+| Activity | Copied to the clone | Not copied |
+|----------|--------------------|------------|
+| **Pulse poll** | All questions, and the original's live-session settings (responses open/closed, live results, anonymisation, reveal stage) | Participant responses |
+| **Retro** | Template, votes per user, background image, and all lanes (title, icon, color, order). The phase is reset to **Gather** | Cards, votes, and action items |
+
+A clone is a fresh, reusable copy of your setup, ready for the next session.
+
+**Check before you share:** because a cloned poll keeps the original's live-session settings, it may start with responses **open** or results **revealed**. Open **Facilitate** and review the controls before giving participants the PIN.
 
 ### Resetting Responses
 
@@ -108,6 +123,20 @@ To clear all participant responses (e.g., for a fresh session):
 
 1. Click **Delete** next to the poll
 2. Confirm the action
+
+A deleted poll disappears from your list immediately. Deleted **Pulse** polls are permanently removed after 30 days (see Data Retention below).
+
+### Data Retention
+
+SprintPulse runs an automatic clean-up every day:
+
+| Data | What happens |
+|------|--------------|
+| **Pulse** participant responses | Permanently removed after 90 days |
+| **Pulse** polls you have deleted | Permanently removed 30 days after deletion |
+| **Retro** boards, cards, votes, and action items | Not removed by the daily clean-up, so retro history is kept across sprints |
+
+Export or record anything you want to keep (for example, a Pulse results summary) before these periods end.
 
 ---
 
@@ -214,7 +243,7 @@ Retro boards provide a collaborative space for team retrospectives. Participants
 
 ### Creating a Retro
 
-1. From the admin dashboard, click **Create New Poll**
+1. From the **Sessions** page, click **Create New Poll**
 2. Select **Retro** as the activity type
 3. Fill in:
    - **Team** (required) — select which team this retro belongs to
@@ -259,7 +288,7 @@ To create a retro with your own structure:
 
 ### Editing a Retro
 
-1. Find the retro in the dashboard list
+1. Find the retro in the list on the **Sessions** page
 2. Click **Edit**
 3. On the Edit page you can:
    - Change **Votes per User**
@@ -267,7 +296,7 @@ To create a retro with your own structure:
    - Edit existing column **title**, **icon**, or **color**
    - Delete columns (with confirmation)
    - Update the background image
-4. Click **Save Changes** at the bottom of the page
+4. Click **Save Changes** at the bottom of the page. You are returned to the **Sessions** page with a **"Changes saved."** confirmation. If the save fails, an error banner appears and the page scrolls to it
 
 ---
 
@@ -376,6 +405,7 @@ Share the retro with your team using either method:
 - Test your poll before going live using a different browser/incognito window
 - Use the HIDDEN → COUNTS → DETAILS progression to build suspense
 - Enable anonymisation for sensitive topics
+- Clone a poll or retro you run regularly instead of rebuilding it, then check its **Facilitate** controls before the session
 
 ---
 
@@ -390,7 +420,10 @@ Share the retro with your team using either method:
 | Participants can't submit | Check that voting is open |
 | Reset didn't work | Participants need to refresh their page after a reset |
 | Test Responses tab shows wrong data | Ensure you're using the Test Responses tab (not Results) to view test submissions |
+| Changes did not save | An error banner appears on the Edit page and the page scrolls to it. Read the message, correct the field, and click **Save Changes** again. A successful save returns you to the Sessions page with "Changes saved." |
+| A cloned poll already accepts responses or shows results | Clones keep the original's live-session settings. Open **Facilitate** and set responses, live results, anonymisation, and the reveal stage as you want them |
+| A cloned retro has no cards | This is expected. Clones copy the template, lanes, and settings but not cards, votes, or action items, and start in the Gather phase |
 
 ---
 
-*SprintPulse v3.0.0*
+*SprintPulse v3.1.0*

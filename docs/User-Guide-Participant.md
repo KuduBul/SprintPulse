@@ -60,6 +60,7 @@ Once you enter your name, the poll questions appear:
 ### After a Reset
 
 If the facilitator resets the poll:
+
 - You'll see "Already submitted" until you refresh
 - Click **"Poll was reset? Click to check again"** or refresh the page
 - You can then re-enter your name and submit again
@@ -170,9 +171,10 @@ When the facilitator closes the retro:
 
 - Your responses are stored securely
 - The facilitator can enable anonymisation to hide your name from results
-- Response data is automatically purged after 90 days
+- **Poll** responses are automatically deleted after 90 days by a daily clean-up
+- **Retro** boards are not removed by that clean-up, so your team can look back across sprints. Retro cards are anonymous by default
 - Your session token prevents duplicate submissions
 
 ---
 
-*SprintPulse v3.0.0*
+*SprintPulse v3.1.0*
