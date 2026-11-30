@@ -130,13 +130,7 @@ describe('Property 78: Template rendering uses only typed values (R25.1, R25.2, 
     );
   });
 
-  // KNOWN BUG (reported, not fixed: no lib/ changes in this task). The DATA_QUALITY template needs a
-  // `{value}` count but the engine supplies only `remediation`, so the renderer throws and falls back to
-  // `defaultRuleTextRenderer`, which emits the Quality_Issue remediation verbatim. For UNMAPPED_STATUS that
-  // remediation embeds the source status name and ID (core/index.ts collectUpstreamIssues), e.g.
-  // 'Map status "Cancelled" (s-cancelled) to a Flow Stage ...' -> source free text in Observation text (R25.3).
-  // Counterexample: one item whose current status is configured but in no Stage set. Remove `.fails` once fixed.
-  it.fails('never leaks status names or status IDs into Observation text (R25.3)', () => {
+  it('never leaks status names or status IDs into Observation text (R25.3)', () => {
     fc.assert(
       fc.property(evidenceScenarioArb, ({ input }) => {
         const output = evaluateEvidence(structuredClone(input));
@@ -149,13 +143,7 @@ describe('Property 78: Template rendering uses only typed values (R25.1, R25.2, 
     );
   });
 
-  // KNOWN BUG (reported, not fixed: no lib/ changes in this task). `evaluateEvidence`'s templates-backed
-  // renderer falls back to `defaultRuleTextRenderer` whenever a template placeholder has no typed value:
-  // the engine passes no `threshold` for REWORK, so "Moved backward {value} times — threshold {threshold}
-  // ({source})" throws and the fallback text "Work_Item had 1 backward transitions." has a bare number
-  // with no unit (R25.2) and no threshold value / Threshold_Source label (R25.1). Counterexample: one item
-  // in 'not_started' -> 'testing' -> 'not_started' (REWORK Observation). Remove `.fails` once fixed.
-  it.fails('renders numbers with an allowed unit and the Threshold value and source label (R25.1, R25.2)', () => {
+  it('renders numbers with an allowed unit and the Threshold value and source label (R25.1, R25.2)', () => {
     fc.assert(
       fc.property(evidenceScenarioArb, ({ input }) => {
         const output = evaluateEvidence(structuredClone(input));

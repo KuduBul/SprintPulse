@@ -226,7 +226,7 @@
       "rules": [
         {
           "id": "DATA_QUALITY",
-          "version": "1.0.0"
+          "version": "1.0.1"
         }
       ],
       "workItemSourceId": null,
@@ -242,7 +242,7 @@
         "EXCLUDED_UNKNOWN"
       ],
       "remediation": "Some Work_Items have insufficient history to contribute to one or more Measures and were excluded; retrieve Full_History to include them.",
-      "text": "Some Work_Items have insufficient history to contribute to one or more Measures and were excluded; retrieve Full_History to include them.",
+      "text": "Data quality finding: measures excluding unknown history — 1 work items affected; capabilities: none; measures: carry-over rate, rework incidence, never-started share, blocking incidence, completion count, backward transitions, status age, time in testing",
       "ranking": {
         "primaryCategory": "DATA_QUALITY",
         "normalizedExcess": 0,
@@ -407,15 +407,15 @@
     }
   ],
   "ruleVersions": {
-    "CURRENTLY_BLOCKED": "1.0.0",
-    "REPEATEDLY_BLOCKED": "1.0.0",
-    "REWORK": "1.0.0",
+    "CURRENTLY_BLOCKED": "1.0.1",
+    "REPEATEDLY_BLOCKED": "1.0.1",
+    "REWORK": "1.0.1",
     "TESTING_WAIT": "1.0.0",
     "AGEING_WIP": "1.0.0",
     "STALE_FLOW": "1.0.0",
-    "CARRY_OVER": "1.0.0",
+    "CARRY_OVER": "1.0.1",
     "NEVER_STARTED": "1.0.0",
-    "SCOPE_OVERLOAD": "1.0.0",
-    "DATA_QUALITY": "1.0.0"
+    "SCOPE_OVERLOAD": "1.0.1",
+    "DATA_QUALITY": "1.0.1"
   }
 }

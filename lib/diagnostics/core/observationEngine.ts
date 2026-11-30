@@ -36,15 +36,9 @@
  *   - no source-system vocabulary.
  * Every instant is UTC epoch milliseconds, supplied by the caller.
  *
- * NOTE ON TASK 8.1 (`ruleSet.ts` / `templates.ts`): those modules are being
- * built in parallel. Until they land this file depends only on a minimal import
- * surface — {@link RuleTextRenderer} and {@link ObservationContext.ruleVersions}
- * — matching design.md's RuleSet / renderTemplate contract (typed values only,
- * fixed numeric formatting, Rule_Version per rule). When `./ruleSet` and
- * `./templates` exist, the caller (task 8.15 `evaluateEvidence`) wires a
- * renderer backed by `renderTemplate(...)` and passes `ruleSet.rules` as
- * `ruleVersions`; no change to this engine's logic is needed. A built-in
- * fallback renderer keeps the engine runnable and testable in isolation.
+ * Text rendering is injected through {@link ObservationContext.renderText}
+ * (backed by `templates.ts`, typed values only, R25.1–R25.3). There is no
+ * built-in fallback renderer; a missing typed value is an error, never text.
  *
  * Example (synthetic data only):
  *   const { observations, ruleResults } = evaluateObservations(context);
@@ -99,75 +93,44 @@ export const RULE_CAPABILITIES: Readonly<Record<RuleId, readonly Capability[]>> 
 } as const;
 
 /**
- * Typed rendering input for one Observation's text. The real `templates.ts`
- * interpolates only typed values with fixed numeric formatting (R25.1–R25.3);
- * this engine passes the facts and lets the renderer format them, so the
- * engine never builds source-system or free-form prose.
+ * Typed rendering input for one Observation's text. The `templates.ts`-backed
+ * renderer interpolates only typed values with fixed numeric formatting
+ * (R25.1–R25.3); this engine passes the facts and lets the renderer pick the
+ * unit and format, so the engine never builds source-system or free-form prose.
+ * Every field is a number, a count or a closed enum value: no Quality_Issue
+ * remediation text, Work_Item key or other source-derived string is carried
+ * here for rendering (`itemKey` is display context only and no template uses it).
  */
 export interface RuleRenderInput {
   rule: RuleId;
-  /** Work_Item key for context; display only, never used in logic. */
+  /** Work_Item key for context; display only, never interpolated. */
   itemKey?: string;
-  /** Measure value backing the match, when the rule has one. */
+  /** Measure value backing the match, in the rule's own unit (see `makeRenderer`). */
   measureValue?: number;
-  /** Applied Threshold, when the rule has one. */
+  /** Elapsed duration of an ongoing incident in milliseconds (CURRENTLY_BLOCKED). */
+  durationMs?: number;
+  /** Applied Threshold; only for rules whose match compares against one. */
   threshold?: Threshold;
-  /** Count for aggregate rules (NEVER_STARTED count, SCOPE_OVERLOAD items). */
+  /** Count for aggregate rules (NEVER_STARTED count). */
   count?: number;
-  /** Remediation text for DATA_QUALITY, taken verbatim from the Quality_Issue. */
-  remediation?: string;
+  /** DATA_QUALITY: the Quality_Issue code (mapped to a closed label by the renderer). */
+  issueCode?: string;
+  /** DATA_QUALITY: affected Work_Item count. */
+  affectedItemCount?: number;
+  /** DATA_QUALITY: affected Capabilities (enum). */
+  affectedCapabilities?: readonly Capability[];
+  /** DATA_QUALITY: affected Measure IDs (mapped to closed labels by the renderer). */
+  affectedMeasures?: readonly string[];
 }
 
 /**
  * Renders factual Observation text from typed values (design `render`/
- * `renderTemplate` contract, R25.1–R25.3). The caller injects a renderer backed
- * by `templates.ts`; {@link defaultRuleTextRenderer} is a minimal, prohibited-
- * term-free fallback so the engine is runnable and testable in isolation.
+ * `renderTemplate` contract, R25.1–R25.3). The caller supplies a renderer backed
+ * by `templates.ts`; it must throw rather than emit text when a typed value a
+ * template needs is missing. There is deliberately no fallback renderer: one
+ * could print unit-less numbers or source-derived strings (R25.1–R25.3).
  */
 export type RuleTextRenderer = (input: RuleRenderInput) => string;
-
-/**
- * Fixed-precision number formatting mirroring the templates contract (R25.3):
- * integers render without a fractional part, other values to one decimal place.
- * Used only by the fallback renderer; the real `templates.ts` owns formatting.
- */
-function formatNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
-
-/**
- * Minimal fallback renderer. Produces short, factual, blame-free sentences from
- * typed values only — no Work_Item titles, no person context, no source-system
- * vocabulary (R25). Replaced by the `templates.ts`-backed renderer in task 8.15.
- */
-export const defaultRuleTextRenderer: RuleTextRenderer = (input) => {
-  const t = input.threshold ? `${formatNumber(input.threshold.value)} ${input.threshold.unit}` : '';
-  const v = input.measureValue !== undefined ? formatNumber(input.measureValue) : '';
-  switch (input.rule) {
-    case 'CURRENTLY_BLOCKED':
-      return 'Work_Item is blocked at the evaluation time.';
-    case 'REPEATEDLY_BLOCKED':
-      return `Work_Item had ${v} blocking incidents, above the threshold of ${t}.`;
-    case 'REWORK':
-      return `Work_Item had ${v} backward transitions.`;
-    case 'TESTING_WAIT':
-      return `Work_Item has waited ${v} working days in testing, above ${t}.`;
-    case 'AGEING_WIP':
-      return `Work_Item has been active for ${v} working days, above ${t}.`;
-    case 'STALE_FLOW':
-      return `Work_Item has shown no flow for ${v} working days, above ${t}.`;
-    case 'CARRY_OVER':
-      return `Work_Item carried over from ${v} earlier iterations.`;
-    case 'NEVER_STARTED':
-      return `${formatNumber(input.count ?? 0)} Work_Items never started in this iteration.`;
-    case 'SCOPE_OVERLOAD':
-      return `Never-started share is ${v}, above ${t}.`;
-    case 'DATA_QUALITY':
-      return input.remediation ?? 'A data-quality issue affects this snapshot.';
-    default:
-      return '';
-  }
-};
 
 // ---------------------------------------------------------------------------
 // Per-item context consumed by the engine
@@ -233,8 +196,8 @@ export interface ObservationContext {
   scopeOverloadEnabled: boolean;
   /** Rule_Version per rule, from the frozen RuleSet (R24.5, R24.12). */
   ruleVersions: Partial<Record<RuleId, string>>;
-  /** Text renderer; defaults to {@link defaultRuleTextRenderer} (task 8.1 contract). */
-  renderText?: RuleTextRenderer;
+  /** Templates-backed text renderer (R25.1–R25.3); throws when a typed value is missing. */
+  renderText: RuleTextRenderer;
 }
 
 /** The engine's output: ordered Observations plus the per-rule results (R24.8–R24.11). */
@@ -427,7 +390,7 @@ export function evaluateObservations(context: ObservationContext): ObservationEv
     scopeOverloadEnabled,
     ruleVersions,
   } = context;
-  const render = context.renderText ?? defaultRuleTextRenderer;
+  const render = context.renderText;
 
   const ruleResults: RuleResult[] = [];
   const matches: RawMatch[] = [];
@@ -637,7 +600,7 @@ function evaluatePerItemRules(item: ObservationItem, deps: PerItemDeps): void {
           primaryValue: durationMs,
           confidences: [...baseConfidences, item.blocking.confidence],
           issueCodes,
-          text: deps.render({ rule, itemKey: item.key }),
+          text: deps.render({ rule, itemKey: item.key, durationMs }),
         });
         break;
       }
@@ -688,7 +651,8 @@ function evaluatePerItemRules(item: ObservationItem, deps: PerItemDeps): void {
           // Evidence interval from Iteration start to As_Of_Time (ongoing scan window).
           interval: { start: windowStart, end: asOf },
           measureValue: known(value),
-          threshold: thresholdFor(thresholds, rule),
+          // REWORK never compares against a Threshold, so none is recorded or rendered (R25.1).
+          threshold: 'not_applicable',
           // Primary value for excess: backward-transition count (R24.14 step 2).
           primaryValue: value,
           // An unknown exact count lowers Confidence to `low` (R24.13).
@@ -792,7 +756,8 @@ function evaluatePerItemRules(item: ObservationItem, deps: PerItemDeps): void {
           flowEventIds: [],
           interval: { start: windowStart, end: asOf },
           measureValue: known(count),
-          threshold: thresholdFor(thresholds, rule),
+          // CARRY_OVER never compares against a Threshold, so none is recorded or rendered (R25.1).
+          threshold: 'not_applicable',
           // Primary value for excess: earlier-Iteration count (R24.14 step 2).
           primaryValue: count,
           confidences: [...baseConfidences, countConfidence],
@@ -1009,7 +974,14 @@ function buildDataQualityObservations(
       confidence: 'normal',
       qualityIssueCodes: [issue.code],
       remediation: issue.remediation,
-      text: render({ rule: 'DATA_QUALITY', remediation: issue.remediation }),
+      // Rendered from typed fields only; the remediation stays a separate field (R25.3).
+      text: render({
+        rule: 'DATA_QUALITY',
+        issueCode: issue.code,
+        affectedItemCount: issue.affectedItemCount,
+        affectedCapabilities: issue.affectedCapabilities,
+        affectedMeasures: issue.affectedMeasures,
+      }),
       ranking: {
         primaryCategory: 'DATA_QUALITY',
         normalizedExcess: 0,

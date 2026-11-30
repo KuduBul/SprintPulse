@@ -18,14 +18,21 @@
  * imports. `renderTemplate` is a pure function of its template and values.
  */
 
-import type { Stage, ThresholdSource } from '@/lib/diagnostics/core/types';
+import type { Capability, Stage, ThresholdSource } from '@/lib/diagnostics/core/types';
 
-/** The closed set of units allowed to follow a numeric value in Observation text (R25.2). */
+/**
+ * The closed set of units allowed to follow a numeric value in Observation text (R25.2).
+ * `incidents`, `transitions` and `iterations` extend the R25.2 list so counts of those
+ * things carry their own unit instead of a bare number or a wrong `work items` unit.
+ */
 export const TEMPLATE_UNITS = [
   'working days',
   'calendar days',
   'hours',
   'work items',
+  'incidents',
+  'transitions',
+  'iterations',
   '%',
 ] as const;
 
@@ -49,6 +56,55 @@ export const STAGE_LABELS = {
   unmapped: 'unmapped',
 } as const satisfies Record<Stage, string>;
 
+/** Closed, connector-neutral labels for Quality_Issue codes (R25.3); never source text. */
+export const QUALITY_ISSUE_LABELS = {
+  UNMAPPED_STATUS: 'unmapped status',
+  EXCLUDED_UNKNOWN: 'measures excluding unknown history',
+  SUPPLEMENTARY_CAP_REACHED: 'supplementary discovery cap reached',
+  SUPPLEMENTARY_PASS_FAILED: 'supplementary discovery incomplete',
+  BOARD_CONFIG_UNAVAILABLE: 'board configuration unavailable',
+  EMPTY_ITERATION: 'empty iteration',
+  PLANNED_END_USED_FOR_COMPLETION: 'planned end used for completion',
+} as const satisfies Record<string, string>;
+
+/** Label for a Quality_Issue code that has no entry in {@link QUALITY_ISSUE_LABELS}. */
+export const GENERIC_QUALITY_LABEL = 'data quality finding' as const;
+
+/** Closed labels for source Capabilities (R25.3). */
+export const CAPABILITY_LABELS = {
+  ITERATIONS: 'iterations',
+  STAGE_HISTORY: 'stage history',
+  ITERATION_HISTORY: 'iteration history',
+  BLOCKING_HISTORY: 'blocking history',
+  UPDATED_TIMESTAMP: 'updated timestamp',
+  STABLE_ITEM_LINK: 'stable item link',
+  USER_CONTEXT: 'user context',
+} as const satisfies Record<Capability, string>;
+
+/** Closed labels for Measure IDs (R25.3), keyed by the stable ID from `MEASURE_IDS`. */
+export const MEASURE_LABELS = {
+  carry_over_rate: 'carry-over rate',
+  ageing_wip_rate: 'ageing work rate',
+  testing_wait_rate: 'testing wait rate',
+  rework_incidence: 'rework incidence',
+  never_started_share: 'never-started share',
+  blocking_incidence_per_10: 'blocking incidence',
+  completion_count: 'completion count',
+  backward_transitions: 'backward transitions',
+  status_age: 'status age',
+  time_in_testing: 'time in testing',
+} as const satisfies Record<string, string>;
+
+/** Any label a template may interpolate from a closed enum map (R25.3). */
+export type TemplateLabel =
+  | (typeof QUALITY_ISSUE_LABELS)[keyof typeof QUALITY_ISSUE_LABELS]
+  | typeof GENERIC_QUALITY_LABEL
+  | (typeof CAPABILITY_LABELS)[keyof typeof CAPABILITY_LABELS]
+  | (typeof MEASURE_LABELS)[keyof typeof MEASURE_LABELS];
+
+/** Rendered for an empty `labels` list so a placeholder is never blank. */
+const EMPTY_LABELS = 'none';
+
 /**
  * The only values a template may interpolate (R25.3). A discriminated union so
  * the renderer can format each kind deterministically and reject anything that
@@ -58,7 +114,8 @@ export type TemplateValue =
   | { kind: 'number'; value: number; unit: TemplateUnit }
   | { kind: 'count'; value: number }
   | { kind: 'stage'; stage: Stage }
-  | { kind: 'thresholdSource'; source: ThresholdSource };
+  | { kind: 'thresholdSource'; source: ThresholdSource }
+  | { kind: 'labels'; labels: readonly TemplateLabel[] };
 
 /** A unit followed by a value becomes "<n> <unit>"; `%` renders with no space. */
 function withUnit(formatted: string, unit: TemplateUnit): string {
@@ -102,6 +159,8 @@ export function formatValue(value: TemplateValue): string {
       return STAGE_LABELS[value.stage];
     case 'thresholdSource':
       return THRESHOLD_SOURCE_LABELS[value.source];
+    case 'labels':
+      return value.labels.length === 0 ? EMPTY_LABELS : value.labels.join(', ');
     default: {
       // Exhaustiveness guard: a new TemplateValue kind must be handled here.
       const unexpected: never = value;

@@ -27,7 +27,7 @@ import {
 import type { Capability, RuleId, RuleSet } from '@/lib/diagnostics/core/types';
 
 /** Semantic version of the built-in rule catalogue, folded into {@link RuleSet.version}. */
-export const RULE_SET_VERSION = 'diagnostics-rules@1.0.0' as const;
+export const RULE_SET_VERSION = 'diagnostics-rules@1.0.1' as const;
 
 /** Which Work_Items a rule is evaluated against (design registry note, R24.3). */
 export type RuleScope = 'open_in_iteration' | 'all_members' | 'iteration' | 'snapshot';
@@ -90,33 +90,35 @@ export class RulesetRejectedError extends Error {
  * Default Observation rule catalogue (R24.1). Rule IDs, capability dependencies
  * and application scope follow R24.1–R24.3. Templates interpolate only typed
  * values via `{name}` placeholders (R25.3) and are deliberately worded to avoid
- * every prohibited term. Each rule starts at Rule_Version `1.0.0`; bump a
- * rule's version whenever its evaluation logic changes so golden fixtures pin
- * the exact behaviour (R25.6, R31.6).
+ * every prohibited term. Bump a rule's version whenever its evaluation logic
+ * or rendered text changes so golden fixtures pin the exact behaviour (R25.6,
+ * R31.6). 1.0.1: templates and typed values were aligned so no rule renders
+ * through a fallback; REWORK and CARRY_OVER have no Threshold placeholders;
+ * DATA_QUALITY renders from typed fields only, never the remediation text.
  */
 export const DEFAULT_RULE_DEFINITIONS: readonly RuleDefinition[] = [
   {
     id: 'CURRENTLY_BLOCKED',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ['BLOCKING_HISTORY'],
     appliesTo: 'open_in_iteration',
-    template: 'Blocked for {value} — ongoing at review time',
+    template: 'Currently blocked for {value} — ongoing at review time',
     labels: ['Currently blocked'],
   },
   {
     id: 'REPEATEDLY_BLOCKED',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ['BLOCKING_HISTORY'],
     appliesTo: 'all_members',
-    template: 'Blocked {value} times — threshold {threshold} ({source})',
+    template: 'Repeatedly blocked: {value} — threshold {threshold} ({source})',
     labels: ['Repeatedly blocked'],
   },
   {
     id: 'REWORK',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ['STAGE_HISTORY'],
     appliesTo: 'all_members',
-    template: 'Moved backward {value} times — threshold {threshold} ({source})',
+    template: 'Moved backward {value}',
     labels: ['Reworked'],
   },
   {
@@ -145,10 +147,10 @@ export const DEFAULT_RULE_DEFINITIONS: readonly RuleDefinition[] = [
   },
   {
     id: 'CARRY_OVER',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ['ITERATION_HISTORY'],
     appliesTo: 'all_members',
-    template: 'Carried over from {value} earlier iterations',
+    template: 'Carried over from {value} before the current iteration',
     labels: ['Carried over'],
   },
   {
@@ -161,7 +163,7 @@ export const DEFAULT_RULE_DEFINITIONS: readonly RuleDefinition[] = [
   },
   {
     id: 'SCOPE_OVERLOAD',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: ['STAGE_HISTORY'],
     appliesTo: 'iteration',
     template: 'Not started share {value} — threshold {threshold} ({source})',
@@ -169,10 +171,10 @@ export const DEFAULT_RULE_DEFINITIONS: readonly RuleDefinition[] = [
   },
   {
     id: 'DATA_QUALITY',
-    version: '1.0.0',
+    version: '1.0.1',
     capabilities: [],
     appliesTo: 'snapshot',
-    template: '{value} work items affected — see the data quality finding',
+    template: 'Data quality finding: {finding} — {value} affected; capabilities: {capabilities}; measures: {measures}',
     labels: ['Data quality finding'],
   },
 ] as const;

@@ -63,7 +63,6 @@ import {
 } from './completeness';
 import { computeMeasures, type MeasureInputs } from './measures';
 import {
-  defaultRuleTextRenderer,
   evaluateObservations,
   RULE_CAPABILITIES,
   type ObservationContext,
@@ -80,9 +79,14 @@ import {
 import { loadRuleSet, type LoadedRuleSet } from './ruleSet';
 import { resolveThresholds } from './thresholdResolver';
 import {
+  CAPABILITY_LABELS,
+  GENERIC_QUALITY_LABEL,
+  MEASURE_LABELS,
+  QUALITY_ISSUE_LABELS,
   renderTemplate,
+  TemplateRenderError,
+  type TemplateLabel,
   type TemplateValue,
-  type TemplateUnit,
 } from './templates';
 import {
   ALL_CAPABILITIES,
@@ -100,6 +104,7 @@ import {
   type ResolvedThreshold,
   type RuleId,
   type SupportLevel,
+  type Threshold,
   type Tri,
   type WorkItem,
 } from './types';
@@ -159,41 +164,115 @@ function supportLevel(report: CapabilityReport, capability: Capability): Support
 // Templates-backed Observation renderer (R25.1–R25.3, task 8.1 contract)
 // ---------------------------------------------------------------------------
 
-/** Working-day unit label for the templates renderer (R25.2 closed set). */
-const WORKING_DAYS_UNIT: TemplateUnit = 'working days';
+const MS_PER_CALENDAR_DAY = 24 * 60 * 60 * 1000;
+
+/** Fails loudly when the engine did not supply a typed value a rule's text needs. */
+function requireInput<T>(rule: RuleId, name: string, value: T | undefined): T {
+  if (value === undefined) {
+    throw new TemplateRenderError(`Rule ${rule} cannot render: typed value "${name}" was not supplied`);
+  }
+  return value;
+}
+
+/** Threshold value + unit + Threshold_Source label as typed values (R25.1). */
+function thresholdValues(rule: RuleId, threshold: Threshold | undefined): Record<string, TemplateValue> {
+  const t = requireInput(rule, 'threshold', threshold);
+  const applied: TemplateValue =
+    t.unit === 'working_days'
+      ? { kind: 'number', value: t.value, unit: 'working days' }
+      : t.unit === 'incidents'
+        ? { kind: 'number', value: t.value, unit: 'incidents' }
+        : { kind: 'number', value: t.value * 100, unit: '%' }; // ratio 0..1 shown as a percentage
+  return { threshold: applied, source: { kind: 'thresholdSource', source: t.source } };
+}
+
+/** Closed-label lookups: unknown codes/measures map to a generic label, never to the raw string. */
+function qualityIssueLabel(code: string): TemplateLabel {
+  return Object.hasOwn(QUALITY_ISSUE_LABELS, code)
+    ? QUALITY_ISSUE_LABELS[code as keyof typeof QUALITY_ISSUE_LABELS]
+    : GENERIC_QUALITY_LABEL;
+}
+
+/**
+ * Maps one rule's engine facts to the typed values its template needs, with the
+ * correct unit per rule (R25.1–R25.3). Throws {@link TemplateRenderError} when a
+ * required fact is missing: there is no fallback text.
+ */
+function typedValuesFor(input: RuleRenderInput): Record<string, TemplateValue> {
+  const { rule } = input;
+  switch (rule) {
+    case 'CURRENTLY_BLOCKED':
+      return {
+        value: {
+          kind: 'number',
+          value: requireInput(rule, 'durationMs', input.durationMs) / MS_PER_CALENDAR_DAY,
+          unit: 'calendar days',
+        },
+      };
+    case 'REPEATEDLY_BLOCKED':
+      return {
+        value: { kind: 'number', value: requireInput(rule, 'measureValue', input.measureValue), unit: 'incidents' },
+        ...thresholdValues(rule, input.threshold),
+      };
+    case 'REWORK':
+      return {
+        value: { kind: 'number', value: requireInput(rule, 'measureValue', input.measureValue), unit: 'transitions' },
+      };
+    case 'TESTING_WAIT':
+    case 'AGEING_WIP':
+    case 'STALE_FLOW':
+      return {
+        value: { kind: 'number', value: requireInput(rule, 'measureValue', input.measureValue), unit: 'working days' },
+        ...thresholdValues(rule, input.threshold),
+      };
+    case 'CARRY_OVER':
+      return {
+        value: { kind: 'number', value: requireInput(rule, 'measureValue', input.measureValue), unit: 'iterations' },
+      };
+    case 'NEVER_STARTED':
+      return { value: { kind: 'count', value: requireInput(rule, 'count', input.count) } };
+    case 'SCOPE_OVERLOAD':
+      return {
+        value: { kind: 'number', value: requireInput(rule, 'measureValue', input.measureValue) * 100, unit: '%' },
+        ...thresholdValues(rule, input.threshold),
+      };
+    case 'DATA_QUALITY':
+      return {
+        finding: { kind: 'labels', labels: [qualityIssueLabel(requireInput(rule, 'issueCode', input.issueCode))] },
+        value: { kind: 'count', value: requireInput(rule, 'affectedItemCount', input.affectedItemCount) },
+        capabilities: {
+          kind: 'labels',
+          labels: requireInput(rule, 'affectedCapabilities', input.affectedCapabilities).map((c) => CAPABILITY_LABELS[c]),
+        },
+        measures: {
+          kind: 'labels',
+          labels: requireInput(rule, 'affectedMeasures', input.affectedMeasures).flatMap((id) =>
+            Object.hasOwn(MEASURE_LABELS, id) ? [MEASURE_LABELS[id as keyof typeof MEASURE_LABELS]] : [],
+          ),
+        },
+      };
+    default: {
+      const unexpected: never = rule;
+      throw new TemplateRenderError(`No typed values defined for rule ${String(unexpected)}`);
+    }
+  }
+}
 
 /**
  * Builds a {@link RuleTextRenderer} backed by the loaded rule set's templates
  * and `renderTemplate` (R25.1–R25.3), so every Observation's text is rendered
- * from typed values only and is clean by construction (R25.9, R25.10). The
- * engine supplies typed facts (`measureValue`, `threshold`, `count`), which this
- * renderer maps to typed {@link TemplateValue}s. A rule without a template, or a
- * render error, falls back to the engine's prohibited-term-free default so text
- * is never empty.
+ * from typed values only and is clean by construction (R25.9, R25.10). A rule
+ * without a template, or a template placeholder without a typed value, throws a
+ * {@link TemplateRenderError}: there is no fallback that could emit unit-less
+ * numbers or source-derived text.
  */
 function makeRenderer(ruleSet: LoadedRuleSet): RuleTextRenderer {
   return (input: RuleRenderInput): string => {
     const template = ruleSet.rules.get(input.rule)?.definition.template;
-    if (template === undefined) return defaultRuleTextRenderer(input);
-
-    const values: Record<string, TemplateValue> = {};
-    if (input.measureValue !== undefined) {
-      values.value = { kind: 'number', value: input.measureValue, unit: WORKING_DAYS_UNIT };
+    if (template === undefined) {
+      throw new TemplateRenderError(`Rule set has no template for rule ${input.rule}`);
     }
-    if (input.count !== undefined) {
-      values.value = { kind: 'count', value: input.count };
-    }
-    if (input.threshold !== undefined) {
-      values.threshold = { kind: 'number', value: input.threshold.value, unit: WORKING_DAYS_UNIT };
-      values.source = { kind: 'thresholdSource', source: input.threshold.source };
-    }
-    try {
-      return renderTemplate(template, values);
-    } catch {
-      // A placeholder without a supplied value: fall back rather than throw so a
-      // single rule's template never aborts the whole evaluation.
-      return defaultRuleTextRenderer(input);
-    }
+    return renderTemplate(template, typedValuesFor(input));
   };
 }
 
