@@ -188,5 +188,15 @@ export type {
   BackfillCurrentJobDTO,
 } from './backfillService';
 
+export { comparisonService, createComparisonService } from './comparisonService';
+export type {
+  ComparisonService,
+  ComparisonServiceDeps,
+  ComparisonDTO,
+  ComparisonInputsDTO,
+  CoverageDTO,
+} from './comparisonService';
+export { exportService, createExportService } from './exportService';
+export type { ExportService, ExportServiceDeps, ExportFormat, ExportResult } from './exportService';
 export { ExperimentRuleError, BackfillRuleError } from './experimentErrors';
 export { RestageUnavailableError } from './snapshotService';

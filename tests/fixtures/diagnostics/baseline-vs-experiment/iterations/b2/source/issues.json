@@ -1,0 +1,144 @@
+{
+  "issues": [
+    {
+      "id": "30201",
+      "key": "TST-21",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Synthetic item 2-1",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-01-16T08:00:00.000Z",
+        "updated": "2024-01-25T11:00:00.000Z",
+        "resolutiondate": "2024-01-25T11:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-B2"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "30202",
+      "key": "TST-22",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Synthetic item 2-2",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-01-16T08:00:00.000Z",
+        "updated": "2024-01-30T11:00:00.000Z",
+        "resolutiondate": "2024-01-30T11:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-B2"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "30203",
+      "key": "TST-23",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Synthetic item 2-3",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-01-16T08:00:00.000Z",
+        "updated": "2024-01-31T11:00:00.000Z",
+        "resolutiondate": "2024-01-31T11:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-B2"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "30204",
+      "key": "TST-24",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Synthetic item 2-4",
+        "status": {
+          "id": "s-active"
+        },
+        "created": "2024-01-16T08:00:00.000Z",
+        "updated": "2024-01-23T09:00:00.000Z",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-B2"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "30205",
+      "key": "TST-25",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Synthetic item 2-5",
+        "status": {
+          "id": "s-cancelled"
+        },
+        "created": "2024-01-16T08:00:00.000Z",
+        "updated": "2024-01-24T10:00:00.000Z",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-B2"
+          }
+        ],
+        "customfield_10021": []
+      }
+    }
+  ]
+}

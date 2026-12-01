@@ -619,3 +619,20 @@ export type SaveDefinitionsInput = z.infer<typeof saveDefinitionsSchema>;
 export type RefreshInput = z.infer<typeof refreshSchema>;
 export type ItemDetailQuery = z.infer<typeof itemDetailQuerySchema>;
 export type CreateAnnotationInput = z.infer<typeof createAnnotationSchema>;
+
+// ---------------------------------------------------------------------------
+// Comparison and export (flow-experiment-support, Milestone E)
+// ---------------------------------------------------------------------------
+
+/** GET /api/diagnostics/experiments/[id]/comparison query (R17.5). Only the exact text "true" turns it on. */
+export const comparisonQuerySchema = z.object({
+  includeInProgress: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
+
+/** GET /api/diagnostics/experiments/[id]/export query (R19.1). */
+export const exportQuerySchema = z.object({
+  format: z.enum(['csv', 'json']),
+});

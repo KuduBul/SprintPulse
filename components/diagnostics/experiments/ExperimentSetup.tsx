@@ -357,6 +357,12 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
           >
             Definitions
           </Link>
+          <Link href={`/admin/diagnostics/experiments/${experiment.id}/comparison`} className="diag-btn">
+            Comparison
+          </Link>
+          <Link href={`/admin/diagnostics/experiments/${experiment.id}/coverage`} className="diag-btn">
+            Coverage
+          </Link>
         </div>
         <dl className="diag-kv">
           <div className="diag-kv__row">

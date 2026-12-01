@@ -1,0 +1,179 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "30201",
+      "entries": [
+        {
+          "id": "302011",
+          "created": "2024-01-23T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "302012",
+          "created": "2024-01-25T11:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "30202",
+      "entries": [
+        {
+          "id": "302021",
+          "created": "2024-01-23T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "302022",
+          "created": "2024-01-30T11:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "30203",
+      "entries": [
+        {
+          "id": "302031",
+          "created": "2024-01-23T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "302032",
+          "created": "2024-01-24T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-blocked"
+            }
+          ]
+        },
+        {
+          "id": "302033",
+          "created": "2024-01-25T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-blocked",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "302034",
+          "created": "2024-01-31T11:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "30204",
+      "entries": [
+        {
+          "id": "302041",
+          "created": "2024-01-23T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "30205",
+      "entries": [
+        {
+          "id": "302051",
+          "created": "2024-01-24T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-cancelled"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

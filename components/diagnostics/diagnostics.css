@@ -1187,3 +1187,65 @@
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
+
+/* --------------------------------------------------------------------------
+   Comparison_View and Coverage_Panel (flow-experiment-support)
+   Differences are words and numbers, never colour. No good/bad colouring.
+   -------------------------------------------------------------------------- */
+.diag-cmp__scroll {
+  overflow-x: auto;
+  margin-top: var(--space-2);
+}
+
+.diag-cmp__scroll:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.diag-cmp__table {
+  min-width: 48rem;
+}
+
+.diag-cmp__colhead {
+  min-width: 11rem;
+}
+
+.diag-cmp__colname {
+  display: block;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.diag-cmp__value {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.diag-cmp__unit {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-secondary);
+}
+
+.diag-cmp__details {
+  margin-top: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.diag-cmp__details > summary {
+  cursor: pointer;
+  color: var(--color-text-primary);
+}
+
+.diag-cmp__details > summary:focus-visible,
+.diag-cmp__link:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.diag-cmp__link {
+  display: inline-block;
+  margin-top: var(--space-1);
+  font-size: var(--font-size-sm);
+}

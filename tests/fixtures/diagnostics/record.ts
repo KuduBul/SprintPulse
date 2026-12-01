@@ -29,6 +29,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { discoverScenarios, runScenario, toExpected, type Scenario } from './harness';
+import { discoverComparisonScenarios, runComparisonScenario } from './comparisonHarness';
 
 /** Serialise an expected output to stable, diff-friendly JSON. */
 function serialize(expected: unknown): string {
@@ -46,32 +47,35 @@ function record(scenario: Scenario): string {
 function main(): void {
   const recordEnabled = process.env.RECORD_GOLDEN === '1';
   const onlyName = process.argv[2];
-
   let scenarios = discoverScenarios();
   if (onlyName) scenarios = scenarios.filter((s) => s.name === onlyName);
-
-  if (scenarios.length === 0) {
+  // Comparison fixtures (flow-experiment-support R21.3): same rules, own harness.
+  let comparisons = discoverComparisonScenarios();
+  if (onlyName) comparisons = comparisons.filter((s) => s.name === onlyName);
+  if (scenarios.length === 0 && comparisons.length === 0) {
     const scope = onlyName ? ` matching "${onlyName}"` : '';
     console.log(`No golden fixture scenarios found${scope} under tests/fixtures/diagnostics/.`);
     return;
   }
-
   if (!recordEnabled) {
     // Refuse to overwrite unless explicitly asked (R31.6: recording is deliberate).
     console.error(
       'Refusing to overwrite expected.json: re-recording is a deliberate act.\n' +
         'Set RECORD_GOLDEN=1 to re-record. Would re-record:',
     );
-    for (const s of scenarios) console.error(`  - ${s.name}`);
+    for (const s of [...scenarios, ...comparisons]) console.error(`  - ${s.name}`);
     process.exitCode = 1;
     return;
   }
-
   for (const scenario of scenarios) {
     const path = record(scenario);
     console.log(`Recorded ${path}`);
   }
-  console.log(`Re-recorded ${scenarios.length} scenario(s).`);
+  for (const scenario of comparisons) {
+    const path = join(scenario.dir, 'expected.json');
+    writeFileSync(path, serialize(runComparisonScenario(scenario)), 'utf8');
+    console.log(`Recorded ${path}`);
+  }
+  console.log(`Re-recorded ${scenarios.length + comparisons.length} scenario(s).`);
 }
-
 main();

@@ -1,0 +1,36 @@
+{
+  "description": "Three baseline Iterations against three experiment Iterations. b1 was built with different backlog statuses (a definition change) and has no blocking recorded. e3 is in progress. Synthetic data only.",
+  "includeInProgress": false,
+  "iterations": [
+    {
+      "dir": "iterations/b1",
+      "period": "baseline",
+      "ordinal": 1
+    },
+    {
+      "dir": "iterations/b2",
+      "period": "baseline",
+      "ordinal": 2
+    },
+    {
+      "dir": "iterations/b3",
+      "period": "baseline",
+      "ordinal": 3
+    },
+    {
+      "dir": "iterations/e1",
+      "period": "experiment",
+      "ordinal": 1
+    },
+    {
+      "dir": "iterations/e2",
+      "period": "experiment",
+      "ordinal": 2
+    },
+    {
+      "dir": "iterations/e3",
+      "period": "experiment",
+      "ordinal": 3
+    }
+  ]
+}

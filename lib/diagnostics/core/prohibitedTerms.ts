@@ -17,11 +17,11 @@
  */
 
 /**
- * Current prohibited-term list version. Bump when {@link PROHIBITED_TERMS_V1}
+ * Current prohibited-term list version. Bump when {@link PROHIBITED_TERMS}
  * changes so that older Snapshots keep referencing the exact list that was in
  * force when they were published (R25.6).
  */
-export const PROHIBITED_TERMS_VERSION = 'prohibited-terms@1.0.0' as const;
+export const PROHIBITED_TERMS_VERSION = 'prohibited-terms@2.0.0' as const;
 
 /**
  * Version 1 of the prohibited-term list (R25.6). Holds at least the terms the
@@ -44,6 +44,31 @@ export const PROHIBITED_TERMS_V1 = [
   'blame',
 ] as const;
 
+/**
+ * Terms version 2 adds (flow-experiment-support R17.4, R20.3): words that read
+ * as a verdict on a team or an experiment. Appended to the version 1 list.
+ */
+export const PROHIBITED_TERMS_V2_ADDITIONS = [
+  'improved',
+  'worsened',
+  'better',
+  'worse',
+  'significant',
+  'success',
+  'failure',
+  'winner',
+  'loser',
+] as const;
+
+/** Version 2 of the prohibited-term list: version 1 plus {@link PROHIBITED_TERMS_V2_ADDITIONS}. */
+export const PROHIBITED_TERMS_V2: readonly string[] = [
+  ...PROHIBITED_TERMS_V1,
+  ...PROHIBITED_TERMS_V2_ADDITIONS,
+];
+
+/** The list in force now; it is what {@link PROHIBITED_TERMS_VERSION} names. */
+export const PROHIBITED_TERMS: readonly string[] = PROHIBITED_TERMS_V2;
+
 /** Escape regex metacharacters in a literal term before it is embedded in a pattern. */
 function escapeRegExp(literal: string): string {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -62,8 +87,8 @@ function buildTermPattern(term: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'iu');
 }
 
-/** Pre-compiled patterns for {@link PROHIBITED_TERMS_V1}, in list order. */
-const V1_PATTERNS: ReadonlyArray<{ term: string; pattern: RegExp }> = PROHIBITED_TERMS_V1.map(
+/** Pre-compiled patterns for the current list {@link PROHIBITED_TERMS}, in list order. */
+const V1_PATTERNS: ReadonlyArray<{ term: string; pattern: RegExp }> = PROHIBITED_TERMS.map(
   (term) => ({ term, pattern: buildTermPattern(term) }),
 );
 
@@ -78,10 +103,10 @@ const V1_PATTERNS: ReadonlyArray<{ term: string; pattern: RegExp }> = PROHIBITED
  */
 export function findProhibited(
   text: string,
-  terms: readonly string[] = PROHIBITED_TERMS_V1,
+  terms: readonly string[] = PROHIBITED_TERMS,
 ): string | null {
   const patterns =
-    terms === PROHIBITED_TERMS_V1
+    terms === PROHIBITED_TERMS
       ? V1_PATTERNS
       : terms.map((term) => ({ term, pattern: buildTermPattern(term) }));
   for (const { term, pattern } of patterns) {
@@ -96,10 +121,10 @@ export function findProhibited(
  */
 export function matchProhibited(
   text: string,
-  terms: readonly string[] = PROHIBITED_TERMS_V1,
+  terms: readonly string[] = PROHIBITED_TERMS,
 ): string[] {
   const patterns =
-    terms === PROHIBITED_TERMS_V1
+    terms === PROHIBITED_TERMS
       ? V1_PATTERNS
       : terms.map((term) => ({ term, pattern: buildTermPattern(term) }));
   const matched: string[] = [];
@@ -110,6 +135,6 @@ export function matchProhibited(
 }
 
 /** True when `text` contains no prohibited term under the R25.7 matching rules. */
-export function isClean(text: string, terms: readonly string[] = PROHIBITED_TERMS_V1): boolean {
+export function isClean(text: string, terms: readonly string[] = PROHIBITED_TERMS): boolean {
   return findProhibited(text, terms) === null;
 }

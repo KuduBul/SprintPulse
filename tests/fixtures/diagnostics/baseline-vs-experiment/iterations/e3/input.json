@@ -1,0 +1,59 @@
+{
+  "asOf": 1711108800000,
+  "iteration": {
+    "id": "IT-E3",
+    "name": "Iteration 6",
+    "state": "active",
+    "startTime": "2024-03-18T08:00:00.000Z",
+    "endTime": "2024-03-29T16:00:00.000Z",
+    "scopeId": "SCOPE-1"
+  },
+  "earlierIterations": [],
+  "capabilities": {
+    "entries": [
+      {
+        "capability": "ITERATIONS",
+        "level": "supported"
+      },
+      {
+        "capability": "STAGE_HISTORY",
+        "level": "supported"
+      },
+      {
+        "capability": "ITERATION_HISTORY",
+        "level": "supported"
+      },
+      {
+        "capability": "BLOCKING_HISTORY",
+        "level": "supported"
+      },
+      {
+        "capability": "UPDATED_TIMESTAMP",
+        "level": "supported"
+      },
+      {
+        "capability": "STABLE_ITEM_LINK",
+        "level": "supported"
+      },
+      {
+        "capability": "USER_CONTEXT",
+        "level": "supported"
+      }
+    ],
+    "requestCostNote": "1 request per work item for history"
+  },
+  "history": {
+    "30601": "full",
+    "30602": "full",
+    "30603": "full",
+    "30604": "full",
+    "30605": "full"
+  },
+  "reasonCodes": {},
+  "thresholds": [],
+  "measureSetVersion": 2,
+  "fieldIds": {
+    "iterationFieldId": "customfield_10020",
+    "flaggedFieldId": "customfield_10021"
+  }
+}

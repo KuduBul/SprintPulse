@@ -245,49 +245,49 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 
 ### Milestone E: Comparison, coverage and export
 
-- [ ] 18. Pure comparison
-  - [ ] 18.1 Implement `core/comparison.ts`
+- [x] 18. Pure comparison
+  - [x] 18.1 Implement `core/comparison.ts`
     - Comparability per Measure (hash and thresholds), period summaries (median, min, max, n), signed differences with the words higher, lower, same, the few-Sprints note, in-progress handling
     - _Requirements: 14.2, 14.3, 17.3, 17.4, 17.5_
-  - [ ]* 18.2 Write property test for comparability
+  - [x]* 18.2 Write property test for comparability
     - **Property FX-P11: different-hash Snapshots never enter a summary**
     - **Validates: Requirements 14.2, 14.3**
-  - [ ]* 18.3 Write property test for person independence
+  - [x]* 18.3 Write property test for person independence
     - **Property FX-P12: person data changes leave Measures and comparison unchanged**
     - **Validates: Requirements 20.1, 20.2**
 
-- [ ] 19. Comparison service and view
-  - [ ] 19.1 Implement `comparisonService` and `GET /experiments/[id]/comparison`
+- [x] 19. Comparison service and view
+  - [x] 19.1 Implement `comparisonService` and `GET /experiments/[id]/comparison`
     - Latest published default-As_Of revision per Iteration, "No snapshot yet", in-progress toggle, no Work_Item rows read
     - _Requirements: 17.1, 17.5, 17.8_
-  - [ ] 19.2 Build the Comparison_View
+  - [x] 19.2 Build the Comparison_View
     - Grouped rows, period columns, unknown rendering, Confidence and Quality_State text, "Not comparable" cells with the differing configuration groups, series charts with tables and text alternatives, rebuild actions, fixed statements
     - _Requirements: 17.1, 17.2, 17.6, 17.7, 20.4_
-  - [ ] 19.3 Extend the prohibited-term list
+  - [x] 19.3 Extend the prohibited-term list
     - Put every approved fixed phrase (design appendix "Fixed phrases") in `components/diagnostics/experiments/phrases.ts` and import it everywhere; add the new terms, increment the list version, and add a test scanning every string in that module and every other literal in the experiment components
     - _Requirements: 20.3, 17.4_
-  - [ ]* 19.4 Write property test for language
+  - [x]* 19.4 Write property test for language
     - **Property FX-P13: no Comparison_View string contains a prohibited term**
     - **Validates: Requirements 17.4, 20.3**
-  - [ ]* 19.5 Write component tests
+  - [x]* 19.5 Write component tests
     - Group order, unknown and not-comparable cells, keyboard expand, live region, no colour-only signals
     - _Requirements: 17.2, 17.7_
 
-- [ ] 20. Coverage panel
-  - [ ] 20.1 Implement `GET /experiments/[id]/coverage` and the panel
+- [x] 20. Coverage panel
+  - [x] 20.1 Implement `GET /experiments/[id]/coverage` and the panel
     - Coverage values with counts, informational targets with "at or above target" / "below target", unknown Measure groups, baseline availability
     - _Requirements: 18.1, 18.2, 18.3_
 
-- [ ] 21. Export
-  - [ ] 21.1 Implement `exportService` and the export route
+- [x] 21. Export
+  - [x] 21.1 Implement `exportService` and the export route
     - CSV and JSON, empty value plus a reason column for unknown, injection-safe writer, owner only, `DIAG_EXPERIMENT_EXPORTED` audit
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 20.4_
-  - [ ]* 21.2 Write property test for CSV safety
+  - [x]* 21.2 Write property test for CSV safety
     - **Property FX-P14: no unquoted formula-leading cell**
     - **Validates: Requirements 19.3**
 
-- [ ] 22. Golden comparison fixture (required)
-  - [ ] 22.1 Add `baseline-vs-experiment` fixture
+- [x] 22. Golden comparison fixture (required)
+  - [x] 22.1 Add `baseline-vs-experiment` fixture
     - Three baseline and three experiment Iterations, one definition change, one absent Blocking_Signal, one in-progress Iteration; expected comparison JSON recorded from the pipeline
     - _Requirements: 21.3, 21.4_
 
