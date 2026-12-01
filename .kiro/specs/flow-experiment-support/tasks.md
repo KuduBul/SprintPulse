@@ -20,7 +20,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 
 ### Milestone A: Foundations
 
-- [ ] 1. Flag, configuration and neutral model
+- [x] 1. Flag, configuration and neutral model
   - [x] 1.1 Add the experiments flag and route guard
     - Add `DIAGNOSTICS_EXPERIMENTS_ENABLED` (exact `"true"`) to `lib/diagnostics/flag.ts` and `withExperimentsFlag(handler)` to `lib/api/diagnosticsGuard.ts`, composed as `withDiagnosticsFlag(withExperimentsFlag(withAuth(...)))`; not-found before auth, Zod or database access
     - Gate the experiments navigation entry on both flags; add the variable name (no value) to the env documentation
@@ -44,7 +44,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Add the seven new `DIAG_EXPERIMENT_*` and `DIAG_BACKFILL_*` actions to `AuditAction` and the metadata keys `experimentId`, `backfillRunId`, `iterationCount` to the allow-list in `buildAuditMetadata`
     - _Requirements: 15.5, 16.6, 19.4_
 
-- [ ] 2. Additive schema
+- [x] 2. Additive schema
   - [x] 2.1 Add the Prisma models and columns
     - Add `FlowExperiment`, `FlowExperimentIteration`, `BackfillRun` and the additive columns on `EvidenceSnapshot` and `ExtractionJob` listed in the design, with `tenantKey` and indexes
     - _Requirements: 21.1, 13.2, 13.4_
@@ -56,7 +56,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Fail on `DROP`, `RENAME` or `ALTER COLUMN ... TYPE` in the file
     - _Requirements: 1.5_
 
-- [ ] 3. Adapter and extraction fields
+- [x] 3. Adapter and extraction fields
   - [x] 3.1 Extend field requests in the Jira_Adapter
     - Request `labels`, `components`, `priority` only when classification or a label-prefix blocker source is configured; request `issuelinks` when clone detection applies; add the resolved category field ID to the changelog field list; record the requested field set on the Extraction_Job
     - Derive these from the frozen Team_Configuration version of the job (extractionPhases reads it by `job.configVersion`)
@@ -73,7 +73,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 
 ### Milestone B: Baseline-critical Measures
 
-- [ ] 4. Population and outcomes
+- [x] 4. Population and outcomes
   - [x] 4.1 Implement `core/population.ts`
     - Item_Population selection with type rules and clone exclusion, counts of exclusions, `ITEM_TYPE_MISSING` handling
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
@@ -93,7 +93,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - **Property FX-P4: churn bounds and removed items never Done**
     - **Validates: Requirements 4.2, 4.4**
 
-- [ ] 5. Flow Measures
+- [x] 5. Flow Measures
   - [x] 5.1 Implement `core/calculator/wip.ts`
     - `wip_count` (started and not terminal, with a breakdown by Stage) and `wip_series` (Working_Day boundaries, at most 62 points, `SERIES_TRUNCATED`); `unknown('BACKLOG_NOT_CONFIGURED')` when `backlogStatusIds` is empty, with no Stage-based fallback
     - _Requirements: 5.1, 5.2, 5.3, 5.5_
@@ -110,7 +110,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - `breakdown`, `series` and `percentiles` support, the Version 2 set (Version 1 minus `completion_count`), invariants of Base Requirement 22 applied to every new Measure
     - _Requirements: 13.1, 13.6, 3.4_
 
-- [ ] 6. Honest unknowns and warnings
+- [x] 6. Honest unknowns and warnings
   - [x] 6.1 Implement `core/calculator/blockingSignal.ts`
     - Blocking_Signal rule, `blockingRecordedSince` override, `unknown('BLOCKING_SIGNAL_ABSENT')` for blocking Measures and rule results, the `BLOCKING_SIGNAL_ABSENT` Quality_Issue
     - _Requirements: 7.1, 7.2, 7.3, 7.6_
@@ -121,7 +121,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - `isClone`, the `BULK_CLONED_ITEMS` and `CLONE_DETECTION_NOT_RUN` Quality_Issues, no Measure change unless `excludeClonedItems`
     - _Requirements: 12.2, 12.3, 12.4, 12.5_
 
-- [ ] 7. Wiring, versioning and comparability
+- [x] 7. Wiring, versioning and comparability
   - [x] 7.1 Wire Measure_Set_Version 2 into `evaluateEvidence`
     - Population, outcomes, churn, WIP, flow times, blocking signal and clone detection; `classificationInputs` and `assignee` stripped before results; people-independence preserved
     - _Requirements: 13.2, 20.1, 20.2_
@@ -144,13 +144,13 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Show Item_Population counts, done and cancelled, churn, WIP series chart with table, age and time distributions, "Blocking not recorded for this Sprint", clone warning, and the "includes cancelled items" label on Version 1 `completion_count`
     - _Requirements: 2.5, 3.4, 7.4_
 
-- [ ] 8. Golden fixtures for Milestone B (required)
+- [x] 8. Golden fixtures for Milestone B (required)
   - [x] 8.1 Add fixtures
     - Done versus Cancelled with items done at start, commitment completion with a removed and an added item, WIP series across a DST change, cycle and lead time with a reopened item, absent versus recorded Blocking_Signal, a bulk-clone Sprint, started-clock cases (created outside Backlog, returned to Backlog and restarted, waiting in a dependency status counted as started, `backlogStatusIds` not configured)
     - Pin Rule_Versions and Measure_Set_Version; re-record only with `RECORD_GOLDEN=1`
     - _Requirements: 21.3, 21.4_
 
-- [ ] 9. Checkpoint: baseline-critical Measures
+- [x] 9. Checkpoint: baseline-critical Measures
   - Run `npx tsc --noEmit`, `npm test` and `npm run build`; confirm the suite passes with both flags unset. Ensure all tests pass, ask the user if questions arise.
   - Owner-assisted: on a real board, request a refresh of one closed Iteration, compare `done_count`, `cancelled_count`, `commitment_completion_rate` and scope added/removed by hand against Jira for ten items. Findings stay local.
 
