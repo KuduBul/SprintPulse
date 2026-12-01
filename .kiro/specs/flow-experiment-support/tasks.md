@@ -21,53 +21,53 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 ### Milestone A: Foundations
 
 - [ ] 1. Flag, configuration and neutral model
-  - [ ] 1.1 Add the experiments flag and route guard
+  - [x] 1.1 Add the experiments flag and route guard
     - Add `DIAGNOSTICS_EXPERIMENTS_ENABLED` (exact `"true"`) to `lib/diagnostics/flag.ts` and `withExperimentsFlag(handler)` to `lib/api/diagnosticsGuard.ts`, composed as `withDiagnosticsFlag(withExperimentsFlag(withAuth(...)))`; not-found before auth, Zod or database access
     - Gate the experiments navigation entry on both flags; add the variable name (no value) to the env documentation
     - _Requirements: 1.1, 21.5_
-  - [ ]* 1.2 Write property test for flag predicates
+  - [x]* 1.2 Write property test for flag predicates
     - **Property FX-F1: both flags must be exactly "true"**
     - **Validates: Requirements 1.1**
-  - [ ] 1.3 Extend the Team_Configuration schema
+  - [x] 1.3 Extend the Team_Configuration schema
     - Reject a `backlogStatusIds` entry that is also in the terminal or cancelled sets, naming the ID and the set
     - Add every optional field from the design (`deliveryItemTypes`, `excludedItemTypes`, `excludeClonedItems`, `cloneWarning`, `backlogStatusIds`, `blockingRecordedSince`, `blockerCategory`, `demandClassification`, `readiness`, `qaRunway`, `coverageTargets`) to `lib/validators/diagnostics.ts` with limits, defaults in `withDefaults`, and super-refines (status ID in both readiness lists, repeated category code, ISO date format)
     - Confirm existing saved versions still parse unchanged
     - _Requirements: 2.1, 6.1, 7.1, 8.1, 9.1, 10.1, 11.2, 12.3, 18.2_
-  - [ ]* 1.4 Write unit tests for the schema
+  - [x]* 1.4 Write unit tests for the schema
     - Limits, defaults, conflicts, back-compatibility with a Version 1 configuration
     - _Requirements: 2.1, 8.1, 9.1, 10.1_
-  - [ ] 1.5 Extend the neutral types
+  - [x] 1.5 Extend the neutral types
     - In `lib/diagnostics/core/types.ts` add `WorkItem.isClone`, transient `classificationInputs`, `Measure.breakdown`, `Measure.series`, `Measure.percentiles`, the `series` Measure type, the four new UnknownReasons and `BlockingSignal`; keep every field optional
     - Add a closed union for breakdown keys (type names, Demand_Class, Blocker_Category, Stage names); no person-derived key type exists
     - _Requirements: 13.1, 20.1_
-  - [ ] 1.6 Add the audit actions
+  - [x] 1.6 Add the audit actions
     - Add the seven new `DIAG_EXPERIMENT_*` and `DIAG_BACKFILL_*` actions to `AuditAction` and the metadata keys `experimentId`, `backfillRunId`, `iterationCount` to the allow-list in `buildAuditMetadata`
     - _Requirements: 15.5, 16.6, 19.4_
 
 - [ ] 2. Additive schema
-  - [ ] 2.1 Add the Prisma models and columns
+  - [x] 2.1 Add the Prisma models and columns
     - Add `FlowExperiment`, `FlowExperimentIteration`, `BackfillRun` and the additive columns on `EvidenceSnapshot` and `ExtractionJob` listed in the design, with `tenantKey` and indexes
     - _Requirements: 21.1, 13.2, 13.4_
-  - [ ] 2.2 Write and review the SQL file
+  - [x] 2.2 Write and review the SQL file
     - Create `prisma/flow_experiment_support.sql` (idempotent `CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, partial unique index for one active Backfill_Run per Connection_Scope). Generate the base statements with `prisma migrate diff --from-schema-datamodel ... --to-schema-datamodel ... --script` (no database), then hand-review. Owner reviews before it is applied
     - Apply to dev with `node scripts/prisma-dev.js db execute --file prisma/flow_experiment_support.sql --schema prisma/schema.prisma`, run it twice to confirm idempotency, then `npm run check:schema`
     - _Requirements: 21.1, 1.5, 16.3_
-  - [ ]* 2.3 Write the SQL safety scan test
+  - [x]* 2.3 Write the SQL safety scan test
     - Fail on `DROP`, `RENAME` or `ALTER COLUMN ... TYPE` in the file
     - _Requirements: 1.5_
 
 - [ ] 3. Adapter and extraction fields
-  - [ ] 3.1 Extend field requests in the Jira_Adapter
+  - [x] 3.1 Extend field requests in the Jira_Adapter
     - Request `labels`, `components`, `priority` only when classification or a label-prefix blocker source is configured; request `issuelinks` when clone detection applies; add the resolved category field ID to the changelog field list; record the requested field set on the Extraction_Job
     - Derive these from the frozen Team_Configuration version of the job (extractionPhases reads it by `job.configVersion`)
     - _Requirements: 9.2, 12.1, 8.2, 13.4_
-  - [ ] 3.2 Map the new payload fields
+  - [x] 3.2 Map the new payload fields
     - In `mapJiraPayload.ts` map labels, components and priority to `classificationInputs`, the clone link type to `cloned_from` (kind and direction only, never the linked key), and category-field changelog items to `field_update` events with the neutral key `blocker_category`
     - _Requirements: 9.2, 12.1, 8.3_
-  - [ ] 3.3 Add capabilities `BLOCKER_CATEGORY`, `ITEM_CLASSIFICATION`, `ITEM_LINKS`
+  - [x] 3.3 Add capabilities `BLOCKER_CATEGORY`, `ITEM_CLASSIFICATION`, `ITEM_LINKS`
     - Extend `capabilities.ts` and `deriveCapabilitiesFromScopes`; resolve the category field by exact name requiring exactly one match
     - _Requirements: 8.2_
-  - [ ]* 3.4 Write adapter contract tests
+  - [x]* 3.4 Write adapter contract tests
     - Fake `fetch` with synthetic payloads: field list contents by configuration, link mapping drops linked keys, category field in the changelog list, unresolved name gives `partial`
     - _Requirements: 8.2, 9.2, 12.1_
 
