@@ -98,6 +98,15 @@ The dry run is count-only: no deletes, no audit entry.
 > accumulated** since retention last ran. Run the `--prod` dry run first and
 > review the counts before setting `CRON_SECRET` in Vercel.
 
+## Delivery Diagnostics experiments (feature flags)
+Names only; values are set per environment (Vercel dashboard or `.env.local`).
+Each flag is on only when the value is exactly `true`.
+- `NEXT_PUBLIC_DIAGNOSTICS_ENABLED` — Delivery Diagnostics (existing).
+- `DIAGNOSTICS_EXPERIMENTS_ENABLED` — server-side gate for experiment routes.
+- `NEXT_PUBLIC_DIAGNOSTICS_EXPERIMENTS_ENABLED` — build-time gate for the
+  experiments navigation entry only.
+Experiments need both the Diagnostics flag and the experiments flag.
+
 ## Production-safety guarantees in place
 
 - `.env` and `.env.local` are git-ignored; no DB credentials are committed.

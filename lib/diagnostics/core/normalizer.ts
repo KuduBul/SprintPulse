@@ -221,6 +221,20 @@ function buildWorkItem(
     projectId: source.projectId,
     sourceLink: null,
     assignee: toPersonContext(source.assignee),
+    // Only set when the source supplied links / classification fields, so
+    // "not requested" stays distinguishable from "requested, none found".
+    ...(Array.isArray(source.links)
+      ? { isClone: source.links.some((l) => l.kind === 'cloned_from') }
+      : {}),
+    ...(source.classificationInputs
+      ? {
+          classificationInputs: {
+            labels: [...source.classificationInputs.labels],
+            components: [...source.classificationInputs.components],
+            priority: source.classificationInputs.priority,
+          },
+        }
+      : {}),
   };
 }
 
@@ -233,6 +247,7 @@ const FIELD_TO_EVENT_TYPE: Record<SourceHistoryItem['field'], FlowEventType> = {
   iteration: 'iteration_change',
   blocking: 'blocking_change',
   assignee: 'field_update',
+  blocker_category: 'field_update',
 };
 
 /** Builds the Flow_Events for a single changelog entry at stable positions. */
@@ -278,6 +293,12 @@ function buildEntryEvents(
 
     if (item.field === 'blocking') {
       events.push({ ...base, blocked: Boolean(item.blocked) });
+      return;
+    }
+
+    if (item.field === 'blocker_category') {
+      // field_update carrying the neutral key; from/to are display values.
+      events.push({ ...base, fieldKey: 'blocker_category' });
       return;
     }
 

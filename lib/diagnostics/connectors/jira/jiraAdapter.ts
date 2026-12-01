@@ -34,6 +34,7 @@ import { buildCapabilityReport, type CapabilityLevels } from '../capabilities';
 import type {
   ConnectorContext,
   ConnectorPort,
+  ResolveFieldsOptions,
   HealthResult,
   HealthStatus,
   HistoryRequest,
@@ -156,6 +157,8 @@ function fieldIdsOf(ctx: ConnectorContext): FieldIds {
   return {
     iterationFieldId: ctx.fields.iterationFieldId,
     flaggedFieldId: ctx.fields.blockingFieldId,
+    blockerCategoryFieldId:
+      ctx.requestOptions?.blockerCategoryFieldId ?? ctx.fields.blockerCategoryFieldId ?? null,
   };
 }
 
@@ -260,9 +263,17 @@ function deriveCapabilities(input: {
   flaggedFieldResolved: boolean;
   boardConfigAvailable: boolean;
   siteUrlKnown: boolean;
+  blockerCategoryConfigured: boolean;
+  blockerCategoryResolved: boolean;
 }): CapabilityReport {
-  const { iterationFieldResolved, flaggedFieldResolved, boardConfigAvailable, siteUrlKnown } =
-    input;
+  const {
+    iterationFieldResolved,
+    flaggedFieldResolved,
+    boardConfigAvailable,
+    siteUrlKnown,
+    blockerCategoryConfigured,
+    blockerCategoryResolved,
+  } = input;
 
   const levels: CapabilityLevels = {
     // ITERATIONS: supported when the Sprint field resolved (board scrum assumed
@@ -299,6 +310,19 @@ function deriveCapabilities(input: {
 
     // USER_CONTEXT: API-token credentials carry read:jira-user implicitly.
     USER_CONTEXT: 'supported',
+
+    // BLOCKER_CATEGORY: depends on the configured category field resolving to
+    // exactly one source field.
+    BLOCKER_CATEGORY: !blockerCategoryConfigured
+      ? { level: 'unsupported', reason: 'No blocker category field configured' }
+      : blockerCategoryResolved
+      ? 'supported'
+      : { level: 'partial', reason: 'No unique field matched the configured name' },
+
+    // Labels, components, priority and links ride on the same read scope as the
+    // members search, so API-token mode always supports them.
+    ITEM_CLASSIFICATION: 'supported',
+    ITEM_LINKS: 'supported',
   };
 
   return buildCapabilityReport(levels, '1 request per batch for history (bulk), 1 request per work item on fallback');
@@ -341,15 +365,22 @@ function mapSprint(raw: unknown, scopeId: string): IterationSummary {
  * EXACTLY one source field matches its discriminator; zero or more than one
  * match leaves the field null (unresolved).
  */
-function resolveFieldIds(fields: unknown[]): ResolvedFields {
+function resolveFieldIds(fields: unknown[], options?: ResolveFieldsOptions): ResolvedFields {
   const sprintMatches: string[] = [];
   const flaggedMatches: string[] = [];
+  const categoryMatches: string[] = [];
+  const categoryName = options?.blockerCategoryFieldName;
 
   for (const entry of fields) {
     const f = asRecord(entry);
     if (!f) continue;
     const id = asString(f.id);
     if (!id) continue;
+    // Blocker category: EXACT display-name match (case-sensitive, no trimming),
+    // and it must be the only match.
+    if (categoryName !== undefined && asString(f.name) === categoryName) {
+      categoryMatches.push(id);
+    }
     const schema = asRecord(f.schema);
     const custom = schema ? asString(schema.custom) : null;
     if (custom === SPRINT_FIELD_CUSTOM) {
@@ -363,10 +394,16 @@ function resolveFieldIds(fields: unknown[]): ResolvedFields {
     }
   }
 
-  return {
+  const resolved: ResolvedFields = {
     iterationFieldId: sprintMatches.length === 1 ? (sprintMatches[0] ?? null) : null,
     blockingFieldId: flaggedMatches.length === 1 ? (flaggedMatches[0] ?? null) : null,
   };
+  // Additive: the key only exists when a category name was requested.
+  if (categoryName !== undefined) {
+    resolved.blockerCategoryFieldId =
+      categoryMatches.length === 1 ? (categoryMatches[0] ?? null) : null;
+  }
+  return resolved;
 }
 
 // ---------------------------------------------------------------------------
@@ -503,6 +540,10 @@ export function createJiraAdapter(
       flaggedFieldResolved: ctx.fields.blockingFieldId !== null,
       boardConfigAvailable: true,
       siteUrlKnown: siteUrlOf(ctx) !== null,
+      blockerCategoryConfigured: ctx.requestOptions?.blockerCategoryFieldConfigured === true,
+      blockerCategoryResolved:
+        (ctx.requestOptions?.blockerCategoryFieldId ?? ctx.fields.blockerCategoryFieldId ?? null) !==
+        null,
     });
   }
 
@@ -563,13 +604,16 @@ export function createJiraAdapter(
     return mapSprint(res.json, scopeId);
   }
 
-  async function resolve_fields(ctx: ConnectorContext): Promise<ResolvedFields> {
+  async function resolve_fields(
+    ctx: ConnectorContext,
+    options?: ResolveFieldsOptions,
+  ): Promise<ResolvedFields> {
     const client = clientFor(ctx, deps);
     const res = await client.send({ endpoint: 'field_list', path: '/rest/api/3/field' });
     if (!isOk(res.status)) {
       throw new Error(`resolve_fields failed: HTTP ${res.status}`);
     }
-    return resolveFieldIds(asArray(res.json));
+    return resolveFieldIds(asArray(res.json), options);
   }
 
   /**
@@ -636,6 +680,13 @@ export function createJiraAdapter(
     const fields = [...BASE_ITEM_FIELDS] as string[];
     if (ctx.fields.iterationFieldId) fields.push(ctx.fields.iterationFieldId);
     if (ctx.fields.blockingFieldId) fields.push(ctx.fields.blockingFieldId);
+    // Optional data, requested only when the job's configuration needs it. With
+    // no requestOptions the list is exactly what it was before.
+    const opts = ctx.requestOptions;
+    if (opts?.labels) fields.push('labels');
+    if (opts?.components) fields.push('components');
+    if (opts?.priority) fields.push('priority');
+    if (opts?.links) fields.push('issuelinks');
     return fields;
   }
 
@@ -740,7 +791,7 @@ export function createJiraAdapter(
     // single-issue GET so 404/403 can be observed per item. The probe payload is
     // not mapped to items (a 404/403 yields no issue); callers read httpStatus.
     if (q.kind === 'by_ids' && items.length === 0 && (q.ids?.length ?? 0) > 0) {
-      const probes = await probeIssuesById(client, q.ids ?? []);
+      const probes = await probeIssuesById(client, q.ids ?? [], itemFieldList(ctx));
       items = probes.items;
       return {
         items,
@@ -769,6 +820,7 @@ export function createJiraAdapter(
   async function probeIssuesById(
     client: JiraHttpClient,
     ids: string[],
+    fieldList: string[],
   ): Promise<{ items: SourceItem[]; raw: Array<{ id: string; status: number; json: unknown }> }> {
     const items: SourceItem[] = [];
     const raw: Array<{ id: string; status: number; json: unknown }> = [];
@@ -776,7 +828,7 @@ export function createJiraAdapter(
       const res = await client.send({
         endpoint: 'issue_get',
         path: `/rest/api/3/issue/${encodeURIComponent(id)}`,
-        query: { fields: BASE_ITEM_FIELDS.join(',') },
+        query: { fields: fieldList.join(',') },
       });
       raw.push({ id, status: res.status, json: res.json });
       if (isOk(res.status) && asRecord(res.json)) {
@@ -796,6 +848,9 @@ export function createJiraAdapter(
     const ids = [...STATIC_CHANGELOG_FIELDS] as string[];
     if (ctx.fields.iterationFieldId) ids.push(ctx.fields.iterationFieldId);
     if (ctx.fields.blockingFieldId) ids.push(ctx.fields.blockingFieldId);
+    const categoryId =
+      ctx.requestOptions?.blockerCategoryFieldId ?? ctx.fields.blockerCategoryFieldId ?? null;
+    if (categoryId) ids.push(categoryId);
     return ids;
   }
 

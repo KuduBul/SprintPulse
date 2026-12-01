@@ -75,6 +75,9 @@ export const CAPABILITY_TEXT: Record<Capability, string> = {
   UPDATED_TIMESTAMP: 'Updated timestamp',
   STABLE_ITEM_LINK: 'Stable item link',
   USER_CONTEXT: 'User context',
+  BLOCKER_CATEGORY: 'Blocker category',
+  ITEM_CLASSIFICATION: 'Item classification fields',
+  ITEM_LINKS: 'Item links',
 };
 
 /** Human-readable name for each support level (R5.8: text, not colour). */

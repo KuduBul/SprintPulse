@@ -89,6 +89,29 @@ export interface ScopeSummary {
 export interface ResolvedFields {
   iterationFieldId: string | null;
   blockingFieldId: string | null;
+  /** Resolved blocker category field (exact name, exactly one match); absent when not requested. */
+  blockerCategoryFieldId?: string | null;
+}
+
+/** Optional input for `resolve_fields`. */
+export interface ResolveFieldsOptions {
+  /** Exact display name of the blocker category field; zero or many matches resolve to null. */
+  blockerCategoryFieldName?: string;
+}
+
+/**
+ * Which optional item data the adapter should request, derived from the job's
+ * frozen configuration. All members optional; an absent object means "request
+ * nothing beyond the base field set" (today's behaviour).
+ */
+export interface RequestOptions {
+  labels?: boolean;
+  components?: boolean;
+  priority?: boolean;
+  links?: boolean;
+  blockerCategoryFieldId?: string | null;
+  /** True when the configuration names a blocker category field (resolved or not). */
+  blockerCategoryFieldConfigured?: boolean;
 }
 
 export interface SourceBoardConfig {
@@ -116,6 +139,8 @@ export interface ConnectorContext {
   /** Never logged. */
   credentials: DecryptedCredentials;
   fields: ResolvedFields;
+  /** Optional extra field requests (see {@link RequestOptions}). */
+  requestOptions?: RequestOptions;
 }
 
 // ---------------------------------------------------------------------------
@@ -140,7 +165,7 @@ export interface ConnectorPort<TItem = unknown, THistory = unknown> {
   ): Promise<Page<IterationSummary>>;
   get_iteration(ctx: ConnectorContext, iterationId: string): Promise<IterationSummary>;
   /** Addition to the glossary's nine operations (R7.5). */
-  resolve_fields(ctx: ConnectorContext): Promise<ResolvedFields>;
+  resolve_fields(ctx: ConnectorContext, options?: ResolveFieldsOptions): Promise<ResolvedFields>;
   /** Addition to the glossary's nine operations (R28.1). */
   get_scope_config(ctx: ConnectorContext, scopeId: string): Promise<SourceBoardConfig>;
   fetch_work_items(

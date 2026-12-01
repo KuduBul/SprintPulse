@@ -63,6 +63,8 @@ export const AUDIT_ID_KEYS = [
   'iterationId',
   'annotationId',
   'scopeId',
+  'experimentId',
+  'backfillRunId',
 ] as const;
 
 export const AUDIT_ENUM_KEYS = [
@@ -76,7 +78,7 @@ export const AUDIT_ENUM_KEYS = [
 
 export const AUDIT_VERSION_KEYS = ['configurationVersion', 'baseVersion', 'ruleVersion'] as const;
 
-export const AUDIT_COUNT_KEYS = ['attempt', 'itemCount'] as const;
+export const AUDIT_COUNT_KEYS = ['attempt', 'itemCount', 'iterationCount'] as const;
 
 export const AUDIT_TIMESTAMP_KEYS = ['asOf', 'runStartedAt', 'occurredAt'] as const;
 

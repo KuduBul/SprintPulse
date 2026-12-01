@@ -31,6 +31,11 @@ const UNKNOWN_REASON_TEXT: Record<UnknownReason, string> = {
   CAPABILITY_UNSUPPORTED: 'the connection does not support this',
   BELOW_MIN_COMPLETENESS: 'completeness is below the minimum',
   NO_SAMPLE: 'there is no sample',
+  BLOCKING_SIGNAL_ABSENT: 'blocking not recorded',
+  READINESS_NOT_CONFIGURED: 'readiness not configured',
+  TESTING_STAGE_NOT_MAPPED: 'testing stage not mapped',
+  FIELD_NOT_RETRIEVED: 'field not retrieved, re-pull required',
+  BACKLOG_NOT_CONFIGURED: 'backlog statuses not configured',
   ZERO_DENOMINATOR: 'the denominator is zero',
 };
 

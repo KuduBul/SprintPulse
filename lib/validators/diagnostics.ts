@@ -102,6 +102,38 @@ const thresholdsSchema = z.strictObject({
 const STATUS_SET_NAMES = ['not_started', 'active', 'testing', 'blocked', 'terminal', 'cancelled'] as const;
 type StatusSetName = (typeof STATUS_SET_NAMES)[number];
 
+/** Free-text match/type values: non-empty, at most 100 characters. */
+const matchValue = z.string().min(1).max(100);
+const typeNameList = z.array(matchValue).max(20);
+const matchList = z.array(matchValue).max(20);
+const ratio = z.number().min(0).max(1);
+
+const blockerCategorySchema = z.strictObject({
+  source: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('field'), fieldName: z.string().min(1).max(100) }),
+    z.strictObject({ kind: z.literal('label_prefix'), prefix: z.string().min(1).max(50) }),
+  ]),
+  categories: z
+    .array(
+      z.strictObject({
+        code: z.string().regex(/^[A-Z_]{2,30}$/, { error: 'Category code must be 2–30 characters of A–Z and underscore' }),
+        label: z.string().min(1).max(60),
+        match: z.array(matchValue).max(10),
+      }),
+    )
+    .max(12),
+});
+
+const demandRuleSchema = z.strictObject({
+  demandClass: z.enum(['PLANNED', 'BAU', 'INCIDENT', 'EXPEDITE']),
+  match: z.strictObject({
+    types: matchList.optional(),
+    labels: matchList.optional(),
+    components: matchList.optional(),
+    priorities: matchList.optional(),
+  }),
+});
+
 const teamConfigurationObject = z.object({
   schema: z.literal(1).optional(),
   scopeId: sourceId,
@@ -141,6 +173,24 @@ const teamConfigurationObject = z.object({
   percentileMinSampleSize: z.int().min(5).max(500).optional(),
   asOfOffsetMinutes: z.int().min(0).max(4320).optional(),
   scopeOverloadEnabled: z.boolean().optional(),
+  // Flow Experiment Support additions (all optional).
+  deliveryItemTypes: typeNameList.optional(),
+  excludedItemTypes: typeNameList.optional(),
+  excludeClonedItems: z.boolean().optional(),
+  cloneWarning: z
+    .strictObject({ minItems: z.int().min(1).optional(), minShare: ratio.optional() })
+    .optional(),
+  backlogStatusIds: z.array(sourceId).max(30).optional(),
+  blockingRecordedSince: z.iso.date({ error: 'blockingRecordedSince must be a valid YYYY-MM-DD date' }).optional(),
+  blockerCategory: blockerCategorySchema.optional(),
+  demandClassification: z.array(demandRuleSchema).max(30).optional(),
+  readiness: z
+    .strictObject({ readyStatusIds: z.array(sourceId).max(30), notReadyStatusIds: z.array(sourceId).max(30) })
+    .optional(),
+  qaRunway: z.strictObject({ lateWindowHours: z.int().min(1).max(336).optional() }).optional(),
+  coverageTargets: z
+    .strictObject({ blockerCategory: ratio.optional(), classification: ratio.optional() })
+    .optional(),
 });
 
 type TeamConfigurationShape = z.output<typeof teamConfigurationObject>;
@@ -184,13 +234,85 @@ function iterationRelativeHasFraction(cfg: TeamConfigurationShape, ctx: z.Refine
   }
 }
 
+/** A `backlogStatusIds` entry may not also be terminal or cancelled. */
+function backlogNotTerminal(cfg: TeamConfigurationShape, ctx: z.RefinementCtx): void {
+  const lists = [
+    ['terminal', new Set(cfg.sets?.terminal ?? [])],
+    ['cancelled', new Set(cfg.sets?.cancelled ?? [])],
+  ] as const;
+  (cfg.backlogStatusIds ?? []).forEach((id, index) => {
+    for (const [setName, members] of lists) {
+      if (members.has(id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['backlogStatusIds', index],
+          message: `Status ID "${id}" in backlogStatusIds also appears in the ${setName} set`,
+          params: { statusId: id, set: setName },
+        });
+      }
+    }
+  });
+}
+
+/** A status ID may not be in both readiness lists. */
+function readinessListsDisjoint(cfg: TeamConfigurationShape, ctx: z.RefinementCtx): void {
+  if (!cfg.readiness) return;
+  const ready = new Set(cfg.readiness.readyStatusIds);
+  const reported = new Set<string>();
+  cfg.readiness.notReadyStatusIds.forEach((id, index) => {
+    if (ready.has(id) && !reported.has(id)) {
+      reported.add(id);
+      ctx.addIssue({
+        code: 'custom',
+        path: ['readiness', 'notReadyStatusIds', index],
+        message: `Status ID "${id}" appears in both readyStatusIds and notReadyStatusIds`,
+        params: { statusId: id },
+      });
+    }
+  });
+}
+
+/** Blocker category codes must be unique. */
+function categoryCodesUnique(cfg: TeamConfigurationShape, ctx: z.RefinementCtx): void {
+  const seen = new Set<string>();
+  (cfg.blockerCategory?.categories ?? []).forEach((category, index) => {
+    if (seen.has(category.code)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['blockerCategory', 'categories', index, 'code'],
+        message: `Blocker category code "${category.code}" is repeated`,
+        params: { code: category.code },
+      });
+    }
+    seen.add(category.code);
+  });
+}
+
+/** Every demand rule needs at least one non-empty match list, else it matches everything. */
+function demandRulesHaveMatch(cfg: TeamConfigurationShape, ctx: z.RefinementCtx): void {
+  (cfg.demandClassification ?? []).forEach((rule, index) => {
+    const lists = [rule.match.types, rule.match.labels, rule.match.components, rule.match.priorities];
+    if (!lists.some((list) => (list?.length ?? 0) > 0)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['demandClassification', index, 'match'],
+        message: 'Each demand classification rule needs at least one non-empty match list',
+      });
+    }
+  });
+}
+
 /**
  * Team_Configuration submission. Only `scopeId` is required; every other
  * field is filled by `withDefaults` (R6.3).
  */
 export const teamConfigurationSchema = teamConfigurationObject
   .superRefine(noStatusInTwoSets)
-  .superRefine(iterationRelativeHasFraction);
+  .superRefine(iterationRelativeHasFraction)
+  .superRefine(backlogNotTerminal)
+  .superRefine(readinessListsDisjoint)
+  .superRefine(categoryCodesUnique)
+  .superRefine(demandRulesHaveMatch);
 
 // ---------------------------------------------------------------------------
 // Defaults (R6.3, R23.2, R23.7)
@@ -274,7 +396,35 @@ export function withDefaults(input: TeamConfigurationInput): TeamConfiguration {
     percentileMinSampleSize: input.percentileMinSampleSize ?? 20,
     asOfOffsetMinutes: input.asOfOffsetMinutes ?? 0,
     scopeOverloadEnabled: input.scopeOverloadEnabled ?? false,
+    ...optionalExperimentFields(input),
   };
+}
+
+/**
+ * Flow Experiment Support fields. Defaults are supplied for the four that
+ * have one; the rest are copied only when the Facilitator provided them.
+ */
+function optionalExperimentFields(input: TeamConfigurationInput): Partial<TeamConfiguration> {
+  const out: Partial<TeamConfiguration> = {
+    excludeClonedItems: input.excludeClonedItems ?? false,
+    cloneWarning: {
+      minItems: input.cloneWarning?.minItems ?? 10,
+      minShare: input.cloneWarning?.minShare ?? 0.2,
+    },
+    qaRunway: { lateWindowHours: input.qaRunway?.lateWindowHours ?? 72 },
+    coverageTargets: {
+      blockerCategory: input.coverageTargets?.blockerCategory ?? 0.95,
+      classification: input.coverageTargets?.classification ?? 0.95,
+    },
+  };
+  if (input.deliveryItemTypes !== undefined) out.deliveryItemTypes = input.deliveryItemTypes;
+  if (input.excludedItemTypes !== undefined) out.excludedItemTypes = input.excludedItemTypes;
+  if (input.backlogStatusIds !== undefined) out.backlogStatusIds = input.backlogStatusIds;
+  if (input.blockingRecordedSince !== undefined) out.blockingRecordedSince = input.blockingRecordedSince;
+  if (input.blockerCategory !== undefined) out.blockerCategory = input.blockerCategory;
+  if (input.demandClassification !== undefined) out.demandClassification = input.demandClassification;
+  if (input.readiness !== undefined) out.readiness = input.readiness;
+  return out;
 }
 
 function stripUndefined<T extends object>(obj: T): { [K in keyof T]: Exclude<T[K], undefined> } {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { notFoundError, type ApiError } from '@/lib/api/errors';
-import { isDiagnosticsEnabled } from '@/lib/diagnostics/flag';
+import { isDiagnosticsEnabled, isExperimentsEnabled } from '@/lib/diagnostics/flag';
 
 /**
  * Server-side guard for all Delivery Diagnostics API routes.
@@ -34,6 +34,24 @@ export function withDiagnosticsFlag<TArgs extends unknown[]>(
   return async (...args: TArgs): Promise<Response> => {
     const blocked = diagnosticsFlagGuard();
     if (blocked) return blocked;
+    return handler(...args);
+  };
+}
+
+/**
+ * Gates an experiments route behind `DIAGNOSTICS_EXPERIMENTS_ENABLED`.
+ * Compose inside the diagnostics guard and outside auth, so the not-found
+ * response comes before auth, Zod and any database access:
+ *
+ * ```ts
+ * export const POST = withDiagnosticsFlag(withExperimentsFlag(withAuth(...)));
+ * ```
+ */
+export function withExperimentsFlag<TArgs extends unknown[]>(
+  handler: (...args: TArgs) => Promise<Response> | Response
+): (...args: TArgs) => Promise<Response> {
+  return async (...args: TArgs): Promise<Response> => {
+    if (!isExperimentsEnabled()) return notFoundError('Resource not found');
     return handler(...args);
   };
 }

@@ -47,6 +47,9 @@ export const CAPABILITY_REQUIRED_SCOPES: Readonly<Record<Capability, readonly st
   UPDATED_TIMESTAMP: ['read:jira-work'],
   STABLE_ITEM_LINK: [],
   USER_CONTEXT: ['read:jira-user'],
+  BLOCKER_CATEGORY: ['read:jira-work'],
+  ITEM_CLASSIFICATION: ['read:jira-work'],
+  ITEM_LINKS: ['read:jira-work'],
 };
 
 /**
@@ -87,6 +90,10 @@ export function deriveConnectAppCapabilityReport(): CapabilityReport {
       UPDATED_TIMESTAMP: 'supported',
       STABLE_ITEM_LINK: 'supported',
       USER_CONTEXT: 'supported',
+      ITEM_CLASSIFICATION: 'supported',
+      ITEM_LINKS: 'supported',
+      // Scope-level report: field resolution refines this via the adapter's describe_capabilities.
+      BLOCKER_CATEGORY: 'supported',
     },
     CONNECT_APP_REQUEST_COST_NOTE,
   );

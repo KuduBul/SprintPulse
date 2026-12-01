@@ -32,7 +32,15 @@ export type UnknownReason =
   | 'CAPABILITY_UNSUPPORTED'
   | 'BELOW_MIN_COMPLETENESS'
   | 'NO_SAMPLE'
-  | 'ZERO_DENOMINATOR';
+  | 'ZERO_DENOMINATOR'
+  | 'BLOCKING_SIGNAL_ABSENT'
+  | 'READINESS_NOT_CONFIGURED'
+  | 'TESTING_STAGE_NOT_MAPPED'
+  | 'FIELD_NOT_RETRIEVED'
+  | 'BACKLOG_NOT_CONFIGURED';
+
+/** Whether the source recorded blocking for the window, or recorded none at all. */
+export type BlockingSignal = 'recorded' | 'absent';
 
 /** Tri-state value: known with a value, or unknown with a reason. */
 export type Tri<T> = { known: true; value: T } | { known: false; reason: UnknownReason };
@@ -63,9 +71,12 @@ export type Capability =
   | 'BLOCKING_HISTORY'
   | 'UPDATED_TIMESTAMP'
   | 'STABLE_ITEM_LINK'
-  | 'USER_CONTEXT';
+  | 'USER_CONTEXT'
+  | 'BLOCKER_CATEGORY'
+  | 'ITEM_CLASSIFICATION'
+  | 'ITEM_LINKS';
 
-/** All capabilities in their fixed order (R5.3). */
+/** All capabilities in their fixed order (R5.3). New entries are appended only. */
 export const ALL_CAPABILITIES: readonly Capability[] = [
   'ITERATIONS',
   'STAGE_HISTORY',
@@ -74,6 +85,9 @@ export const ALL_CAPABILITIES: readonly Capability[] = [
   'UPDATED_TIMESTAMP',
   'STABLE_ITEM_LINK',
   'USER_CONTEXT',
+  'BLOCKER_CATEGORY',
+  'ITEM_CLASSIFICATION',
+  'ITEM_LINKS',
 ];
 
 export type SupportLevel = 'supported' | 'partial' | 'unsupported';
@@ -124,6 +138,17 @@ export interface WorkItem {
   projectId: string;
   sourceLink: string | null;
   assignee: PersonContext | null;
+  /** Derived by the normalizer from a clone link; absent when not detected. */
+  isClone?: boolean;
+  /**
+   * Transient inputs for demand classification. Consumed by `evaluateEvidence`
+   * and omitted before persistence, like `assignee`.
+   */
+  classificationInputs?: {
+    labels: string[];
+    components: string[];
+    priority: string | null;
+  };
 }
 
 export interface FlowEvent {
@@ -144,6 +169,8 @@ export interface FlowEvent {
   removed?: string[];
   /** blocking_change only. */
   blocked?: boolean;
+  /** field_update only, for neutral keys that need one (e.g. 'blocker_category'). */
+  fieldKey?: string;
   actor: PersonContext | null;
 }
 
@@ -239,6 +266,18 @@ export interface BackwardOverride {
   include: boolean;
 }
 
+export type DemandClass = 'PLANNED' | 'BAU' | 'INCIDENT' | 'EXPEDITE';
+
+export interface BlockerCategoryConfig {
+  source: { kind: 'field'; fieldName: string } | { kind: 'label_prefix'; prefix: string };
+  categories: { code: string; label: string; match: string[] }[];
+}
+
+export interface DemandClassificationRule {
+  demandClass: DemandClass;
+  match: { types?: string[]; labels?: string[]; components?: string[]; priorities?: string[] };
+}
+
 export interface TeamConfiguration {
   schema: 1;
   scopeId: string;
@@ -268,6 +307,21 @@ export interface TeamConfiguration {
   percentileMinSampleSize: number;
   asOfOffsetMinutes: number;
   scopeOverloadEnabled: boolean;
+  // Flow Experiment Support additions. All optional so saved versions stay valid.
+  deliveryItemTypes?: string[];
+  excludedItemTypes?: string[];
+  excludeClonedItems?: boolean;
+  cloneWarning?: { minItems: number; minShare: number };
+  /** Statuses meaning "not started"; none may be terminal or cancelled. */
+  backlogStatusIds?: string[];
+  /** ISO date (YYYY-MM-DD) in the business timezone. */
+  blockingRecordedSince?: string;
+  blockerCategory?: BlockerCategoryConfig;
+  /** Ordered; the first matching rule wins. */
+  demandClassification?: DemandClassificationRule[];
+  readiness?: { readyStatusIds: string[]; notReadyStatusIds: string[] };
+  qaRunway?: { lateWindowHours: number };
+  coverageTargets?: { blockerCategory: number; classification: number };
 }
 
 // ---------------------------------------------------------------------------
@@ -314,7 +368,20 @@ export interface CompletenessRecord {
 // Measures and Observations
 // ---------------------------------------------------------------------------
 
-export type MeasureKind = 'proportion' | 'incidence' | 'count' | 'distribution';
+export type MeasureKind = 'proportion' | 'incidence' | 'count' | 'distribution' | 'series';
+
+/**
+ * What a breakdown key names. Keys are free text for type names, so the kind
+ * documents the allowed origin. No kind derives from a person (assignee,
+ * reporter, creator or account), and none may be added.
+ */
+export type BreakdownKeyKind = 'type_name' | 'demand_class' | 'blocker_category' | 'stage';
+
+/** A breakdown entry. `key` is always one of the {@link BreakdownKeyKind} origins. */
+export interface BreakdownEntry {
+  key: string;
+  value: number;
+}
 
 export interface Quartiles {
   q1: number;
@@ -335,6 +402,11 @@ export interface Measure {
   unit: string;
   qualityState: QualityState;
   confidence: Confidence;
+  /** At most 30 entries. Keys never derive from a person. */
+  breakdown?: BreakdownEntry[];
+  /** At most 62 points, for `series` Measures. */
+  series?: { at: Instant; value: number }[];
+  percentiles?: { p85: number | null };
 }
 
 export interface EvidenceInterval {

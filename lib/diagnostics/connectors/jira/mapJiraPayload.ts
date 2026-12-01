@@ -36,7 +36,12 @@ export interface SourcePerson {
 }
 
 /** The connector-neutral changelog fields the core cares about (R13.2). */
-export type SourceFieldKind = 'status' | 'iteration' | 'blocking' | 'assignee';
+export type SourceFieldKind =
+  | 'status'
+  | 'iteration'
+  | 'blocking'
+  | 'assignee'
+  | 'blocker_category';
 
 /**
  * One relevant changelog entry item, normalised away from Jira field IDs.
@@ -52,6 +57,22 @@ export interface SourceHistoryItem {
   toIds?: string[];
   /** blocking only: whether the item is flagged after this change. */
   blocked?: boolean;
+}
+
+/**
+ * A neutral item link. Carries only the relation kind; NEVER the linked item's
+ * key or id (the linked item may be outside the tenant's scope).
+ */
+export interface SourceLink {
+  /** This item is a clone of another item. */
+  kind: 'cloned_from';
+}
+
+/** Raw classification inputs, transient: consumed by the core, never persisted. */
+export interface SourceClassificationInputs {
+  labels: string[];
+  components: string[];
+  priority: string | null;
 }
 
 /** One changelog entry (a group of relevant items changed at one instant). */
@@ -81,6 +102,10 @@ export interface SourceItem {
   projectId: string;
   /** Pseudonymous assignee; omitted when unassigned or context missing. */
   assignee?: SourcePerson;
+  /** Present only when labels/components/priority were requested and returned. */
+  classificationInputs?: SourceClassificationInputs;
+  /** Present only when item links were requested and returned (even if empty). */
+  links?: SourceLink[];
   /** Stored verbatim in the Page_Ledger (R13.5). */
   rawPayload: unknown;
 }
@@ -111,6 +136,8 @@ export type Pseudonymize = (raw: string) => string;
 export interface FieldIds {
   iterationFieldId: string | null;
   flaggedFieldId: string | null;
+  /** Resolved blocker category field ID (exact-name match); absent/null when none. */
+  blockerCategoryFieldId?: string | null;
 }
 
 /** Minimal structural view of raw Jira JSON. Everything is optional/unknown. */
@@ -218,6 +245,65 @@ function parseIterationChangeValue(value: string | null | undefined): string[] {
 }
 
 // ---------------------------------------------------------------------------
+// Classification inputs and links
+// ---------------------------------------------------------------------------
+
+/** Jira's built-in clone link type name. */
+const CLONE_LINK_TYPE_NAME = 'Cloners';
+
+/**
+ * Maps labels, component names and priority name. Returns undefined when none of
+ * the three keys is in the payload (they were not requested), so absence stays
+ * distinguishable from "requested but empty".
+ */
+function mapClassificationInputs(
+  f: Record<string, unknown>,
+): SourceClassificationInputs | undefined {
+  if (f.labels === undefined && f.components === undefined && f.priority === undefined) {
+    return undefined;
+  }
+  const labels = Array.isArray(f.labels)
+    ? f.labels.filter((l): l is string => typeof l === 'string')
+    : [];
+  const components = Array.isArray(f.components)
+    ? f.components
+        .map((c) => (c && typeof c === 'object' ? (c as { name?: unknown }).name : undefined))
+        .filter((n): n is string => typeof n === 'string')
+    : [];
+  const priorityName =
+    f.priority && typeof f.priority === 'object' ? (f.priority as { name?: unknown }).name : null;
+  return {
+    labels,
+    components,
+    priority: typeof priorityName === 'string' ? priorityName : null,
+  };
+}
+
+/**
+ * Maps `issuelinks` to neutral links, or undefined when the field was not
+ * requested.
+ *
+ * Direction: Jira's "Cloners" link type has outward description "clones" and
+ * inward description "is cloned by". In an issue's `issuelinks` array, an entry
+ * holding `outwardIssue` means THIS issue is the outward side of the link, i.e.
+ * this issue "clones" the linked one, so this issue is the clone. An entry holding
+ * `inwardIssue` means the linked issue clones this one (this is the original) and
+ * does not make this item a clone. Only kind is kept; the linked key/id is dropped.
+ */
+function mapLinks(f: Record<string, unknown>): SourceLink[] | undefined {
+  if (!Array.isArray(f.issuelinks)) return undefined;
+  const links: SourceLink[] = [];
+  for (const raw of f.issuelinks) {
+    if (!raw || typeof raw !== 'object') continue;
+    const link = raw as { type?: { name?: unknown }; outwardIssue?: unknown };
+    if (link.type?.name === CLONE_LINK_TYPE_NAME && link.outwardIssue != null) {
+      links.push({ kind: 'cloned_from' });
+    }
+  }
+  return links;
+}
+
+// ---------------------------------------------------------------------------
 // Mapping entry points
 // ---------------------------------------------------------------------------
 
@@ -234,6 +320,9 @@ export function mapJiraIssue(
   const iterationRaw = fields.iterationFieldId ? f[fields.iterationFieldId] : undefined;
   const flaggedRaw = fields.flaggedFieldId ? f[fields.flaggedFieldId] : undefined;
 
+  const classificationInputs = mapClassificationInputs(f);
+  const links = mapLinks(f);
+
   return {
     sourceId: String(raw.id ?? ''),
     key: String(raw.key ?? ''),
@@ -247,6 +336,8 @@ export function mapJiraIssue(
     blocked: Array.isArray(flaggedRaw) && flaggedRaw.length > 0,
     projectId: String(f.project?.id ?? ''),
     assignee: toPerson(f.assignee, pseudonymize),
+    ...(classificationInputs ? { classificationInputs } : {}),
+    ...(links ? { links } : {}),
     rawPayload: raw,
   };
 }
@@ -263,6 +354,9 @@ function classifyField(item: JiraChangelogItem, fields: FieldIds): SourceFieldKi
   if (id === 'assignee' || name === 'assignee') return 'assignee';
   if (fields.iterationFieldId && id === fields.iterationFieldId) return 'iteration';
   if (fields.flaggedFieldId && id === fields.flaggedFieldId) return 'blocking';
+  if (fields.blockerCategoryFieldId && id === fields.blockerCategoryFieldId) {
+    return 'blocker_category';
+  }
   // Jira exposes the flagged field under the display name "Flagged".
   if (name === 'Flagged') return 'blocking';
   return null;
@@ -294,6 +388,18 @@ function toHistoryItem(
       field: 'assignee',
       from: item.from ? pseudonymize(item.from) : null,
       to: item.to ? pseudonymize(item.to) : null,
+    };
+  }
+  if (kind === 'blocker_category') {
+    // Display values (option names), not option IDs, so the core can match
+    // them against configured category values.
+    // `toString` may resolve to Object.prototype.toString on plain JSON, so
+    // only accept an own string value.
+    const toDisplay = typeof item.toString === 'string' ? item.toString : null;
+    return {
+      field: 'blocker_category',
+      from: item.fromString ?? item.from ?? null,
+      to: toDisplay ?? item.to ?? null,
     };
   }
   return { field: 'status', from: item.from ?? null, to: item.to ?? null };

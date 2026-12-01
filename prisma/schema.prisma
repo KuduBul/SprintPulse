@@ -292,6 +292,11 @@ model ExtractionJob {
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
   finishedAt        DateTime? @db.Timestamptz(3)
+  // Flow experiment support (additive)
+  kind              String    @default("refresh") // refresh | restage
+  sourceJobId       String?
+  requestedFields   Json?
+  backfillRunId     String?
 
   connection       DiagnosticsConnection       @relation(fields: [connectionId], references: [id])
   pages            PageLedgerEntry[]
@@ -383,6 +388,12 @@ model EvidenceSnapshot {
   measures          Json // also in SnapshotMeasure rows; JSON copy for fast reads
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
   publishedAt       DateTime? @db.Timestamptz(3)
+  // Flow experiment support (additive)
+  measureSetVersion Int       @default(1)
+  definitionHash    String?
+  blockingSignal    String?
+  closeLagHours     Float?
+  populationInfo    Json?
 
   connectionScope       ConnectionScope        @relation(fields: [connectionScopeId], references: [id])
   workItems             SnapshotWorkItem[]
@@ -556,5 +567,59 @@ model DiagnosticsOpLog {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([createdAt])
+  @@index([tenantKey])
+}
+
+// ---------------------------------------------------------------------------
+// Flow experiment support (spec flow-experiment-support, task 2.1). Additive.
+// Applied to dev only through prisma/flow_experiment_support.sql.
+// ---------------------------------------------------------------------------
+
+model FlowExperiment {
+  id                    String    @id @default(uuid())
+  tenantKey             String
+  connectionScopeId     String
+  name                  String
+  description           String?
+  status                String    @default("draft") // draft | running | completed | abandoned
+  plannedIterationCount Int       @default(3)
+  startedAt             DateTime? @db.Timestamptz(3)
+  isDeleted             Boolean   @default(false)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+
+  iterations FlowExperimentIteration[]
+
+  @@index([tenantKey])
+  @@index([connectionScopeId])
+}
+
+model FlowExperimentIteration {
+  id           String @id @default(uuid())
+  tenantKey    String
+  experimentId String
+  iterationId  String // source ID
+  period       String // baseline | experiment
+  ordinal      Int
+
+  experiment FlowExperiment @relation(fields: [experimentId], references: [id])
+
+  @@unique([experimentId, iterationId])
+  @@index([tenantKey])
+}
+
+model BackfillRun {
+  id                String    @id @default(uuid())
+  tenantKey         String
+  connectionScopeId String
+  status            String    @default("queued") // queued | running | completed | cancelled | failed
+  iterationIds      Json
+  currentIndex      Int       @default(0)
+  results           Json      @default("[]") // [{iterationId, jobId?, state, reasonCode?}]
+  isDeleted         Boolean   @default(false)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+  finishedAt        DateTime? @db.Timestamptz(3)
+
   @@index([tenantKey])
 }

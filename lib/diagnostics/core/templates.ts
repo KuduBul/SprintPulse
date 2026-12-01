@@ -79,6 +79,9 @@ export const CAPABILITY_LABELS = {
   UPDATED_TIMESTAMP: 'updated timestamp',
   STABLE_ITEM_LINK: 'stable item link',
   USER_CONTEXT: 'user context',
+  BLOCKER_CATEGORY: 'blocker category',
+  ITEM_CLASSIFICATION: 'item classification fields',
+  ITEM_LINKS: 'item links',
 } as const satisfies Record<Capability, string>;
 
 /** Closed labels for Measure IDs (R25.3), keyed by the stable ID from `MEASURE_IDS`. */

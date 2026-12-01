@@ -33,6 +33,7 @@ import {
 } from '@/lib/diagnostics/connectors/jira/mapJiraPayload';
 import { createJiraAdapter } from '@/lib/diagnostics/connectors/jira/jiraAdapter';
 import { pseudonymService } from '@/lib/services/pseudonymService';
+import { toSnapshotWorkItemData } from '@/lib/services/snapshotRows';
 import type {
   CapabilityReport,
   CompletenessRecord,
@@ -448,6 +449,7 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
       const fieldIds: FieldIds = {
         iterationFieldId: cursor.fields?.iterationFieldId ?? null,
         flaggedFieldId: cursor.fields?.blockingFieldId ?? null,
+        blockerCategoryFieldId: cursor.fields?.blockerCategoryFieldId ?? null,
       };
       const pseudonymize = (raw: string): string => pseudonymService.ref(tenantKey, raw);
 
@@ -818,7 +820,11 @@ async function selectOpenJob(
 interface StoredPhaseCursor {
   scopeId?: string;
   siteId?: string;
-  fields?: { iterationFieldId: string | null; blockingFieldId: string | null };
+  fields?: {
+    iterationFieldId: string | null;
+    blockingFieldId: string | null;
+    blockerCategoryFieldId?: string | null;
+  };
   boardConfig?: StoredBoardConfig | null;
   capabilityReport?: CapabilityReport | null;
   iteration?: IterationSummary | null;
@@ -1263,11 +1269,9 @@ async function stageSnapshot(args: {
       const reasonCode = result?.reasonCode ?? null;
       // People are stripped from staged evidence (R26.6): persist the WorkItem
       // without its assignee, and leave the `assignee` column null.
-      const { assignee: _assignee, ...itemWithoutAssignee } = item;
-      const data =
-        reasonCode !== null
-          ? { sourceId: item.sourceId, reasonCode }
-          : itemWithoutAssignee;
+      // Raw labels/components/priority (`classificationInputs`) are stripped the
+      // same way (FX5); see `toSnapshotWorkItemData`.
+      const data = toSnapshotWorkItemData(item, reasonCode);
       return {
         snapshotId,
         tenantKey,

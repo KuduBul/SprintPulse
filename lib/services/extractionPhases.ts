@@ -97,7 +97,16 @@ import type {
 import type { EndpointName } from '@/lib/diagnostics/connectors/jira/endpoints';
 import type { RequestHookContext } from '@/lib/diagnostics/connectors/jira/httpClient';
 import type { SourceItem, SourceHistory } from '@/lib/diagnostics/connectors/jira/mapJiraPayload';
-import type { CapabilityReport, IterationSummary } from '@/lib/diagnostics/core/types';
+import type {
+  CapabilityReport,
+  IterationSummary,
+  TeamConfiguration,
+} from '@/lib/diagnostics/core/types';
+import {
+  blockerCategoryFieldNameOf,
+  deriveRequestOptions,
+  requestedFieldNames,
+} from '@/lib/diagnostics/connectors/jira/requestOptions';
 import { batchChangelogIds } from '@/lib/diagnostics/core/pagination';
 
 // ---------------------------------------------------------------------------
@@ -148,8 +157,16 @@ interface PhaseCursor {
   scopeId: string;
   /** Connection's site ID (cloudId / host) for the Rate_Limiter gate key. */
   siteId: string;
-  /** Resolved Sprint / Flagged field IDs (verified in DISCOVER). */
-  fields: { iterationFieldId: string | null; blockingFieldId: string | null };
+  /**
+   * Resolved Sprint / Flagged field IDs (verified in DISCOVER), plus the blocker
+   * category field when configured by name. `blockerCategoryFieldId` is optional
+   * so cursors written before it existed stay valid.
+   */
+  fields: {
+    iterationFieldId: string | null;
+    blockingFieldId: string | null;
+    blockerCategoryFieldId?: string | null;
+  };
   /** Neutral board + status config (the Configuration_Snapshot content, R28.1). */
   boardConfig: SourceBoardConfig | null;
   /** Capability report derived in DISCOVER (stored verbatim for the Snapshot). */
@@ -518,14 +535,25 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
     adapter: ConnectorPort<SourceItem, SourceHistory>,
     gate: { tenantKey: string; siteId: string; connectionId: string },
     scopeId: string,
+    config: Partial<TeamConfiguration>,
   ): Promise<PhaseStepOutcome> {
     const cursor = (job.phaseCursor as unknown as PhaseCursor | null) ?? emptyCursor(scopeId, gate.siteId);
+    const blockerCategoryFieldName = blockerCategoryFieldNameOf(config);
 
     // Resume at the first non-completed DISCOVER sequence (R11.5).
     for (const seq of DISCOVER_SEQUENCES) {
       if (await isPageCompleted(job.id, seq, 0)) continue;
 
-      const outcome = await runDiscoverSequence(job, ctx, adapter, gate, scopeId, seq, cursor);
+      const outcome = await runDiscoverSequence(
+        job,
+        ctx,
+        adapter,
+        gate,
+        scopeId,
+        seq,
+        cursor,
+        blockerCategoryFieldName,
+      );
       // A sequence either parks/retries/auths (stop this step) or completes and
       // we continue to the next sequence within the same step (budget permitting
       // — the runner loop re-enters us, but DISCOVER is cheap so we also fall
@@ -539,7 +567,20 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
     // All DISCOVER sequences completed: resolve recheck IDs from the previous
     // published Snapshot (R14.7) and move to SEARCH.
     cursor.recheckIds = await previousSnapshotItemIds(job);
-    await saveCursor(job.id, cursor, 'SEARCH');
+    // Record which optional fields this job requested, once, as DISCOVER ends.
+    // Derived from the frozen config and the category field resolved above, so a
+    // restage can tell what was retrieved. Re-running writes the same value.
+    const requestedFields = requestedFieldNames(
+      deriveRequestOptions(config, cursor.fields.blockerCategoryFieldId ?? null),
+    );
+    await prisma.extractionJob.update({
+      where: { id: job.id },
+      data: {
+        phaseCursor: cursor as unknown as Prisma.InputJsonValue,
+        phase: 'SEARCH',
+        requestedFields: requestedFields as unknown as Prisma.InputJsonValue,
+      },
+    });
     return { kind: 'continue', progressed: true };
   }
 
@@ -552,6 +593,7 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
     scopeId: string,
     seq: DiscoverSequence,
     cursor: PhaseCursor,
+    blockerCategoryFieldName: string | undefined,
   ): Promise<PhaseStepOutcome> {
     await writePending({
       job,
@@ -595,10 +637,18 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
           break;
         }
         case 'discover:fields': {
-          const fields = await adapter.resolve_fields(ctx);
+          const fields = await adapter.resolve_fields(
+            ctx,
+            blockerCategoryFieldName === undefined ? undefined : { blockerCategoryFieldName },
+          );
           cursor.fields = {
             iterationFieldId: fields.iterationFieldId,
             blockingFieldId: fields.blockingFieldId,
+            // Written only when a category field is configured, so cursors for
+            // other configurations keep their previous shape.
+            ...(blockerCategoryFieldName === undefined
+              ? {}
+              : { blockerCategoryFieldId: fields.blockerCategoryFieldId ?? null }),
           };
           payload = fields;
           itemCount = 0;
@@ -1400,12 +1450,22 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
       ctx.fields = {
         iterationFieldId: cursor.fields.iterationFieldId ?? ctx.fields.iterationFieldId,
         blockingFieldId: cursor.fields.blockingFieldId ?? ctx.fields.blockingFieldId,
+        blockerCategoryFieldId:
+          cursor.fields.blockerCategoryFieldId ?? ctx.fields.blockerCategoryFieldId ?? null,
       };
     }
 
+    // Optional field requests come from the job's FROZEN configuration version
+    // (not the current head), so a refresh behaves as configured at request time.
+    const frozenConfig = await loadFrozenConfig(job);
+    ctx.requestOptions = deriveRequestOptions(
+      frozenConfig,
+      cursor.fields?.blockerCategoryFieldId ?? null,
+    );
+
     switch (job.phase as SourcePhase) {
       case 'DISCOVER':
-        return runDiscover(job, ctx, adapter, gate, scopeId);
+        return runDiscover(job, ctx, adapter, gate, scopeId, frozenConfig);
       case 'SEARCH':
         return runSearch(job, ctx, adapter, gate, cursor);
       case 'SUPPLEMENTARY':
@@ -1414,6 +1474,19 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
         return runHistory(job, ctx, adapter, gate, cursor);
     }
   };
+
+  /** The Team_Configuration version frozen on the job; `{}` when the row is missing. */
+  async function loadFrozenConfig(job: ExtractionJob): Promise<Partial<TeamConfiguration>> {
+    const row = await prisma.teamConfigurationVersion.findFirst({
+      where: {
+        tenantKey: job.tenantKey,
+        connectionScopeId: job.connectionScopeId,
+        version: job.configVersion,
+      },
+      select: { config: true },
+    });
+    return (row?.config ?? {}) as unknown as Partial<TeamConfiguration>;
+  }
 
   /** Build the Connector context (credentials decrypted in memory only). */
   async function resolveContext(job: ExtractionJob): Promise<ConnectorContext> {

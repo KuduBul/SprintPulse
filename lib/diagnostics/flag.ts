@@ -22,3 +22,27 @@ export function isDiagnosticsEnabled(): boolean {
  * inlined at build time); server guards must use {@link isDiagnosticsEnabled}.
  */
 export const DIAGNOSTICS_ENABLED = isDiagnosticsEnabled();
+
+/**
+ * Experiments flag (Flow Experiment Support). Two names, one meaning:
+ * - `DIAGNOSTICS_EXPERIMENTS_ENABLED` is the SERVER check. It must be exactly
+ *   `"true"` (case-sensitive, no trimming) and is read at call time.
+ * - `NEXT_PUBLIC_DIAGNOSTICS_EXPERIMENTS_ENABLED` exists only so the client
+ *   navigation can be gated at build time. It never grants server access.
+ * Experiments need Delivery Diagnostics too: every route and the nav entry
+ * require BOTH this flag and the Diagnostics flag.
+ */
+export function isExperimentsEnabled(): boolean {
+  return process.env.DIAGNOSTICS_EXPERIMENTS_ENABLED === 'true';
+}
+
+/** Client-only nav check, evaluated on call from the build-time public variable. */
+export function isExperimentsNavEnabled(): boolean {
+  return (
+    process.env.NEXT_PUBLIC_DIAGNOSTICS_ENABLED === 'true' &&
+    process.env.NEXT_PUBLIC_DIAGNOSTICS_EXPERIMENTS_ENABLED === 'true'
+  );
+}
+
+/** Static snapshot for client/UI code (inlined at build time). */
+export const EXPERIMENTS_NAV_ENABLED = isExperimentsNavEnabled();
