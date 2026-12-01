@@ -505,6 +505,34 @@ export const saveConfigurationSchema = z.object({
   config: teamConfigurationSchema,
 });
 
+/**
+ * PUT /api/diagnostics/connection-scopes/[id]/definitions (flow-experiment-support).
+ * The body carries only the Definitions group. It replaces the stored group; the
+ * server merges it into the current version and re-validates the whole
+ * configuration, so cross-field rules (a backlog status that is also terminal)
+ * still name the offending field.
+ */
+export const definitionsFieldsSchema = teamConfigurationObject
+  .pick({
+    deliveryItemTypes: true,
+    excludedItemTypes: true,
+    excludeClonedItems: true,
+    cloneWarning: true,
+    backlogStatusIds: true,
+    blockingRecordedSince: true,
+    blockerCategory: true,
+    demandClassification: true,
+    readiness: true,
+    qaRunway: true,
+    coverageTargets: true,
+  })
+  .strict();
+
+export const saveDefinitionsSchema = z.object({
+  baseVersion: z.int().min(1),
+  definitions: definitionsFieldsSchema,
+});
+
 /** POST /api/diagnostics/connection-scopes/[id]/refresh. */
 export const refreshSchema = z.object({
   iterationId: sourceId,
@@ -537,6 +565,7 @@ export type ListConnectionScopesQuery = z.infer<typeof listConnectionScopesQuery
 export type LinkConnectionScopeInput = z.infer<typeof linkConnectionScopeSchema>;
 export type ConfigurationQuery = z.infer<typeof configurationQuerySchema>;
 export type SaveConfigurationInput = z.infer<typeof saveConfigurationSchema>;
+export type SaveDefinitionsInput = z.infer<typeof saveDefinitionsSchema>;
 export type RefreshInput = z.infer<typeof refreshSchema>;
 export type ItemDetailQuery = z.infer<typeof itemDetailQuerySchema>;
 export type CreateAnnotationInput = z.infer<typeof createAnnotationSchema>;

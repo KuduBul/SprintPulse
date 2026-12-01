@@ -82,10 +82,23 @@ import {
   gateBlockingRuleResults,
 } from './calculator/blockingSignal';
 import { detectClones } from './cloneDetection';
+import { computeBlockerCategoryMeasures } from './calculator/blockerCategory';
+import { computeClassificationMeasures, type DemandClassOrUnclassified } from './classification';
+import {
+  computeItemReadiness,
+  computeReadinessMeasure,
+} from './readiness';
+import {
+  DEFAULT_LATE_WINDOW_HOURS,
+  computeTestingRunwayMeasures,
+  firstTestingEntry,
+} from './calculator/testingRunway';
 import { itemTypeMissingIssue, selectPopulation } from './population';
 import {
   computeMeasures,
+  MEASURE_IDS_V2,
   MEASURE_SET_VERSION_2,
+  unknownMeasure,
   type ConfidenceThresholds,
   type MeasureInputs,
 } from './measures';
@@ -690,6 +703,26 @@ interface FlowExperimentItem {
   outcome: ItemOutcome;
   churn: ItemChurn;
   times: ItemFlowTimes;
+  /** Set only when the instrumentation Measures run: first testing entry, UTC ms (R11.1). */
+  testingEntry?: Tri<number | null>;
+  /** Set only when demand classification is configured: derived class, never raw inputs (R9.2). */
+  demandClass?: DemandClassOrUnclassified;
+}
+
+/**
+ * Whether the Milestone C instrumentation Measures run. They are opt-in by
+ * configuration: any of the four blocks being present turns them on. Saved
+ * configurations always carry `qaRunway` (filled by `withDefaults`), so real
+ * Snapshots always get them; a configuration with none of the blocks (the
+ * pre-existing fixtures) keeps exactly its earlier Version 2 output.
+ */
+function instrumentationEnabled(config: EvidenceInput['config']): boolean {
+  return (
+    config.qaRunway !== undefined ||
+    config.readiness !== undefined ||
+    config.blockerCategory !== undefined ||
+    config.demandClassification !== undefined
+  );
 }
 
 interface FlowExperimentStage {
@@ -766,8 +799,127 @@ function computeFlowExperimentStage(
 
   const rows = population.flatMap((p) => {
     const flow = perItem.get(p.item.sourceId);
-    return flow ? [{ ...flow, type: p.item.type, qualityState: p.qualityState }] : [];
+    return flow ? [{ ...flow, item: p.item, type: p.item.type, qualityState: p.qualityState }] : [];
   });
+
+  const instrumentation = instrumentationEnabled(config);
+  const instrumentMeasures: Measure[] = [];
+  const issues: QualityIssue[] = [...wip.issues];
+  const itemsTotal = perItems.length;
+  if (instrumentation) {
+    const iterationEnd = isoToMs(input.iteration.endTime);
+    const classification = (config.demandClassification ?? []).length > 0;
+
+    // Demand classification (R9): only when rules are configured.
+    if (classification) {
+      const result = computeClassificationMeasures(
+        rows.map((r) => ({
+          sourceId: r.sourceId,
+          item: r.item,
+          done: r.outcome.done,
+          qualityState: r.qualityState,
+        })),
+        config.demandClassification,
+        thresholds,
+        itemsTotal,
+      );
+      instrumentMeasures.push(...result.measures);
+      issues.push(...result.issues);
+      for (const [id, demandClass] of result.classOf) {
+        const flow = perItem.get(id);
+        if (flow) flow.demandClass = demandClass;
+      }
+    }
+
+    // Blocker category (R8): only when a source is configured.
+    if (config.blockerCategory) {
+      const unsupported =
+        config.blockerCategory.source.kind === 'field' &&
+        supportLevel(input.capabilities, 'BLOCKER_CATEGORY') === 'unsupported';
+      if (unsupported) {
+        instrumentMeasures.push(
+          unknownMeasure({
+            id: MEASURE_IDS_V2.blockedTimeByCategory,
+            kind: 'count',
+            unit: 'Working_Days',
+            reason: 'CAPABILITY_UNSUPPORTED',
+            samplePopulationSize: population.length,
+          }),
+          unknownMeasure({
+            id: MEASURE_IDS_V2.blockerCategoryCoverage,
+            kind: 'proportion',
+            unit: 'ratio (0 to 1)',
+            reason: 'CAPABILITY_UNSUPPORTED',
+            samplePopulationSize: population.length,
+          }),
+        );
+      } else {
+        instrumentMeasures.push(
+          ...computeBlockerCategoryMeasures(
+            population.map((p) => ({
+              events: p.events,
+              item: p.item,
+              incidents: p.blocking.incidents,
+              qualityState: p.qualityState,
+            })),
+            config.blockerCategory,
+            calendar,
+            thresholds,
+          ),
+        );
+      }
+    }
+
+    // Readiness at commitment (R10).
+    instrumentMeasures.push(
+      computeReadinessMeasure(
+        population.map((p) => {
+          const flow = perItem.get(p.item.sourceId);
+          return {
+            readiness: flow
+              ? computeItemReadiness({
+                  item: p.item,
+                  events: p.events,
+                  historyState: p.historyState,
+                  sets: config.sets,
+                  readiness: config.readiness ?? { readyStatusIds: [], notReadyStatusIds: [] },
+                  iterationStart,
+                  committed: flow.outcome.committed,
+                })
+              : null,
+            qualityState: p.qualityState,
+          };
+        }),
+        config.readiness,
+        thresholds,
+      ),
+    );
+
+    // Testing runway (R11).
+    const entries = population.map((p) => {
+      const entry = firstTestingEntry({
+        item: p.item,
+        events: p.events,
+        historyState: p.historyState,
+        membership: p.asOf.membership,
+        sets: config.sets,
+        iterationStart,
+        asOf,
+      });
+      const flow = perItem.get(p.item.sourceId);
+      if (flow) flow.testingEntry = entry;
+      return { entry, qualityState: p.qualityState };
+    });
+    instrumentMeasures.push(
+      ...computeTestingRunwayMeasures(entries, {
+        testingMapped: config.sets.testing.length > 0,
+        plannedEnd: iterationEnd,
+        lateWindowHours: config.qaRunway?.lateWindowHours ?? DEFAULT_LATE_WINDOW_HOURS,
+        calendar,
+        thresholds,
+      }),
+    );
+  }
 
   const measures: Measure[] = [
     ...computeOutcomeMeasures(
@@ -789,10 +941,9 @@ function computeFlowExperimentStage(
       rows.map((r) => ({ sourceId: r.sourceId, times: r.times, qualityState: r.qualityState })),
       { backlogConfigured: backlogStatusIds.length > 0, thresholds },
     ),
+    ...instrumentMeasures,
   ];
 
-  const itemsTotal = perItems.length;
-  const issues: QualityIssue[] = [...wip.issues];
   const missing = itemTypeMissingIssue(selection.itemTypeMissing, itemsTotal);
   if (missing) issues.push(missing);
   issues.push(...detectClones(perItems.map((p) => p.item), config).issues);
@@ -1096,6 +1247,11 @@ const RULE_CAPABILITIES_FOR_MEASURE: Readonly<Record<string, readonly Capability
   backward_transitions: ['STAGE_HISTORY'],
   status_age: ['STAGE_HISTORY', 'UPDATED_TIMESTAMP'],
   time_in_testing: ['STAGE_HISTORY'],
+  demand_mix_items: ['ITEM_CLASSIFICATION'],
+  demand_mix_done: ['ITEM_CLASSIFICATION'],
+  classification_coverage: ['ITEM_CLASSIFICATION'],
+  blocked_time_by_category: ['BLOCKING_HISTORY'],
+  blocker_category_coverage: ['BLOCKING_HISTORY'],
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -1138,6 +1294,8 @@ function toItemResult(
     values.removedBeforeAsOf = f.churn.removedBeforeAsOf;
     values.removedAt = known(f.churn.removedAt);
     values.startedAt = f.times.startedAt;
+    if (f.demandClass !== undefined) values.demandClass = known(f.demandClass);
+    if (f.testingEntry) values.testingEntryAt = f.testingEntry;
     if (f.times.age) values.itemAge = f.times.age;
     if (f.times.cycleTime) values.cycleTime = f.times.cycleTime;
     if (f.times.leadTime) values.leadTime = f.times.leadTime;

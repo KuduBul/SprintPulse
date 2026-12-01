@@ -46,6 +46,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { EXPERIMENTS_NAV_ENABLED } from '@/lib/diagnostics/flag';
 import { useApi } from '@/lib/hooks/useApi';
 import type { IterationSummary } from '@/lib/diagnostics/core/types';
 import type { RefreshResult } from '@/lib/services';
@@ -177,6 +178,14 @@ export function ScopeIterations({ scopeId }: ScopeIterationsProps) {
           >
             Mapping
           </Link>
+          {EXPERIMENTS_NAV_ENABLED && (
+            <Link
+              href={`/admin/diagnostics/scopes/${scopeId}/definitions`}
+              className="diag-btn"
+            >
+              Definitions
+            </Link>
+          )}
         </div>
 
         <p className="diag-section__body">

@@ -71,6 +71,7 @@ export const QUALITY_ISSUE_LABELS = {
   CLONE_DETECTION_NOT_RUN: 'clone detection not run',
   ITEM_TYPE_MISSING: 'item type missing',
   SERIES_TRUNCATED: 'series shortened',
+  FIELD_NOT_RETRIEVED: 'fields not retrieved',
 } as const satisfies Record<string, string>;
 
 /** Label for a Quality_Issue code that has no entry in {@link QUALITY_ISSUE_LABELS}. */
@@ -115,6 +116,14 @@ export const MEASURE_LABELS = {
   item_age: 'item age',
   cycle_time: 'cycle time',
   lead_time: 'lead time',
+  demand_mix_items: 'demand mix of items',
+  demand_mix_done: 'demand mix of done items',
+  classification_coverage: 'classification coverage',
+  blocked_time_by_category: 'blocked time by category',
+  blocker_category_coverage: 'blocker category coverage',
+  ready_at_commitment_rate: 'ready at commitment rate',
+  qa_runway: 'testing runway',
+  late_to_testing_share: 'late-to-testing share',
 } as const satisfies Record<string, string>;
 
 /** Any label a template may interpolate from a closed enum map (R25.3). */

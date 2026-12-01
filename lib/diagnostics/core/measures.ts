@@ -916,6 +916,15 @@ export const MEASURE_IDS_V2 = {
   itemAge: 'item_age',
   cycleTime: 'cycle_time',
   leadTime: 'lead_time',
+  // Milestone C: instrumentation Measures.
+  demandMixItems: 'demand_mix_items',
+  demandMixDone: 'demand_mix_done',
+  classificationCoverage: 'classification_coverage',
+  blockedTimeByCategory: 'blocked_time_by_category',
+  blockerCategoryCoverage: 'blocker_category_coverage',
+  readyAtCommitmentRate: 'ready_at_commitment_rate',
+  qaRunway: 'qa_runway',
+  lateToTestingShare: 'late_to_testing_share',
 } as const;
 
 const MEASURE_V2_ORDER: readonly string[] = Object.values(MEASURE_IDS_V2);

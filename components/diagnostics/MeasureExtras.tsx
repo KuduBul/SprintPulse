@@ -143,9 +143,11 @@ export function MeasureExtraDetail({
 }) {
   const p85 = measure.percentiles?.p85;
   const breakdown = measure.breakdown ?? [];
-  if (p85 === undefined && breakdown.length === 0 && !measure.series) return null;
+  const isReadiness = measure.id === 'ready_at_commitment_rate';
+  if (p85 === undefined && breakdown.length === 0 && !measure.series && !isReadiness) return null;
   return (
     <div>
+      {isReadiness && <p className="diag-section__body">{PHRASES.readinessDescription}.</p>}
       {p85 !== undefined && p85 !== null && (
         <p className="diag-section__body">85th percentile: {fmt(p85)} {measure.unit}</p>
       )}
@@ -156,7 +158,7 @@ export function MeasureExtraDetail({
             <thead>
               <tr>
                 <th scope="col">Group</th>
-                <th scope="col">Count</th>
+                <th scope="col">{measure.unit}</th>
               </tr>
             </thead>
             <tbody>

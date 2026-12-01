@@ -156,39 +156,39 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 
 ### Milestone C: Instrumentation Measures
 
-- [ ] 10. Classification, blocker category, readiness and testing runway
-  - [ ] 10.1 Implement `core/classification.ts`
+- [x] 10. Classification, blocker category, readiness and testing runway
+  - [x] 10.1 Implement `core/classification.ts`
     - Ordered first-match Demand_Class; `demand_mix_items`, `demand_mix_done`, `classification_coverage`; `FIELD_NOT_RETRIEVED` handling
     - _Requirements: 9.1, 9.3, 9.4, 9.5_
-  - [ ]* 10.2 Write property test for classification
+  - [x]* 10.2 Write property test for classification
     - **Property FX-P9: determinism and first-match precedence**
     - **Validates: Requirements 9.6**
-  - [ ] 10.3 Implement `core/calculator/blockerCategory.ts`
+  - [x] 10.3 Implement `core/calculator/blockerCategory.ts`
     - Category at incident start replayed from `field_update` events, `blocked_time_by_category`, `blocker_category_coverage`
     - _Requirements: 8.3, 8.4, 8.5, 8.6_
-  - [ ]* 10.4 Write property test for category replay
+  - [x]* 10.4 Write property test for category replay
     - **Property FX-P8: category equals the last value at or before the incident start**
     - **Validates: Requirements 8.3**
-  - [ ] 10.5 Implement `core/readiness.ts`
+  - [x] 10.5 Implement `core/readiness.ts`
     - `ready_at_commitment_rate`, `READINESS_NOT_CONFIGURED`
     - _Requirements: 10.1, 10.2, 10.3_
-  - [ ] 10.6 Implement `core/calculator/testingRunway.ts`
+  - [x] 10.6 Implement `core/calculator/testingRunway.ts`
     - `qa_runway`, `late_to_testing_share`, `TESTING_STAGE_NOT_MAPPED`, `closeLagHours`
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
-  - [ ] 10.7 Wire the new modules into `evaluateEvidence` and the Evidence_View
+  - [x] 10.7 Wire the new modules into `evaluateEvidence` and the Evidence_View
     - Include Rule_Version bumps where Observation output changes
     - _Requirements: 13.2, 10.4_
 
-- [ ] 11. Definitions screen
-  - [ ] 11.1 Add the definitions route and screen
+- [x] 11. Definitions screen
+  - [x] 11.1 Add the definitions route and screen
     - `GET/PUT /api/diagnostics/connection-scopes/[id]/definitions` using the versioned save with `baseVersion`; screen at `/admin/diagnostics/scopes/[scopeId]/definitions` with field-level errors, conflict display and plain-language help for every field, including a Backlog_Status_Set checklist of the board's statuses (name, ID, status category as a hint, nothing ticked by default)
     - _Requirements: 2.1, 8.1, 9.1, 10.1, 11.2, 14.4_
-  - [ ]* 11.2 Write route and component tests
+  - [x]* 11.2 Write route and component tests
     - Flag-off 404, validation errors naming fields, conflict handling, keyboard operation
     - _Requirements: 1.1, 2.1_
 
-- [ ] 12. Golden fixtures for Milestone C (required)
-  - [ ] 12.1 Add fixtures
+- [x] 12. Golden fixtures for Milestone C (required)
+  - [x] 12.1 Add fixtures
     - Blocker categories with an unmatched value, demand classification precedence, readiness not configured, testing runway with a late entry
     - _Requirements: 21.3_
 

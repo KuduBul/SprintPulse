@@ -1,0 +1,323 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "50001",
+      "entries": [
+        {
+          "id": "500011",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "500012",
+          "created": "2024-03-05T09:30:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10030",
+              "field": "Synthetic blocker category",
+              "from": null,
+              "fromString": null,
+              "to": "10100",
+              "toString": "Waiting on another team"
+            }
+          ]
+        },
+        {
+          "id": "500013",
+          "created": "2024-03-06T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10021",
+              "field": "Flagged",
+              "from": null,
+              "to": "Impediment",
+              "toString": "Impediment"
+            }
+          ]
+        },
+        {
+          "id": "500014",
+          "created": "2024-03-07T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10021",
+              "field": "Flagged",
+              "from": "Impediment",
+              "to": null,
+              "toString": null
+            }
+          ]
+        },
+        {
+          "id": "500015",
+          "created": "2024-03-08T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "50002",
+      "entries": [
+        {
+          "id": "500026",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "500027",
+          "created": "2024-03-05T09:30:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10030",
+              "field": "Synthetic blocker category",
+              "from": null,
+              "fromString": null,
+              "to": "10100",
+              "toString": "Unmatched value"
+            }
+          ]
+        },
+        {
+          "id": "500028",
+          "created": "2024-03-11T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10021",
+              "field": "Flagged",
+              "from": null,
+              "to": "Impediment",
+              "toString": "Impediment"
+            }
+          ]
+        },
+        {
+          "id": "500029",
+          "created": "2024-03-12T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10021",
+              "field": "Flagged",
+              "from": "Impediment",
+              "to": null,
+              "toString": null
+            }
+          ]
+        },
+        {
+          "id": "5000210",
+          "created": "2024-03-13T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10030",
+              "field": "Synthetic blocker category",
+              "from": null,
+              "fromString": "Unmatched value",
+              "to": "10100",
+              "toString": "Environment"
+            }
+          ]
+        },
+        {
+          "id": "5000211",
+          "created": "2024-03-14T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "50003",
+      "entries": [
+        {
+          "id": "5000312",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "5000313",
+          "created": "2024-03-06T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10030",
+              "field": "Synthetic blocker category",
+              "from": null,
+              "fromString": null,
+              "to": "10100",
+              "toString": "Environment"
+            }
+          ]
+        },
+        {
+          "id": "5000314",
+          "created": 1709802000000,
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-blocked"
+            }
+          ]
+        },
+        {
+          "id": "5000315",
+          "created": 1709802000000,
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10030",
+              "field": "Synthetic blocker category",
+              "from": null,
+              "fromString": "Environment",
+              "to": "10100",
+              "toString": "Waiting on another team"
+            }
+          ]
+        },
+        {
+          "id": "5000316",
+          "created": "2024-03-08T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-blocked",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "5000317",
+          "created": "2024-03-12T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "50004",
+      "entries": [
+        {
+          "id": "5000418",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "5000419",
+          "created": "2024-03-06T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
