@@ -171,7 +171,8 @@ interface JiraChangelogItem {
 
 interface JiraChangelogEntry {
   id?: string;
-  created?: string;
+  /** ISO string from per-issue changelog; epoch ms number from bulkfetch. */
+  created?: string | number;
   author?: JiraUser | null;
   items?: JiraChangelogItem[];
 }
@@ -184,9 +185,16 @@ const OFFSET_RE = /([+-]\d{2}):?(\d{2})$|Z$/;
 
 /**
  * Parses an ISO-8601 timestamp into an `Instant` (UTC ms + original offset).
- * Returns null for absent or unparseable input.
+ * Also accepts epoch milliseconds (number or digit-only string): the bulk
+ * changelog endpoint returns `created` that way. Returns null for absent or
+ * unparseable input, and for non-positive epoch values.
  */
 export function parseInstant(value: unknown): Instant | null {
+  if (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) {
+    const utcMs = Number(value);
+    if (!Number.isFinite(utcMs) || utcMs <= 0) return null;
+    return { utcMs, sourceOffset: '+00:00' };
+  }
   if (typeof value !== 'string' || value.length === 0) return null;
   const utcMs = Date.parse(value);
   if (Number.isNaN(utcMs)) return null;
