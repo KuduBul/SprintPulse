@@ -1,0 +1,74 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "50001",
+      "entries": [
+        {
+          "id": "500011",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "500012",
+          "created": "2024-03-08T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "50002",
+      "entries": [
+        {
+          "id": "500021",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "500022",
+          "created": "2024-03-12T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

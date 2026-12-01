@@ -1,0 +1,144 @@
+{
+  "issues": [
+    {
+      "id": "70001",
+      "key": "TST-1",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Created outside the backlog",
+        "status": {
+          "id": "s-active"
+        },
+        "created": "2024-03-05T09:00:00.000Z",
+        "updated": "2024-03-05T09:00:00.000Z",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "70002",
+      "key": "TST-2",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Returned to backlog and restarted",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-02-26T09:00:00.000Z",
+        "updated": "2024-03-14T10:00:00.000Z",
+        "resolutiondate": "2024-03-14T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "70003",
+      "key": "TST-3",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Waiting in a dependency status",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-02-26T09:00:00.000Z",
+        "updated": "2024-03-13T10:00:00.000Z",
+        "resolutiondate": "2024-03-13T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "70004",
+      "key": "TST-4",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Never started",
+        "status": {
+          "id": "s-todo"
+        },
+        "created": "2024-02-26T09:00:00.000Z",
+        "updated": "2024-02-26T09:00:00.000Z",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "70005",
+      "key": "TST-5",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Reopened after done",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-02-26T09:00:00.000Z",
+        "updated": "2024-03-14T10:00:00.000Z",
+        "resolutiondate": "2024-03-14T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    }
+  ]
+}

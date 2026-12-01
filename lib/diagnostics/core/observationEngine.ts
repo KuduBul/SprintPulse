@@ -976,7 +976,8 @@ function buildDataQualityObservations(
       sourceLinks: [],
       // The issue's own Quality_State is not modelled here; a DATA_QUALITY
       // Observation reports `degraded` as the baseline Snapshot effect.
-      qualityState: issue.severity === 'error' ? 'invalid' : 'degraded',
+      qualityState:
+        issue.severity === 'error' ? 'invalid' : issue.severity === 'info' ? 'complete' : 'degraded',
       confidence: 'normal',
       qualityIssueCodes: [issue.code],
       remediation: issue.remediation,

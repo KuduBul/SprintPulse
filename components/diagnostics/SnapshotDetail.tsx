@@ -53,6 +53,14 @@ import {
   QualityStateLabel,
   UnknownValue,
 } from '@/components/diagnostics/labels';
+import {
+  BlockingNotRecordedNotice,
+  MeasureExtraDetail,
+  PopulationPanel,
+  type PopulationInfoView,
+} from '@/components/diagnostics/MeasureExtras';
+import { PHRASES } from '@/components/diagnostics/experiments/phrases';
+import { describePopulationRule } from '@/lib/diagnostics/core/population';
 import type {
   CompletenessRecord,
   FlowEvent,
@@ -74,7 +82,7 @@ import type {
 /** One Quality_Issue row: typed columns + its `data` JSON. */
 interface SnapshotQualityIssueRow {
   code: string;
-  severity: 'error' | 'warning';
+  severity: 'error' | 'warning' | 'info';
   data: {
     affectedCapabilities?: string[];
     affectedMeasures?: string[];
@@ -135,9 +143,20 @@ interface SnapshotResponse {
   completeness: CompletenessRecord;
   continuityFlags: string[];
   continuityDetail: unknown;
-  config: { timezone?: string } & Record<string, unknown>;
+  config: {
+    timezone?: string;
+    deliveryItemTypes?: string[];
+    excludedItemTypes?: string[];
+    excludeClonedItems?: boolean;
+  } & Record<string, unknown>;
   thresholds: ResolvedThreshold[];
   measures: unknown;
+  /** Absent on responses from before flow-experiment-support; treated as Version 1. */
+  measureSetVersion?: number;
+  definitionHash?: string | null;
+  blockingSignal?: 'recorded' | 'absent' | null;
+  closeLagHours?: number | null;
+  populationInfo?: PopulationInfoView | null;
   measureRows: SnapshotMeasureRow[];
   observations: SnapshotObservationRow[];
   qualityIssues: SnapshotQualityIssueRow[];
@@ -512,6 +531,8 @@ interface MeasureRowProps {
   position: number;
   timezone: string | undefined;
   asOfMs: number;
+  /** Measure_Set_Version 1 `completion_count` counts cancelled items too (R3.4). */
+  includesCancelled?: boolean;
 }
 
 function MeasureRow({
@@ -522,6 +543,7 @@ function MeasureRow({
   position,
   timezone,
   asOfMs,
+  includesCancelled = false,
 }: MeasureRowProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -559,6 +581,12 @@ function MeasureRow({
           <span className="diag-obs__summary-key">Value:</span>{' '}
           <MeasureValue value={measure.value} />{' '}
           {measure.unit && <span className="diag-muted">{measure.unit}</span>}
+          {includesCancelled && (
+            <>
+              {' '}
+              <span className="diag-muted">({PHRASES.includesCancelledItems})</span>
+            </>
+          )}
         </span>
         <span className="diag-obs__summary-item">
           <span className="diag-obs__summary-key">Threshold:</span>{' '}
@@ -619,6 +647,7 @@ function MeasureRow({
             <dd className="diag-kv__val">{measure.excludedUnknown}</dd>
           </div>
         </dl>
+        <MeasureExtraDetail measure={measure} timezone={timezone} />
       </div>
     </li>
   );
@@ -685,6 +714,8 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
 
   const timezone = snapshot.config?.timezone;
   const asOfMs = isoToMs(snapshot.asOf);
+  // Bulk-clone warning (R12.3), shown next to the Item_Population counts.
+  const bulkClone = snapshot.qualityIssues.find((qi) => qi.code === 'BULK_CLONED_ITEMS') ?? null;
   const asOfNow = snapshot.asOfMode === 'active' || snapshot.asOfMode === 'as_of_now';
 
   // Lookups for Observation source links / keys (R29.13, R25.4). No people.
@@ -909,10 +940,10 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
                   <code className="diag-code">{qi.code}</code>
                   <span
                     className={`diag-support diag-support--${
-                      qi.severity === 'error' ? 'unsupported' : 'partial'
+                      qi.severity === 'error' ? 'unsupported' : qi.severity === 'info' ? 'supported' : 'partial'
                     }`}
                   >
-                    {qi.severity === 'error' ? 'Error' : 'Warning'}
+                    {qi.severity === 'error' ? 'Error' : qi.severity === 'info' ? 'Info' : 'Warning'}
                   </span>
                   <span className="diag-issue__count">
                     {qi.data?.affectedItemCount ?? 0} affected
@@ -980,10 +1011,10 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
                     <code className="diag-code">{qi.code}</code>
                     <span
                       className={`diag-support diag-support--${
-                        qi.severity === 'error' ? 'unsupported' : 'partial'
+                        qi.severity === 'error' ? 'unsupported' : qi.severity === 'info' ? 'supported' : 'partial'
                       }`}
                     >
-                      {qi.severity === 'error' ? 'Error' : 'Warning'}
+                      {qi.severity === 'error' ? 'Error' : qi.severity === 'info' ? 'Info' : 'Warning'}
                     </span>
                     <span className="diag-issue__count">
                       {qi.data?.affectedItemCount ?? 0} affected
@@ -1035,6 +1066,15 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
         <h2 id="diag-measures-heading" className="diag-section__heading">
           Measures
         </h2>
+        {snapshot.populationInfo && (
+          <PopulationPanel
+            info={snapshot.populationInfo}
+            ruleText={describePopulationRule(snapshot.config)}
+            clonedItems={bulkClone ? bulkClone.data.affectedItemCount ?? 0 : null}
+            cloneRemediation={bulkClone?.data.remediation ?? null}
+          />
+        )}
+        {snapshot.blockingSignal === 'absent' && <BlockingNotRecordedNotice />}
         {snapshot.measureRows.length === 0 ? (
           <p className="diag-section__body">No measures were recorded.</p>
         ) : (

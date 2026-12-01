@@ -1,0 +1,106 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "60001",
+      "entries": [
+        {
+          "id": "600011",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "600012",
+          "created": "2024-03-08T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "60002",
+      "entries": []
+    },
+    {
+      "sourceId": "60003",
+      "entries": []
+    },
+    {
+      "sourceId": "60004",
+      "entries": []
+    },
+    {
+      "sourceId": "60005",
+      "entries": [
+        {
+          "id": "600051",
+          "created": "2024-03-06T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "600052",
+          "created": "2024-03-12T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "60006",
+      "entries": [
+        {
+          "id": "600061",
+          "created": "2024-03-07T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

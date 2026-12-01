@@ -1,0 +1,88 @@
+{
+  "issues": [
+    {
+      "id": "40001",
+      "key": "TST-1",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Done, reopened, done again",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-03-01T09:00:00.000Z",
+        "updated": "2024-03-13T10:00:00.000Z",
+        "resolutiondate": "2024-03-13T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "40002",
+      "key": "TST-2",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Straight through",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-03-04T09:00:00.000Z",
+        "updated": "2024-03-06T10:00:00.000Z",
+        "resolutiondate": "2024-03-06T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "40003",
+      "key": "TST-3",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Long wait in the backlog",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-02-15T09:00:00.000Z",
+        "updated": "2024-03-12T10:00:00.000Z",
+        "resolutiondate": "2024-03-12T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    }
+  ]
+}

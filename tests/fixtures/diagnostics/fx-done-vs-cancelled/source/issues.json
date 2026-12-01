@@ -1,0 +1,172 @@
+{
+  "issues": [
+    {
+      "id": "10001",
+      "key": "TST-1",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Done during the iteration",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-02-26T09:00:00.000Z",
+        "updated": "2024-03-08T10:00:00.000Z",
+        "resolutiondate": "2024-03-08T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10002",
+      "key": "TST-2",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Cancelled during the iteration",
+        "status": {
+          "id": "s-cancelled"
+        },
+        "created": "2024-02-26T09:00:00.000Z",
+        "updated": "2024-03-11T10:00:00.000Z",
+        "resolutiondate": "2024-03-11T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10003",
+      "key": "TST-3",
+      "fields": {
+        "issuetype": {
+          "name": "Story"
+        },
+        "summary": "Already done at iteration start",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-02-20T09:00:00.000Z",
+        "updated": "2024-03-01T10:00:00.000Z",
+        "resolutiondate": "2024-03-01T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10004",
+      "key": "TST-4",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Still in progress",
+        "status": {
+          "id": "s-active"
+        },
+        "created": "2024-02-26T09:00:00.000Z",
+        "updated": "2024-03-07T09:00:00.000Z",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10005",
+      "key": "TST-5",
+      "fields": {
+        "issuetype": {
+          "name": "Bug"
+        },
+        "summary": "Already cancelled at iteration start",
+        "status": {
+          "id": "s-cancelled"
+        },
+        "created": "2024-02-20T09:00:00.000Z",
+        "updated": "2024-03-02T10:00:00.000Z",
+        "resolutiondate": "2024-03-02T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10006",
+      "key": "TST-6",
+      "fields": {
+        "issuetype": {
+          "name": "Bug"
+        },
+        "summary": "Done during the iteration, second type",
+        "status": {
+          "id": "s-done"
+        },
+        "created": "2024-02-26T09:00:00.000Z",
+        "updated": "2024-03-13T10:00:00.000Z",
+        "resolutiondate": "2024-03-13T10:00:00.000Z",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": "IT-1"
+          }
+        ],
+        "customfield_10021": []
+      }
+    }
+  ]
+}

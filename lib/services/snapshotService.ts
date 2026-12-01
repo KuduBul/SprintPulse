@@ -21,6 +21,13 @@ import type {
 } from '@/lib/diagnostics/core/asOfReconstructor';
 import { loadRuleSet, RULE_SET_VERSION } from '@/lib/diagnostics/core/ruleSet';
 import { evaluateEvidence } from '@/lib/diagnostics/core';
+import { definitionHash } from '@/lib/diagnostics/core/definitionHash';
+import { MEASURE_SET_VERSION_2 } from '@/lib/diagnostics/core/measures';
+import {
+  deriveRequestOptions,
+  requestedFieldNames,
+} from '@/lib/diagnostics/connectors/jira/requestOptions';
+import { withDefaults } from '@/lib/validators/diagnostics';
 import { normalize } from '@/lib/diagnostics/core/normalizer';
 import { resolveThresholds } from '@/lib/diagnostics/core/thresholdResolver';
 import { classifyHistory } from '@/lib/diagnostics/core/pagination';
@@ -145,6 +152,10 @@ interface IdempotencyComponents {
   asOfIso: string;
   configVersion: number;
   ruleSetVersion: string;
+  /** Measure_Set_Version the Snapshot is built with (R13.3). */
+  measureSetVersion: number;
+  /** Definition_Hash of the configuration, after defaults (R13.3, R14.1). */
+  definitionHash: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -251,6 +262,41 @@ export interface SnapshotService {
   buildAndStage(jobId: string): Promise<void>;
   /** Atomic publish flip — implemented in task 15.6. */
   publish(jobId: string): Promise<string>;
+  /**
+   * Re-evaluates a published Snapshot's stored Raw_Payloads under the CURRENT
+   * Team_Configuration, with no source request (flow-experiment-support R13.5).
+   * Enqueues a `restage` job that starts at NORMALIZE; publishing it creates a
+   * new revision and never alters the published row. Concurrent requests for the
+   * same identity collapse to one open job. Throws {@link RestageUnavailableError}
+   * when a re-pull is required instead.
+   */
+  restage(userId: string, snapshotId: string): Promise<{ jobId: string }>;
+}
+
+/** Why a restage cannot run and a re-pull is required (R13.5). */
+export type RestageUnavailableReason = 'PAYLOADS_PURGED' | 'FIELD_NOT_RETRIEVED' | 'NO_SOURCE_JOB';
+
+/**
+ * A restage is not possible: the Raw_Payloads were purged, or a field the
+ * current definitions need was never requested. The message tells the
+ * Facilitator that a re-pull is required.
+ */
+export class RestageUnavailableError extends Error {
+  readonly code = 'RESTAGE_UNAVAILABLE' as const;
+  readonly reason: RestageUnavailableReason;
+  constructor(reason: RestageUnavailableReason, detail?: string) {
+    super(
+      `A re-pull is required: ${
+        reason === 'PAYLOADS_PURGED'
+          ? 'the stored source data has been removed'
+          : reason === 'FIELD_NOT_RETRIEVED'
+            ? `the current definitions need data that was not retrieved${detail ? ` (${detail})` : ''}`
+            : 'the original extraction is not available'
+      }.`,
+    );
+    this.name = 'RestageUnavailableError';
+    this.reason = reason;
+  }
 }
 
 export interface SnapshotServiceDeps {
@@ -322,6 +368,8 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
         asOfIso,
         configVersion,
         ruleSetVersion,
+        measureSetVersion: MEASURE_SET_VERSION_2,
+        definitionHash: hashDefinitions(currentConfig.config as TeamConfiguration),
       });
 
       // R27.8: unless re-pulling, return the highest-revision PUBLISHED Snapshot
@@ -383,6 +431,108 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
       return { jobId: job.id };
     },
 
+    async restage(userId: string, snapshotId: string): Promise<{ jobId: string }> {
+      const tenantKey = userId;
+
+      // Tenant-filtered; a foreign or unpublished id is an indistinguishable not-found.
+      const snapshot = await prisma.evidenceSnapshot.findFirst({
+        where: { id: snapshotId, tenantKey, status: 'published' },
+        select: { jobId: true, connectionScopeId: true },
+      });
+      if (!snapshot) throw new NotFoundError();
+
+      // The extraction that holds the Raw_Payloads: a restage of a restage reads
+      // the original job's payloads.
+      const published = await prisma.extractionJob.findFirst({
+        where: { id: snapshot.jobId, tenantKey },
+      });
+      if (!published) throw new RestageUnavailableError('NO_SOURCE_JOB');
+      const rootJob =
+        published.sourceJobId !== null
+          ? await prisma.extractionJob.findFirst({ where: { id: published.sourceJobId, tenantKey } })
+          : published;
+      const cursor = (rootJob?.phaseCursor as unknown as StoredPhaseCursor | null) ?? null;
+      if (!rootJob || !cursor || !cursor.iteration) throw new RestageUnavailableError('NO_SOURCE_JOB');
+
+      const scope = await prisma.connectionScope.findFirst({
+        where: { id: snapshot.connectionScopeId, tenantKey, isDeleted: false },
+        select: { id: true, connectionId: true },
+      });
+      if (!scope) throw new NotFoundError();
+
+      // Payloads must still exist: every completed page needs its stored body.
+      const purged = await prisma.pageLedgerEntry.count({
+        where: { jobId: rootJob.id, tenantKey, status: 'completed', payload: null },
+      });
+      if (purged > 0) throw new RestageUnavailableError('PAYLOADS_PURGED');
+
+      // The restage runs under the CURRENT configuration (R13.5).
+      const currentConfig = await configuration.current(userId, scope.id);
+      const config = currentConfig.config as TeamConfiguration;
+
+      // Fields the definitions need that the original job never requested. Item
+      // links are not required: without them clone detection reports not-run.
+      const retrieved = new Set(asStringArray((rootJob.requestedFields as Prisma.JsonValue | null) ?? null));
+      const needed = requestedFieldNames(
+        deriveRequestOptions(config, cursor.fields?.blockerCategoryFieldId ?? null),
+      ).filter((name) => name !== 'issuelinks' || config.excludeClonedItems === true);
+      const missing = needed.filter((name) => !retrieved.has(name));
+      if (missing.length > 0) throw new RestageUnavailableError('FIELD_NOT_RETRIEVED', missing.join(', '));
+
+      const idempotencyHash = computeIdempotencyHash({
+        tenantKey,
+        connectionId: scope.connectionId,
+        connectionScopeId: scope.id,
+        iterationId: rootJob.iterationId,
+        asOfIso: rootJob.asOf.toISOString(),
+        configVersion: currentConfig.version,
+        ruleSetVersion,
+        measureSetVersion: MEASURE_SET_VERSION_2,
+        definitionHash: hashDefinitions(config),
+      });
+
+      const job = await prisma.$transaction(async (tx) => {
+        await insertJobIfAbsent(tx, {
+          tenantKey,
+          connectionId: scope.connectionId,
+          connectionScopeId: scope.id,
+          iterationId: rootJob.iterationId,
+          asOf: rootJob.asOf,
+          asOfMode: rootJob.asOfMode,
+          configVersion: currentConfig.version,
+          ruleSetVersion,
+          idempotencyHash,
+          repull: false,
+          restage: {
+            sourceJobId: rootJob.id,
+            phaseCursor: cursor,
+            requestedFields: [...retrieved].sort(),
+          },
+        });
+        const open = await selectOpenJob(tx, tenantKey, idempotencyHash);
+        if (!open) throw new Error('Failed to locate the open Extraction_Job after insert');
+
+        await audit.log(
+          {
+            action: 'DIAG_REFRESH_REQUESTED',
+            actor: userId,
+            metadata: buildAuditMetadata({
+              tenantKey,
+              connectionId: scope.connectionId,
+              connectionScopeId: scope.id,
+              extractionJobId: open.id,
+              iterationId: rootJob.iterationId,
+              configurationVersion: currentConfig.version,
+              asOf: rootJob.asOf,
+            }),
+          },
+          tx,
+        );
+        return open;
+      });
+      return { jobId: job.id };
+    },
+
     // ---- Scaffolded members (later tasks) ---------------------------------
 
     async buildAndStage(jobId: string): Promise<void> {
@@ -431,7 +581,8 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
       // --- Read ONLY stored payloads (R27.3) --------------------------------
       // Every completed PageLedgerEntry for the job with its RawPayload body.
       const ledgerRows = await prisma.pageLedgerEntry.findMany({
-        where: { jobId, tenantKey },
+        // A restage reads the original job's Raw_Payloads (R13.4); no source request.
+        where: { jobId: job.sourceJobId ?? jobId, tenantKey },
         orderBy: [{ sequenceKey: 'asc' }, { pageIndex: 'asc' }],
         select: {
           phase: true,
@@ -491,6 +642,7 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
         capabilities: capabilityReport,
         thresholds,
         ruleSet,
+        measureSetVersion: MEASURE_SET_VERSION_2,
       };
 
       const output: EvidenceOutput = evaluateEvidence(evidenceInput);
@@ -713,8 +865,22 @@ function computeIdempotencyHash(components: IdempotencyComponents): string {
     iterationId: components.iterationId,
     ruleSetVersion: components.ruleSetVersion,
     tenantKey: components.tenantKey,
+    measureSetVersion: components.measureSetVersion,
+    definitionHash: components.definitionHash,
   });
   return createHash('sha256').update(canonical, 'utf8').digest('hex');
+}
+
+/**
+ * Definition_Hash of a stored configuration. Defaults are applied first so a
+ * legacy configuration (new fields absent) and one that spells out the defaults
+ * hash equal (R14.1, R14.5).
+ */
+function hashDefinitions(config: TeamConfiguration): string {
+  // A stored configuration already passed validation; `withDefaults` only fills
+  // absent fields, so narrowing it to the input shape is safe.
+  const filled = withDefaults(config as unknown as Parameters<typeof withDefaults>[0]);
+  return definitionHash(filled, MEASURE_SET_VERSION_2);
 }
 
 /** Serialises an object to JSON with keys sorted ascending, recursively. */
@@ -763,8 +929,31 @@ async function insertJobIfAbsent(
     ruleSetVersion: string;
     idempotencyHash: string;
     repull: boolean;
+    /** A restage job starts at NORMALIZE with the source job's resolved cursor. */
+    restage?: { sourceJobId: string; phaseCursor: unknown; requestedFields: string[] };
   },
 ): Promise<void> {
+  if (job.restage) {
+    await tx.$executeRaw`
+      INSERT INTO "ExtractionJob" (
+        "id", "tenantKey", "connectionId", "connectionScopeId", "iterationId",
+        "asOf", "asOfMode", "configVersion", "ruleSetVersion", "idempotencyHash",
+        "repull", "state", "phase", "phaseCursor", "kind", "sourceJobId", "requestedFields",
+        "createdAt", "updatedAt"
+      )
+      VALUES (
+        gen_random_uuid(), ${job.tenantKey}, ${job.connectionId}, ${job.connectionScopeId},
+        ${job.iterationId}, ${job.asOf}, ${job.asOfMode}, ${job.configVersion},
+        ${job.ruleSetVersion}, ${job.idempotencyHash}, ${job.repull}, 'queued', 'NORMALIZE',
+        ${JSON.stringify(job.restage.phaseCursor)}::jsonb, 'restage', ${job.restage.sourceJobId},
+        ${JSON.stringify(job.restage.requestedFields)}::jsonb, NOW(), NOW()
+      )
+      ON CONFLICT ("idempotencyHash")
+        WHERE "state" IN ('queued', 'running', 'waiting_rate_limit')
+        DO NOTHING
+    `;
+    return;
+  }
   await tx.$executeRaw`
     INSERT INTO "ExtractionJob" (
       "id", "tenantKey", "connectionId", "connectionScopeId", "iterationId",
@@ -781,7 +970,6 @@ async function insertJobIfAbsent(
       DO NOTHING
   `;
 }
-
 /**
  * Selects the single open Extraction_Job for the identity hash within the
  * transaction. Tenant-filtered; mirrors the partial unique index so at most one
@@ -1255,6 +1443,13 @@ async function stageSnapshot(args: {
         continuityFlags: [],
         continuityDetail: jsonSafe({ noBaseline: true }),
         measures: jsonSafe(output.measures),
+        // Flow experiment support (R13.2, R11.4). The Definition_Hash is taken
+        // after defaults so legacy and new configurations hash equal.
+        measureSetVersion: output.measureSetVersion ?? 1,
+        definitionHash: output.measureSetVersion ? hashDefinitions(config) : null,
+        blockingSignal: output.blockingSignal ?? null,
+        closeLagHours: output.closeLagHours ?? null,
+        ...(output.populationInfo ? { populationInfo: jsonSafe(output.populationInfo) } : {}),
       },
       select: { id: true },
     });

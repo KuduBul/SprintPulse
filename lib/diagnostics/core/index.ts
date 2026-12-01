@@ -61,7 +61,34 @@ import {
   type MembershipState,
   type ReferencedItem,
 } from './completeness';
-import { computeMeasures, type MeasureInputs } from './measures';
+import { computeChurnMeasures, computeItemChurn, type ItemChurn } from './calculator/churn';
+import {
+  computeFlowTimeMeasures,
+  computeItemFlowTimes,
+  type ItemFlowTimes,
+} from './calculator/flowTimes';
+import {
+  computeItemOutcome,
+  computeOutcomeMeasures,
+  type ItemOutcome,
+} from './calculator/outcomes';
+import { computeWip } from './calculator/wip';
+import {
+  BLOCKING_DERIVED_MEASURE_IDS,
+  blockingSignalAbsentIssue,
+  computeBlockingSignal,
+  dropBlockingObservations,
+  gateBlockingMeasures,
+  gateBlockingRuleResults,
+} from './calculator/blockingSignal';
+import { detectClones } from './cloneDetection';
+import { itemTypeMissingIssue, selectPopulation } from './population';
+import {
+  computeMeasures,
+  MEASURE_SET_VERSION_2,
+  type ConfidenceThresholds,
+  type MeasureInputs,
+} from './measures';
 import {
   evaluateObservations,
   RULE_CAPABILITIES,
@@ -92,6 +119,7 @@ import {
   ALL_CAPABILITIES,
   known,
   unknown,
+  type BlockingSignal,
   type Capability,
   type CapabilityReport,
   type EvidenceInput,
@@ -643,6 +671,155 @@ function usedCapabilityIds(scopeOverloadEnabled: boolean): Capability[] {
 }
 
 // ---------------------------------------------------------------------------
+// Measure_Set_Version 2 stage (flow-experiment-support R2–R7, R12, R13)
+// ---------------------------------------------------------------------------
+
+/** Blocking calculation for every member while the Blocking_Signal is `absent` (R7.2, R7.7). */
+const BLOCKING_UNKNOWN: BlockingResult = {
+  incidents: unknown('BLOCKING_SIGNAL_ABSENT'),
+  incidentCount: unknown('BLOCKING_SIGNAL_ABSENT'),
+  totalDurationMs: unknown('BLOCKING_SIGNAL_ABSENT'),
+  currentlyBlocked: unknown('BLOCKING_SIGNAL_ABSENT'),
+  confidence: 'unknown',
+  missingSource: null,
+};
+
+/** Per-item Version 2 results for one Item_Population member. */
+interface FlowExperimentItem {
+  sourceId: string;
+  outcome: ItemOutcome;
+  churn: ItemChurn;
+  times: ItemFlowTimes;
+}
+
+interface FlowExperimentStage {
+  measures: Measure[];
+  issues: QualityIssue[];
+  perItem: Map<string, FlowExperimentItem>;
+  populationInfo: NonNullable<EvidenceOutput['populationInfo']>;
+}
+
+/**
+ * Computes the Measures Version 2 adds over the Item_Population, plus the
+ * Snapshot-level Quality_Issues they raise. Members outside the population stay
+ * in every Version 1 Measure (R2.3); only these new Measures read the
+ * population. Pure: every instant comes from the frozen input.
+ */
+function computeFlowExperimentStage(
+  perItems: readonly PerItem[],
+  input: EvidenceInput,
+  iterationStart: number,
+  calendar: WorkingCalendar,
+  itemQuality: ReadonlyMap<string, QualityState> | undefined,
+): FlowExperimentStage {
+  const { config, asOf } = input;
+  const selection = selectPopulation(perItems.map((p) => p.item), config);
+  const inPopulation = new Set(selection.population.map((i) => i.sourceId));
+  const population = perItems.filter((p) => inPopulation.has(p.item.sourceId));
+  const thresholds: ConfidenceThresholds = {
+    minSampleSize: config.minSampleSize,
+    minCompleteness: config.minCompleteness,
+  };
+  const backlogStatusIds = config.backlogStatusIds ?? [];
+
+  const perItem = new Map<string, FlowExperimentItem>();
+  for (const p of population) {
+    const base = {
+      item: p.item,
+      events: p.events,
+      historyState: p.historyState,
+      membership: p.asOf.membership,
+    };
+    const outcome = computeItemOutcome({
+      ...base,
+      sets: config.sets,
+      iterationStart,
+      asOf,
+    });
+    const churn = computeItemChurn(p.asOf.membership);
+    const times = computeItemFlowTimes({
+      ...base,
+      sets: config.sets,
+      backlogStatusIds,
+      calendar,
+      asOf,
+      outcome,
+    });
+    perItem.set(p.item.sourceId, { sourceId: p.item.sourceId, outcome, churn, times });
+  }
+
+  const wip = computeWip({
+    items: population.map((p) => ({
+      item: p.item,
+      events: p.events,
+      historyState: p.historyState,
+      membership: p.asOf.membership,
+    })),
+    sets: config.sets,
+    backlogStatusIds,
+    calendar,
+    iterationStart,
+    asOf,
+    thresholds,
+    ...(itemQuality ? { itemQuality } : {}),
+  });
+
+  const rows = population.flatMap((p) => {
+    const flow = perItem.get(p.item.sourceId);
+    return flow ? [{ ...flow, type: p.item.type, qualityState: p.qualityState }] : [];
+  });
+
+  const measures: Measure[] = [
+    ...computeOutcomeMeasures(
+      rows.map((r) => ({
+        sourceId: r.sourceId,
+        type: r.type,
+        outcome: r.outcome,
+        qualityState: r.qualityState,
+      })),
+      thresholds,
+    ),
+    ...computeChurnMeasures(
+      rows.map((r) => ({ sourceId: r.sourceId, churn: r.churn, qualityState: r.qualityState })),
+      thresholds,
+    ),
+    wip.wipCount,
+    wip.wipSeries,
+    ...computeFlowTimeMeasures(
+      rows.map((r) => ({ sourceId: r.sourceId, times: r.times, qualityState: r.qualityState })),
+      { backlogConfigured: backlogStatusIds.length > 0, thresholds },
+    ),
+  ];
+
+  const itemsTotal = perItems.length;
+  const issues: QualityIssue[] = [...wip.issues];
+  const missing = itemTypeMissingIssue(selection.itemTypeMissing, itemsTotal);
+  if (missing) issues.push(missing);
+  issues.push(...detectClones(perItems.map((p) => p.item), config).issues);
+
+  return {
+    measures,
+    issues,
+    perItem,
+    populationInfo: {
+      size: selection.size,
+      excludedByType: selection.excludedByType,
+      excludedAsClone: selection.excludedAsClone,
+      itemTypeMissing: selection.itemTypeMissing,
+    },
+  };
+}
+
+/** Signed hours from the planned end to the completion time; `null` unless closed with both (R11.4). */
+function closeLagHoursOf(iteration: EvidenceInput['iteration']): number | null {
+  if (iteration.state !== 'closed') return null;
+  const end = isoToMs(iteration.endTime);
+  const completion = isoToMs(iteration.completionTime);
+  if (end === null || completion === null) return null;
+  return Math.round(((completion - end) / 3_600_000) * 100) / 100;
+}
+
+// ---------------------------------------------------------------------------
 // Entry point (R24.16, R24.17, R26.6, R26.8, R27.10)
 // ---------------------------------------------------------------------------
 
@@ -672,9 +849,31 @@ export function evaluateEvidence(input: EvidenceInput): EvidenceOutput {
   const members = [...stripped.items].sort((a, b) => compareIds(a.sourceId, b.sourceId));
 
   // 2–3. Reconstruct and calculate each member over the stripped inputs.
-  const perItems = members.map((item) =>
+  const measureSetVersion = stripped.measureSetVersion ?? 1;
+  const isVersion2 = measureSetVersion >= MEASURE_SET_VERSION_2;
+  const builtPerItems = members.map((item) =>
     buildPerItem(item, stripped.events, stripped, iterationStart, calendar),
   );
+
+  // Version 2: decide the Blocking_Signal before any blocking value is consulted.
+  // While it is `absent` every member's blocking calculation is `unknown`, so no
+  // numeric blocking value can reach a Measure, per-item result or rule (R7.2, R7.7).
+  const blockingSignal: BlockingSignal | null = isVersion2
+    ? computeBlockingSignal({
+        events: stripped.events,
+        blockedStatusIds: config.sets.blocked,
+        iterationStart,
+        asOf,
+        timezone: config.timezone,
+        ...(config.blockingRecordedSince !== undefined
+          ? { blockingRecordedSince: config.blockingRecordedSince }
+          : {}),
+      })
+    : null;
+  const perItems =
+    blockingSignal === 'absent'
+      ? builtPerItems.map((p) => ({ ...p, blocking: BLOCKING_UNKNOWN }))
+      : builtPerItems;
 
   // 4. Resolve Thresholds: the frozen input freeze wins for reproducibility;
   //    fall back to resolving from the configuration only when none were frozen
@@ -696,12 +895,36 @@ export function evaluateEvidence(input: EvidenceInput): EvidenceOutput {
 
   // 6. Aggregate the Measures (R22).
   const measureInputs = buildMeasureInputs(perItems, thresholds, config, blockingPartial);
-  const measures = computeMeasures(measureInputs);
+  let measures = computeMeasures(
+    measureInputs,
+    isVersion2 ? MEASURE_SET_VERSION_2 : undefined,
+  );
+  let stage: FlowExperimentStage | null = null;
+  if (isVersion2) {
+    stage = computeFlowExperimentStage(
+      perItems,
+      stripped,
+      iterationStart,
+      calendar,
+      measureInputs.itemQuality,
+    );
+    measures = gateBlockingMeasures([...measures, ...stage.measures], blockingSignal ?? 'recorded');
+  }
 
   // 5b. Quality_Issues: upstream findings (normalizer unmapped statuses,
   //     calculator / Measure excluded-unknown, as-of planned-end note) plus the
   //     Snapshot-scoped findings (R15.8, R15.13). Deterministic order.
   const upstream = collectUpstreamIssues(stripped, perItems, measures, completeness.itemsTotal);
+  if (stage) upstream.push(...stage.issues);
+  if (blockingSignal === 'absent') {
+    const present = new Set(measures.map((m) => m.id));
+    upstream.push(
+      blockingSignalAbsentIssue(
+        completeness.itemsTotal,
+        BLOCKING_DERIVED_MEASURE_IDS.filter((id) => present.has(id)),
+      ),
+    );
+  }
   const qualityIssues = collectQualityIssues(upstream, {}, completeness);
 
   // 5c. Snapshot Quality_State precedence (R15.6–R15.12).
@@ -732,10 +955,16 @@ export function evaluateEvidence(input: EvidenceInput): EvidenceOutput {
     ruleVersions: ruleSet.descriptor.rules,
     renderText: makeRenderer(ruleSet),
   };
-  const { observations, ruleResults } = evaluateObservations(context);
+  const evaluated = evaluateObservations(context);
+  // Second line of defence for the Blocking_Signal: the unknown blocking
+  // calculation already stops these rules matching, so this removes nothing
+  // unless a future rule path bypasses it (R7.2).
+  const signal: BlockingSignal = blockingSignal ?? 'recorded';
+  const observations = dropBlockingObservations(evaluated.observations, signal);
+  const ruleResults = gateBlockingRuleResults(evaluated.ruleResults, signal);
 
   // Per-item results stored with the Snapshot — no person context (R26).
-  const items: ItemResult[] = perItems.map((p) => toItemResult(p, stripped));
+  const items: ItemResult[] = perItems.map((p) => toItemResult(p, stripped, stage?.perItem));
 
   return {
     measures,
@@ -745,12 +974,33 @@ export function evaluateEvidence(input: EvidenceInput): EvidenceOutput {
     qualityState,
     qualityIssues,
     completeness,
+    ...(stage && blockingSignal
+      ? {
+          measureSetVersion: MEASURE_SET_VERSION_2,
+          blockingSignal,
+          populationInfo: stage.populationInfo,
+          closeLagHours: closeLagHoursOf(iteration),
+        }
+      : {}),
   };
 }
 
 // ---------------------------------------------------------------------------
 // Upstream Quality_Issue collection (R13.8, R9.9, R22.2)
 // ---------------------------------------------------------------------------
+
+/** Whole-Measure unknown reasons that have their own Quality_Issue or explanation. */
+const STRUCTURAL_UNKNOWN_REASONS: ReadonlySet<string> = new Set([
+  'BLOCKING_SIGNAL_ABSENT',
+  'BACKLOG_NOT_CONFIGURED',
+  'READINESS_NOT_CONFIGURED',
+  'TESTING_STAGE_NOT_MAPPED',
+  'FIELD_NOT_RETRIEVED',
+]);
+
+function isStructurallyUnknown(m: Measure): boolean {
+  return !m.value.known && STRUCTURAL_UNKNOWN_REASONS.has(m.value.reason);
+}
 
 /**
  * Collects the findings produced upstream and fed into the Quality_Issue set:
@@ -791,9 +1041,12 @@ function collectUpstreamIssues(
 
   // Measure excluded-unknown summary (R22.2): one finding when any Measure
   // excluded an unknown per-item value, naming the affected Measures.
-  const affectedMeasures = measures.filter((m) => m.excludedUnknown > 0).map((m) => m.id);
+  // A Measure that is unknown as a whole for a structural reason (not configured,
+  // not recorded, not retrieved) has its own explanation and is not summarised here.
+  const countedMeasures = measures.filter((m) => !isStructurallyUnknown(m));
+  const affectedMeasures = countedMeasures.filter((m) => m.excludedUnknown > 0).map((m) => m.id);
   if (affectedMeasures.length > 0) {
-    const maxExcluded = Math.max(...measures.map((m) => m.excludedUnknown));
+    const maxExcluded = Math.max(...countedMeasures.map((m) => m.excludedUnknown));
     issues.push({
       code: 'EXCLUDED_UNKNOWN',
       severity: 'warning',
@@ -854,7 +1107,11 @@ const RULE_CAPABILITIES_FOR_MEASURE: Readonly<Record<string, readonly Capability
  * context, R26). The tri-state calculations are keyed by Measure name so the
  * Snapshot stores exactly the values the Observations were derived from (R24.16).
  */
-function toItemResult(p: PerItem, input: EvidenceInput): ItemResult {
+function toItemResult(
+  p: PerItem,
+  input: EvidenceInput,
+  flow?: ReadonlyMap<string, FlowExperimentItem>,
+): ItemResult {
   const values: Record<string, Tri<unknown>> = {
     status: p.asOf.status,
     stage: p.asOf.stage,
@@ -867,6 +1124,24 @@ function toItemResult(p: PerItem, input: EvidenceInput): ItemResult {
     neverStarted: p.neverStarted.neverStarted,
     timeInTesting: p.timeInTesting,
   };
+  // Version 2: per-item flags and instants behind the new Measures (R4.4). Only
+  // Item_Population members carry them; no person-derived value is included.
+  const f = flow?.get(p.item.sourceId);
+  if (flow) values.inPopulation = known(f !== undefined);
+  if (f) {
+    values.committed = f.outcome.committed;
+    values.done = f.outcome.done;
+    values.cancelled = f.outcome.cancelled;
+    values.doneAt = known(f.outcome.doneAt);
+    values.addedAfterStart = f.churn.addedAfterStart;
+    values.addedAt = known(f.churn.addedAt);
+    values.removedBeforeAsOf = f.churn.removedBeforeAsOf;
+    values.removedAt = known(f.churn.removedAt);
+    values.startedAt = f.times.startedAt;
+    if (f.times.age) values.itemAge = f.times.age;
+    if (f.times.cycleTime) values.cycleTime = f.times.cycleTime;
+    if (f.times.leadTime) values.leadTime = f.times.leadTime;
+  }
   return {
     sourceId: p.item.sourceId,
     historyState: p.historyState,

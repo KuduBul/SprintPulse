@@ -74,78 +74,78 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 ### Milestone B: Baseline-critical Measures
 
 - [ ] 4. Population and outcomes
-  - [ ] 4.1 Implement `core/population.ts`
+  - [x] 4.1 Implement `core/population.ts`
     - Item_Population selection with type rules and clone exclusion, counts of exclusions, `ITEM_TYPE_MISSING` handling
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
-  - [ ]* 4.2 Write property test for population partition
+  - [x]* 4.2 Write property test for population partition
     - **Property FX-P1: population partition**
     - **Validates: Requirements 2.6**
-  - [ ] 4.3 Implement `core/calculator/outcomes.ts`
+  - [x] 4.3 Implement `core/calculator/outcomes.ts`
     - Committed_Items, Done_Item, Cancelled_Item, `committed_count`, `done_count`, `cancelled_count`, `commitment_completion_rate`, type breakdown on `done_count`
     - _Requirements: 3.1, 3.2, 3.3, 3.5_
-  - [ ]* 4.4 Write property tests for outcomes
+  - [x]* 4.4 Write property tests for outcomes
     - **Property FX-P2: outcome partition and proportion bounds**; **Property FX-P3: breakdown sums**
     - **Validates: Requirements 3.5, 3.6**
-  - [ ] 4.5 Implement `core/calculator/churn.ts`
+  - [x] 4.5 Implement `core/calculator/churn.ts`
     - `scope_added_count`, `scope_removed_count`, `scope_added_share`, `scope_removed_share`; store per-item flags and instants in the item results
     - _Requirements: 4.1, 4.2, 4.3, 4.4_
-  - [ ]* 4.6 Write property test for churn
+  - [x]* 4.6 Write property test for churn
     - **Property FX-P4: churn bounds and removed items never Done**
     - **Validates: Requirements 4.2, 4.4**
 
 - [ ] 5. Flow Measures
-  - [ ] 5.1 Implement `core/calculator/wip.ts`
+  - [x] 5.1 Implement `core/calculator/wip.ts`
     - `wip_count` (started and not terminal, with a breakdown by Stage) and `wip_series` (Working_Day boundaries, at most 62 points, `SERIES_TRUNCATED`); `unknown('BACKLOG_NOT_CONFIGURED')` when `backlogStatusIds` is empty, with no Stage-based fallback
     - _Requirements: 5.1, 5.2, 5.3, 5.5_
-  - [ ]* 5.2 Write property test for WIP
+  - [x]* 5.2 Write property test for WIP
     - **Property FX-P5: series consistency**
     - **Validates: Requirements 5.4**
-  - [ ] 5.3 Implement `core/calculator/flowTimes.ts`
+  - [x] 5.3 Implement `core/calculator/flowTimes.ts`
     - Started_Instant (first instant outside the Backlog_Status_Set; created-outside-backlog starts at creation), `item_age`, `cycle_time`, `lead_time` with quartiles and p85; the clock includes blocked and waiting time; returned-to-backlog rule; `unknown('BACKLOG_NOT_CONFIGURED')` for age and cycle time when the set is empty
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
-  - [ ]* 5.4 Write property test for time ordering
+  - [x]* 5.4 Write property test for time ordering
     - **Property FX-P6: cycle time ≤ lead time; quartiles ≤ p85**
     - **Validates: Requirements 6.6**
-  - [ ] 5.5 Extend `measures.ts` for Measure_Set_Version 2
+  - [x] 5.5 Extend `measures.ts` for Measure_Set_Version 2
     - `breakdown`, `series` and `percentiles` support, the Version 2 set (Version 1 minus `completion_count`), invariants of Base Requirement 22 applied to every new Measure
     - _Requirements: 13.1, 13.6, 3.4_
 
 - [ ] 6. Honest unknowns and warnings
-  - [ ] 6.1 Implement `core/calculator/blockingSignal.ts`
+  - [x] 6.1 Implement `core/calculator/blockingSignal.ts`
     - Blocking_Signal rule, `blockingRecordedSince` override, `unknown('BLOCKING_SIGNAL_ABSENT')` for blocking Measures and rule results, the `BLOCKING_SIGNAL_ABSENT` Quality_Issue
     - _Requirements: 7.1, 7.2, 7.3, 7.6_
-  - [ ]* 6.2 Write property test for blocking honesty
+  - [x]* 6.2 Write property test for blocking honesty
     - **Property FX-P7: absent signal gives no numeric blocking value**
     - **Validates: Requirements 7.7**
-  - [ ] 6.3 Implement `core/cloneDetection.ts`
+  - [x] 6.3 Implement `core/cloneDetection.ts`
     - `isClone`, the `BULK_CLONED_ITEMS` and `CLONE_DETECTION_NOT_RUN` Quality_Issues, no Measure change unless `excludeClonedItems`
     - _Requirements: 12.2, 12.3, 12.4, 12.5_
 
 - [ ] 7. Wiring, versioning and comparability
-  - [ ] 7.1 Wire Measure_Set_Version 2 into `evaluateEvidence`
+  - [x] 7.1 Wire Measure_Set_Version 2 into `evaluateEvidence`
     - Population, outcomes, churn, WIP, flow times, blocking signal and clone detection; `classificationInputs` and `assignee` stripped before results; people-independence preserved
     - _Requirements: 13.2, 20.1, 20.2_
-  - [ ] 7.2 Implement `core/definitionHash.ts`
+  - [x] 7.2 Implement `core/definitionHash.ts`
     - Canonical JSON and SHA-256 per the design
     - _Requirements: 14.1_
-  - [ ]* 7.3 Write property test for the hash
+  - [x]* 7.3 Write property test for the hash
     - **Property FX-P10: definition hash stability**
     - **Validates: Requirements 14.5**
-  - [ ] 7.4 Store the new Snapshot fields
+  - [x] 7.4 Store the new Snapshot fields
     - In `snapshotService.buildAndStage` write `measureSetVersion`, `definitionHash`, `blockingSignal`, `closeLagHours`, `populationInfo`; include both versions in the idempotency hash
     - _Requirements: 13.2, 13.3, 11.4_
-  - [ ] 7.5 Implement restage
+  - [x] 7.5 Implement restage
     - `snapshotService.restage`, `kind = 'restage'` jobs reading Raw_Payloads by `sourceJobId`, `FIELD_NOT_RETRIEVED` when a required field was not requested, re-pull message
     - _Requirements: 13.4, 13.5, 14.4_
-  - [ ]* 7.6 Write smoke test for restage
+  - [x]* 7.6 Write smoke test for restage
     - Dev DB: a restage creates a new revision, never alters the published row, and makes no source request
     - _Requirements: 13.5_
-  - [ ] 7.7 Extend the Evidence_View for the new Measures
+  - [x] 7.7 Extend the Evidence_View for the new Measures
     - Show Item_Population counts, done and cancelled, churn, WIP series chart with table, age and time distributions, "Blocking not recorded for this Sprint", clone warning, and the "includes cancelled items" label on Version 1 `completion_count`
     - _Requirements: 2.5, 3.4, 7.4_
 
 - [ ] 8. Golden fixtures for Milestone B (required)
-  - [ ] 8.1 Add fixtures
+  - [x] 8.1 Add fixtures
     - Done versus Cancelled with items done at start, commitment completion with a removed and an added item, WIP series across a DST change, cycle and lead time with a reopened item, absent versus recorded Blocking_Signal, a bulk-clone Sprint, started-clock cases (created outside Backlog, returned to Backlog and restarted, waiting in a dependency status counted as started, `backlogStatusIds` not configured)
     - Pin Rule_Versions and Measure_Set_Version; re-record only with `RECORD_GOLDEN=1`
     - _Requirements: 21.3, 21.4_

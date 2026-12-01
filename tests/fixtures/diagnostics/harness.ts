@@ -91,6 +91,11 @@ interface InputFile {
   thresholds: ResolvedThreshold[];
   /** Field IDs for the Jira mapper; only needed in the raw-source wiring. */
   fieldIds?: FieldIds;
+  /**
+   * Measure_Set_Version to evaluate with. Absent means Version 1, so every
+   * pre-existing fixture keeps its recorded output unchanged.
+   */
+  measureSetVersion?: 1 | 2;
   /** Present only in the pre-built wiring. */
   items?: EvidenceInput['items'];
   events?: EvidenceInput['events'];
@@ -256,6 +261,7 @@ export function buildEvidenceInput(scenario: Scenario): EvidenceInput {
       capabilities: input.capabilities,
       thresholds: input.thresholds ?? [],
       ruleSet: ruleSet.descriptor,
+      ...(input.measureSetVersion ? { measureSetVersion: input.measureSetVersion } : {}),
     };
   }
 
@@ -292,6 +298,7 @@ export function buildEvidenceInput(scenario: Scenario): EvidenceInput {
     capabilities: input.capabilities,
     thresholds: input.thresholds ?? [],
     ruleSet: ruleSet.descriptor,
+    ...(input.measureSetVersion ? { measureSetVersion: input.measureSetVersion } : {}),
   };
 }
 

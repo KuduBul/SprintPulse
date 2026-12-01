@@ -1,0 +1,106 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "50001",
+      "entries": [
+        {
+          "id": "500011",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "500012",
+          "created": "2024-03-08T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "50002",
+      "entries": [
+        {
+          "id": "500021",
+          "created": "2024-03-05T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-todo",
+              "to": "s-active"
+            }
+          ]
+        },
+        {
+          "id": "500022",
+          "created": "2024-03-07T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10021",
+              "field": "Flagged",
+              "from": null,
+              "to": "Impediment",
+              "toString": "Impediment"
+            }
+          ]
+        },
+        {
+          "id": "500023",
+          "created": "2024-03-08T09:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "customfield_10021",
+              "field": "Flagged",
+              "from": "Impediment",
+              "to": null,
+              "toString": null
+            }
+          ]
+        },
+        {
+          "id": "500024",
+          "created": "2024-03-12T10:00:00.000Z",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "items": [
+            {
+              "fieldId": "status",
+              "field": "status",
+              "from": "s-active",
+              "to": "s-done"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

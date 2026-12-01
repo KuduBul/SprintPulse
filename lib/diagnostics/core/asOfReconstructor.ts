@@ -284,7 +284,7 @@ export interface AsOfState {
 }
 
 /** Resolves a status ID to its Flow Stage from the configured sets (design). */
-function stageForStatus(statusId: string, sets: TeamConfiguration['sets']): Stage {
+export function stageForStatus(statusId: string, sets: TeamConfiguration['sets']): Stage {
   if (sets.not_started.includes(statusId)) return 'not_started';
   if (sets.active.includes(statusId)) return 'active';
   if (sets.testing.includes(statusId)) return 'testing';

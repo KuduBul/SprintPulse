@@ -65,6 +65,11 @@ export const QUALITY_ISSUE_LABELS = {
   BOARD_CONFIG_UNAVAILABLE: 'board configuration unavailable',
   EMPTY_ITERATION: 'empty iteration',
   PLANNED_END_USED_FOR_COMPLETION: 'planned end used for completion',
+  BLOCKING_SIGNAL_ABSENT: 'blocking not recorded',
+  BULK_CLONED_ITEMS: 'many cloned items',
+  CLONE_DETECTION_NOT_RUN: 'clone detection not run',
+  ITEM_TYPE_MISSING: 'item type missing',
+  SERIES_TRUNCATED: 'series shortened',
 } as const satisfies Record<string, string>;
 
 /** Label for a Quality_Issue code that has no entry in {@link QUALITY_ISSUE_LABELS}. */
@@ -96,6 +101,19 @@ export const MEASURE_LABELS = {
   backward_transitions: 'backward transitions',
   status_age: 'status age',
   time_in_testing: 'time in testing',
+  committed_count: 'committed items',
+  done_count: 'done items',
+  cancelled_count: 'cancelled items',
+  commitment_completion_rate: 'commitment completion rate',
+  scope_added_count: 'items added to scope',
+  scope_removed_count: 'items removed from scope',
+  scope_added_share: 'share of scope added',
+  scope_removed_share: 'share of scope removed',
+  wip_count: 'work in progress',
+  wip_series: 'work in progress series',
+  item_age: 'item age',
+  cycle_time: 'cycle time',
+  lead_time: 'lead time',
 } as const satisfies Record<string, string>;
 
 /** Any label a template may interpolate from a closed enum map (R25.3). */

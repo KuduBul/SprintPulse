@@ -334,7 +334,7 @@ export type QualityState = 'complete' | 'degraded' | 'partial' | 'invalid';
 /** Order: `normal` > `low` > `unknown` (R24.13). */
 export type Confidence = 'normal' | 'low' | 'unknown';
 
-export type QualitySeverity = 'error' | 'warning';
+export type QualitySeverity = 'error' | 'warning' | 'info';
 
 /** Structured data-quality finding (R15.10). */
 export interface QualityIssue {
@@ -470,6 +470,11 @@ export interface EvidenceInput {
   capabilities: CapabilityReport;
   thresholds: ResolvedThreshold[];
   ruleSet: RuleSet;
+  /**
+   * Measure_Set_Version to compute (flow-experiment-support R13). Absent means 1,
+   * so every pre-existing caller and stored input keeps its Version 1 output.
+   */
+  measureSetVersion?: 1 | 2;
 }
 
 /** Per-Work_Item results stored with the Snapshot (no person context). */
@@ -490,4 +495,17 @@ export interface EvidenceOutput {
   qualityState: QualityState;
   qualityIssues: QualityIssue[];
   completeness: CompletenessRecord;
+  /** Set only for Measure_Set_Version 2 (flow-experiment-support R13). */
+  measureSetVersion?: 1 | 2;
+  /** Version 2 only: whether blocking was recorded for the evidence window (R7). */
+  blockingSignal?: BlockingSignal;
+  /** Version 2 only: Item_Population counts (R2.3). */
+  populationInfo?: {
+    size: number;
+    excludedByType: number;
+    excludedAsClone: number;
+    itemTypeMissing: number;
+  };
+  /** Version 2 only: signed hours from planned end to completion, closed Iterations only (R11.4). */
+  closeLagHours?: number | null;
 }

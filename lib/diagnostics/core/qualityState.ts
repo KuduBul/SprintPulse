@@ -194,7 +194,7 @@ export interface SnapshotQualityInput {
  *    (R15.7).
  * 3. `degraded` — not invalid or partial, and any of: ratio below 1; a used
  *    Capability is partial or unsupported; at least one Quality_Issue of
- *    severity warning or error exists (R15.8). The empty-Iteration case reaches
+ *    severity warning or error exists (R15.8; `info` never degrades). The empty-Iteration case reaches
  *    `degraded` through its `EMPTY_ITERATION` warning issue (R15.13).
  * 4. `complete` — none of the above: ratio equals 1, every used Capability is
  *    supported, and no Quality_Issue exists (R15.9).
@@ -217,7 +217,8 @@ export function computeSnapshotQualityState(input: SnapshotQualityInput): Qualit
 
   const ratioBelowOne = completeness.completenessRatio < 1;
   const capabilityGap = usedCapabilityNotSupported(usedCapabilities, usedCapabilityIds);
-  const hasIssue = issues.length > 0;
+  // `info` issues are informational and never lower the Quality_State.
+  const hasIssue = issues.some((i) => i.severity !== 'info');
 
   if (ratioBelowOne || capabilityGap || hasIssue) return 'degraded';
 

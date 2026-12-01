@@ -26,6 +26,14 @@
  *     - derives the Measure value, mapping a 0-sample Measure to `unknown`
  *       value with `confidence: 'unknown'` (R22.4), never 0.
  *
+ * Measure_Set_Version 2 (flow-experiment-support, R13): {@link buildMeasure}
+ * also supports a `breakdown` (count Measures, at most 30 keys), the 85th
+ * percentile on distributions (`includeP85`), {@link buildSeriesMeasure} for
+ * `series` Measures (at most 62 points) and {@link unknownMeasure} for a whole
+ * Measure that is unknown for one reason (for example `BACKLOG_NOT_CONFIGURED`).
+ * Version 1 output is unchanged: none of these options is set by
+ * {@link computeMeasures} for the Version 1 set.
+ *
  * Distribution quartiles (R22.9, design): linear interpolation between closest
  * ranks, `q(p) = x[⌊h⌋] + (h − ⌊h⌋)(x[⌊h⌋+1] − x[⌊h⌋])` with `h = (n − 1)p`,
  * over the ascending known values. With one known value q1 = median = q3.
@@ -60,12 +68,15 @@ import type { NeverStartedResult } from './calculator/neverStarted';
 import type { ReworkResult } from './calculator/rework';
 import type { StaleFlowResult } from './calculator/staleFlow';
 import type {
+  BreakdownEntry,
   Confidence,
+  Instant,
   Measure,
   MeasureKind,
   QualityState,
   Quartiles,
   Tri,
+  UnknownReason,
 } from './types';
 import { known, unknown } from './types';
 
@@ -140,17 +151,32 @@ export function measureConfidence(
  */
 export function quartiles(values: readonly number[]): Quartiles {
   const sorted = [...values].sort((a, b) => a - b);
-  const q = (p: number): number => {
-    const n = sorted.length;
-    const h = (n - 1) * p;
-    const lo = Math.floor(h);
-    const hi = lo + 1;
-    const base = sorted[lo] ?? 0;
-    if (hi >= n) return base;
-    const next = sorted[hi] ?? base;
-    return base + (h - lo) * (next - base);
+  return {
+    q1: interpolate(sorted, 0.25),
+    median: interpolate(sorted, 0.5),
+    q3: interpolate(sorted, 0.75),
   };
-  return { q1: q(0.25), median: q(0.5), q3: q(0.75) };
+}
+
+/**
+ * Percentile `p` (0..1) of a non-empty sample by the same linear interpolation
+ * between closest ranks as {@link quartiles} (flow-experiment-support FX3), so
+ * a median and a percentile are never computed two different ways.
+ */
+export function percentile(values: readonly number[], p: number): number {
+  return interpolate([...values].sort((a, b) => a - b), p);
+}
+
+/** Linear interpolation between closest ranks over an ascending, non-empty sample. */
+function interpolate(sorted: readonly number[], p: number): number {
+  const n = sorted.length;
+  const h = (n - 1) * p;
+  const lo = Math.floor(h);
+  const hi = lo + 1;
+  const base = sorted[lo] ?? 0;
+  if (hi >= n) return base;
+  const next = sorted[hi] ?? base;
+  return base + (h - lo) * (next - base);
 }
 
 // ---------------------------------------------------------------------------
@@ -161,7 +187,7 @@ export function quartiles(values: readonly number[]): Quartiles {
 const QUALITY_ORDER: readonly QualityState[] = ['invalid', 'partial', 'degraded', 'complete'];
 
 /** The worse (higher-precedence) of two Quality_States (R15.12). */
-function worseQuality(a: QualityState, b: QualityState): QualityState {
+export function worseQuality(a: QualityState, b: QualityState): QualityState {
   return QUALITY_ORDER.indexOf(a) <= QUALITY_ORDER.indexOf(b) ? a : b;
 }
 
@@ -171,6 +197,12 @@ export interface MeasureItem {
   value: Tri<number>;
   /** Item Quality_State (R15.11); the Measure takes the worst across known items. */
   qualityState: QualityState;
+  /**
+   * Breakdown key for the item (a type name, Demand_Class, Blocker_Category
+   * code or Stage name; never a person). Read only when
+   * {@link BuildMeasureOptions.breakdown} is set.
+   */
+  key?: string;
 }
 
 /** Options shared by every Measure built through {@link buildMeasure}. */
@@ -198,6 +230,13 @@ export interface BuildMeasureOptions {
   capabilityFloor?: Confidence;
   /** Extra Quality_State ceiling, e.g. `partial` for a partial capability (R15.11). */
   qualityFloor?: QualityState;
+  /**
+   * `count` Measures only, with the default sum reducer: attach a breakdown of
+   * the known values by {@link MeasureItem.key}. Entries sum to the value.
+   */
+  breakdown?: boolean;
+  /** `distribution` Measures only: also report the 85th percentile (R6.4, R11.1). */
+  includeP85?: boolean;
 }
 
 /**
@@ -264,6 +303,7 @@ export function buildMeasure(options: BuildMeasureOptions): Measure {
       unit,
       qualityState,
       confidence: 'unknown',
+      ...(kind === 'distribution' && options.includeP85 ? { percentiles: { p85: null } } : {}),
     };
   }
 
@@ -306,6 +346,7 @@ export function buildMeasure(options: BuildMeasureOptions): Measure {
   }
 
   if (kind === 'count') {
+    const entries = options.breakdown ? buildBreakdown(population) : [];
     return {
       id,
       kind,
@@ -318,6 +359,7 @@ export function buildMeasure(options: BuildMeasureOptions): Measure {
       unit,
       qualityState,
       confidence,
+      ...(options.breakdown ? { breakdown: entries } : {}),
     };
   }
 
@@ -334,7 +376,191 @@ export function buildMeasure(options: BuildMeasureOptions): Measure {
     unit,
     qualityState,
     confidence,
+    ...(options.includeP85 ? { percentiles: { p85: percentile(knownValues, 0.85) } } : {}),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Breakdown, series and whole-Measure unknown (Measure_Set_Version 2, R13.1)
+// ---------------------------------------------------------------------------
+
+/** Upper bound on breakdown keys per Measure (R13.1). */
+export const MAX_BREAKDOWN_KEYS = 30;
+/** Upper bound on series points per Measure (R5.2, R13.1). */
+export const MAX_SERIES_POINTS = 62;
+/** Breakdown key used for items with no key, so the entries still sum to the value. */
+export const BREAKDOWN_UNSPECIFIED_KEY = '(unspecified)';
+/** Breakdown key that folds the smallest keys when there are more than 30. */
+export const BREAKDOWN_OTHER_KEY = '(other)';
+
+/**
+ * Sums the known per-item values by key. Keys come only from
+ * {@link MeasureItem.key}, so no person-derived key can enter here. Zero
+ * entries are dropped. With more than {@link MAX_BREAKDOWN_KEYS} keys the
+ * largest 29 are kept and the rest fold into {@link BREAKDOWN_OTHER_KEY}, so
+ * the entries still sum to the Measure value. Output is ordered by key
+ * (code-point order) for determinism.
+ */
+function buildBreakdown(population: readonly MeasureItem[]): BreakdownEntry[] {
+  const totals = new Map<string, number>();
+  for (const item of population) {
+    if (!item.value.known) continue;
+    const key = item.key ?? BREAKDOWN_UNSPECIFIED_KEY;
+    totals.set(key, (totals.get(key) ?? 0) + item.value.value);
+  }
+  let entries: BreakdownEntry[] = [...totals]
+    .map(([key, value]) => ({ key, value }))
+    .filter((e) => e.value !== 0);
+  if (entries.length > MAX_BREAKDOWN_KEYS) {
+    const byValue = [...entries].sort((a, b) => b.value - a.value || compareKeys(a.key, b.key));
+    const kept = byValue.slice(0, MAX_BREAKDOWN_KEYS - 1);
+    const folded = byValue.slice(MAX_BREAKDOWN_KEYS - 1).reduce((sum, e) => sum + e.value, 0);
+    entries = [...kept, { key: BREAKDOWN_OTHER_KEY, value: folded }];
+  }
+  return entries.sort((a, b) => compareKeys(a.key, b.key));
+}
+
+function compareKeys(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Options for {@link buildSeriesMeasure}. */
+export interface BuildSeriesOptions {
+  id: string;
+  unit: string;
+  /** Ascending in time; the last point is the Measure value. */
+  points: readonly { at: Instant; value: number }[];
+  samplePopulationSize: number;
+  /** Items excluded from every point because their history is not usable (R5.3). */
+  excludedUnknown: number;
+  thresholds: ConfidenceThresholds;
+  qualityState?: QualityState;
+}
+
+/** Keeps the most recent {@link MAX_SERIES_POINTS} points and says whether any were dropped. */
+export function truncateSeries<T>(points: readonly T[]): { points: T[]; truncated: boolean } {
+  const truncated = points.length > MAX_SERIES_POINTS;
+  return { points: truncated ? points.slice(points.length - MAX_SERIES_POINTS) : [...points], truncated };
+}
+
+/**
+ * Builds a `series` Measure (R5.2, R13.1). The value is the last point's value,
+ * so a series and its matching `count` Measure can be compared directly. Like
+ * every Measure it follows R22: sample size + excluded-unknown = population,
+ * and a 0-sample Measure has an `unknown` value and Confidence (R22.4).
+ */
+export function buildSeriesMeasure(options: BuildSeriesOptions): Measure {
+  const { id, unit, samplePopulationSize, excludedUnknown, thresholds } = options;
+  const sampleSize = Math.max(0, samplePopulationSize - excludedUnknown);
+  const { points } = truncateSeries(options.points);
+  const qualityState = options.qualityState ?? 'complete';
+  const last = points[points.length - 1];
+
+  if (sampleSize === 0 || last === undefined) {
+    return {
+      id,
+      kind: 'series',
+      value: unknown('NO_SAMPLE'),
+      numerator: NOT_APPLICABLE,
+      denominator: NOT_APPLICABLE,
+      samplePopulationSize,
+      sampleSize,
+      excludedUnknown,
+      unit,
+      qualityState,
+      confidence: 'unknown',
+    };
+  }
+  return {
+    id,
+    kind: 'series',
+    value: known(last.value),
+    numerator: NOT_APPLICABLE,
+    denominator: NOT_APPLICABLE,
+    samplePopulationSize,
+    sampleSize,
+    excludedUnknown,
+    unit,
+    qualityState,
+    confidence: measureConfidence(samplePopulationSize, sampleSize, excludedUnknown, thresholds),
+    series: points,
+  };
+}
+
+/**
+ * A Measure that is unknown as a whole for one reason (for example
+ * `BACKLOG_NOT_CONFIGURED` or `BLOCKING_SIGNAL_ABSENT`). Every population member
+ * is counted as excluded-unknown so sample size + excluded-unknown still equals
+ * the population (R22.6); the value is `unknown` and Confidence `unknown`
+ * (R22.4), never 0.
+ */
+export function unknownMeasure(options: {
+  id: string;
+  kind: MeasureKind;
+  unit: string;
+  reason: UnknownReason;
+  samplePopulationSize: number;
+  qualityState?: QualityState;
+}): Measure {
+  const { id, kind, unit, reason, samplePopulationSize } = options;
+  return {
+    id,
+    kind,
+    value: unknown(reason),
+    numerator: NOT_APPLICABLE,
+    denominator: NOT_APPLICABLE,
+    samplePopulationSize,
+    sampleSize: 0,
+    excludedUnknown: samplePopulationSize,
+    unit,
+    qualityState: options.qualityState ?? 'complete',
+    confidence: 'unknown',
+  };
+}
+
+/**
+ * Checks the R22 invariants that apply to every Measure, plus the Version 2
+ * limits. Returns a list of violated invariants (empty when the Measure is
+ * sound). Used by tests and by the evaluation pipeline as a guard.
+ *
+ *  - sample size + excluded-unknown = sample population size (R22.6);
+ *  - sample size 0 → value `unknown` and Confidence `unknown` (R22.4);
+ *  - a known proportion has 0 ≤ numerator ≤ denominator and value in [0, 1];
+ *  - quartiles satisfy q1 ≤ median ≤ q3, and p85 is not below q3 (R6.6);
+ *  - a breakdown has at most 30 keys, unique keys, and sums to the value (R3.5);
+ *  - a series has at most 62 points, and its last point is the value (R5.4).
+ */
+export function measureInvariantViolations(m: Measure): string[] {
+  const v: string[] = [];
+  const EPS = 1e-9;
+  if (m.sampleSize + m.excludedUnknown !== m.samplePopulationSize) v.push('population-partition');
+  if (m.sampleSize === 0 && (m.value.known || m.confidence !== 'unknown')) v.push('zero-sample');
+  if (m.kind === 'proportion' && m.value.known && typeof m.value.value === 'number') {
+    const num = m.numerator.known ? m.numerator.value : NaN;
+    const den = m.denominator.known ? m.denominator.value : NaN;
+    if (!(num >= 0 && num <= den)) v.push('proportion-bounds');
+    if (m.value.value < 0 || m.value.value > 1) v.push('proportion-range');
+  }
+  if (m.kind === 'distribution' && m.value.known && typeof m.value.value === 'object') {
+    const q = m.value.value;
+    if (!(q.q1 <= q.median + EPS && q.median <= q.q3 + EPS)) v.push('quartile-order');
+    const p85 = m.percentiles?.p85;
+    if (p85 !== undefined && p85 !== null && p85 + EPS < q.q3) v.push('p85-order');
+  }
+  if (m.breakdown !== undefined) {
+    if (m.breakdown.length > MAX_BREAKDOWN_KEYS) v.push('breakdown-size');
+    if (new Set(m.breakdown.map((e) => e.key)).size !== m.breakdown.length) v.push('breakdown-keys');
+    if (m.value.known && typeof m.value.value === 'number') {
+      const total = m.breakdown.reduce((s, e) => s + e.value, 0);
+      if (Math.abs(total - m.value.value) > EPS) v.push('breakdown-sum');
+    }
+  }
+  if (m.series !== undefined) {
+    if (m.series.length > MAX_SERIES_POINTS) v.push('series-size');
+    const last = m.series[m.series.length - 1];
+    if (m.value.known && last !== undefined && m.value.value !== last.value) v.push('series-last');
+  }
+  return v;
 }
 
 // ---------------------------------------------------------------------------
@@ -482,7 +708,10 @@ export const MEASURE_IDS = {
  * `count.value` only for items whose `count` is known; items with an `unknown`
  * count are excluded (R20.6, R20.9) and the lower bounds never enter the total.
  */
-export function computeMeasures(inputs: MeasureInputs): Measure[] {
+export function computeMeasures(
+  inputs: MeasureInputs,
+  measureSetVersion: MeasureSetVersion = MEASURE_SET_VERSION_1,
+): Measure[] {
   const thresholds: ConfidenceThresholds = {
     minSampleSize: inputs.minSampleSize,
     minCompleteness: inputs.minCompleteness,
@@ -642,7 +871,7 @@ export function computeMeasures(inputs: MeasureInputs): Measure[] {
     thresholds,
   });
 
-  return [
+  const versionOne = [
     carryOverRate,
     ageingWipRate,
     testingWaitRate,
@@ -654,4 +883,60 @@ export function computeMeasures(inputs: MeasureInputs): Measure[] {
     statusAge,
     timeInTesting,
   ];
+  // Version 2 drops `completion_count` on purpose: it counts cancelled items,
+  // and `done_count` / `cancelled_count` replace it (R3.4). Version 1 output is
+  // returned unchanged.
+  return measureSetVersion === MEASURE_SET_VERSION_2
+    ? versionOne.filter((m) => m.id !== MEASURE_IDS.completionCount)
+    : versionOne;
+}
+
+// ---------------------------------------------------------------------------
+// Measure_Set_Version 2 (flow-experiment-support, R13.1, R13.6, R3.4)
+// ---------------------------------------------------------------------------
+
+/** Measure_Set_Version of every Snapshot built before flow-experiment-support. */
+export const MEASURE_SET_VERSION_1 = 1;
+/** Measure_Set_Version that adds the population, outcome, churn, WIP and flow-time Measures. */
+export const MEASURE_SET_VERSION_2 = 2;
+export type MeasureSetVersion = typeof MEASURE_SET_VERSION_1 | typeof MEASURE_SET_VERSION_2;
+
+/** Stable IDs of the Measures Version 2 adds to the Version 1 set (in display order). */
+export const MEASURE_IDS_V2 = {
+  committedCount: 'committed_count',
+  doneCount: 'done_count',
+  cancelledCount: 'cancelled_count',
+  commitmentCompletionRate: 'commitment_completion_rate',
+  scopeAddedCount: 'scope_added_count',
+  scopeRemovedCount: 'scope_removed_count',
+  scopeAddedShare: 'scope_added_share',
+  scopeRemovedShare: 'scope_removed_share',
+  wipCount: 'wip_count',
+  wipSeries: 'wip_series',
+  itemAge: 'item_age',
+  cycleTime: 'cycle_time',
+  leadTime: 'lead_time',
+} as const;
+
+const MEASURE_V2_ORDER: readonly string[] = Object.values(MEASURE_IDS_V2);
+
+/**
+ * Composes a Version 2 Measure list: the Version 1 set minus `completion_count`
+ * followed by the new Measures in their fixed display order. Measures whose ID is
+ * not part of Version 2 are kept after the known ones in input order, so later
+ * milestones can add Measures without changing this function.
+ */
+export function composeMeasureSetV2(
+  versionOne: readonly Measure[],
+  additions: readonly Measure[],
+): Measure[] {
+  const rank = (id: string): number => {
+    const i = MEASURE_V2_ORDER.indexOf(id);
+    return i === -1 ? MEASURE_V2_ORDER.length : i;
+  };
+  const sortedAdditions = additions
+    .map((m, index) => ({ m, index }))
+    .sort((a, b) => rank(a.m.id) - rank(b.m.id) || a.index - b.index)
+    .map((e) => e.m);
+  return [...versionOne.filter((m) => m.id !== MEASURE_IDS.completionCount), ...sortedAdditions];
 }
