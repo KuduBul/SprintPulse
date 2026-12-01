@@ -71,6 +71,12 @@ export const GET = withDiagnosticsFlag(
           continuityFlags: true,
           continuityDetail: true,
           measures: true,
+          // Flow experiment support: Measure_Set_Version, comparability and honesty fields.
+          measureSetVersion: true,
+          definitionHash: true,
+          blockingSignal: true,
+          closeLagHours: true,
+          populationInfo: true,
           createdAt: true,
           publishedAt: true,
           // Children — person columns (`assignee`, `actor`) are intentionally
