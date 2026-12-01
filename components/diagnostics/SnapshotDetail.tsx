@@ -532,6 +532,7 @@ function ObservationRow({
                       rel="noopener noreferrer"
                     >
                       {label}
+                      <span className="sr-only"> (opens Jira in a new tab)</span>
                     </a>
                   ) : (
                     <span className="diag-evidence__nolink">

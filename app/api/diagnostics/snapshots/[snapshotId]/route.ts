@@ -6,6 +6,7 @@ import { snapshotIdParamSchema } from '@/lib/validators/diagnostics';
 import { validationError, formatZodError } from '@/lib/api/errors';
 import { mapDiagnosticsError } from '../../_shared';
 import { tenantNotFound } from '@/lib/api/diagnosticsGuard';
+import { buildSourceLink } from '@/lib/diagnostics/sourceLink';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -101,12 +102,25 @@ export const GET = withDiagnosticsFlag(
           configurationSnapshot: {
             select: { board: true, statuses: true, configVersion: true },
           },
+          // Site URL only, to build "open in Jira" links at read time.
+          connectionScope: {
+            select: { connection: { select: { siteUrl: true } } },
+          },
         },
       });
 
       if (!snapshot) return tenantNotFound();
 
-      return NextResponse.json(snapshot);
+      const { connectionScope, ...rest } = snapshot;
+      const siteUrl = connectionScope?.connection?.siteUrl ?? null;
+      const workItems = rest.workItems.map((wi) => {
+        const data = (wi.data ?? {}) as Record<string, unknown>;
+        if (typeof data.sourceLink === 'string' && data.sourceLink.length > 0) return wi;
+        const link = buildSourceLink(siteUrl, data.key);
+        return link ? { ...wi, data: { ...data, sourceLink: link } } : wi;
+      });
+
+      return NextResponse.json({ ...rest, workItems });
     } catch (error) {
       return mapDiagnosticsError(error);
     }
