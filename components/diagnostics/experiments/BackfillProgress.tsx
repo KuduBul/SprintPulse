@@ -88,6 +88,7 @@ export function BackfillProgress({ backfillId }: BackfillProgressProps) {
   const [cancelling, setCancelling] = useState(false);
 
   const aliveRef = useRef(true);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const stepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const steppingRef = useRef(false);
   const lastEntryStatesRef = useRef<Map<string, string>>(new Map());
@@ -247,6 +248,8 @@ export function BackfillProgress({ backfillId }: BackfillProgressProps) {
       return;
     }
     applyRun(res.data);
+    // The cancel button leaves the page with the run; keep focus on the screen.
+    headingRef.current?.focus();
   }
 
   // --- Render --------------------------------------------------------------
@@ -289,7 +292,12 @@ export function BackfillProgress({ backfillId }: BackfillProgressProps) {
 
       <section className="diag-section" aria-labelledby="diag-backfill-heading">
         <div className="diag-section__header-row">
-          <h2 id="diag-backfill-heading" className="diag-section__heading">
+          <h2
+            id="diag-backfill-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            className="diag-section__heading"
+          >
             Backfill
           </h2>
           {active && (
@@ -346,11 +354,19 @@ export function BackfillProgress({ backfillId }: BackfillProgressProps) {
         )}
 
         {resumeAt && (
-          <p className="diag-alert diag-alert--warning diag-job-wait" role="status">
-            Jira asked us to wait. Retrying in {waitSeconds}{' '}
-            {waitSeconds === 1 ? 'second' : 'seconds'}
-            {current?.waitReason ? ` (reason: ${current.waitReason})` : ''}.
-          </p>
+          <div className="diag-alert diag-alert--warning diag-job-wait">
+            {/* One calm announcement; the per-second countdown is hidden from
+                assistive technology so it does not chatter. */}
+            <p className="diag-sr-live" role="status">
+              Jira asked us to wait before the next request
+              {current?.waitReason ? `. Wait reason ${current.waitReason}` : ''}.
+            </p>
+            <p aria-hidden="true">
+              Jira asked us to wait. Retrying in {waitSeconds}{' '}
+              {waitSeconds === 1 ? 'second' : 'seconds'}
+              {current?.waitReason ? ` (reason: ${current.waitReason})` : ''}.
+            </p>
+          </div>
         )}
         {stepError && active && (
           <p role="alert" className="diag-alert diag-alert--warning">

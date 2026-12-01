@@ -18,7 +18,7 @@
  * - POST /api/diagnostics/snapshots/{snapshotId}/restage            ({ jobId })
  * - POST /api/diagnostics/connection-scopes/{scopeId}/refresh       ({ iterationId, repull: true })
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PHRASES } from '@/components/diagnostics/experiments/phrases';
 import { useApi } from '@/lib/hooks/useApi';
@@ -43,6 +43,16 @@ export function RebuildAction({ snapshotId, connectionScopeId, iterationId }: Re
   const [status, setStatus] = useState('');
   const [needsRepull, setNeedsRepull] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const rebuildRef = useRef<HTMLButtonElement>(null);
+  const repullRef = useRef<HTMLButtonElement>(null);
+  const [returnFocus, setReturnFocus] = useState<'rebuild' | 'repull' | null>(null);
+
+  // A disabled button cannot keep focus, so put it back once the request ends.
+  useEffect(() => {
+    if (busy || returnFocus === null) return;
+    (returnFocus === 'repull' && needsRepull ? repullRef : rebuildRef).current?.focus();
+    setReturnFocus(null);
+  }, [busy, returnFocus, needsRepull]);
 
   async function rebuild() {
     if (busy) return;
@@ -58,6 +68,7 @@ export function RebuildAction({ snapshotId, connectionScopeId, iterationId }: Re
     }
     setBusy(false);
     setStatus('');
+    setReturnFocus(res.error?.code === 'RESTAGE_UNAVAILABLE' ? 'repull' : 'rebuild');
     if (res.error?.code === 'RESTAGE_UNAVAILABLE') {
       const reason = (res.error.details as { reason?: string } | undefined)?.reason;
       setNeedsRepull(
@@ -83,6 +94,7 @@ export function RebuildAction({ snapshotId, connectionScopeId, iterationId }: Re
     }
     setBusy(false);
     setStatus('');
+    setReturnFocus('repull');
     setError(res.error?.message || 'The re-pull could not be started.');
   }
 
@@ -91,6 +103,7 @@ export function RebuildAction({ snapshotId, connectionScopeId, iterationId }: Re
       <p className="diag-section__cta">
         <button
           type="button"
+          ref={rebuildRef}
           className="diag-btn"
           onClick={() => void rebuild()}
           disabled={busy}
@@ -107,7 +120,13 @@ export function RebuildAction({ snapshotId, connectionScopeId, iterationId }: Re
       {needsRepull && (
         <div role="alert" className="diag-alert diag-alert--warning">
           <p>{needsRepull}</p>
-          <button type="button" className="diag-btn" onClick={() => void repull()} disabled={busy}>
+          <button
+            type="button"
+            ref={repullRef}
+            className="diag-btn"
+            onClick={() => void repull()}
+            disabled={busy}
+          >
             Re-pull from the source
           </button>
         </div>

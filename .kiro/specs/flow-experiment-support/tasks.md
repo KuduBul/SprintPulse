@@ -298,18 +298,22 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 ### Milestone F: Hardening and documentation
 
 - [ ] 24. Hardening
-  - [ ] 24.1 Accessibility pass across the experiment screens
+  - [x] 24.1 Accessibility pass across the experiment screens
     - Keyboard, focus, live regions, text labels, contrast
     - _Requirements: 17.7_
-  - [ ] 24.2 Complete error and empty states
+  - [x] 24.2 Complete error and empty states
     - No snapshot, restage unavailable, rate wait during backfill, unhealthy connection, flag off
     - _Requirements: 16.4, 13.5_
-  - [ ] 24.3 Verify audit coverage and retention
+  - [x] 24.3 Verify audit coverage and retention
     - Every mutation audited; experiments, assignments and backfill rows covered by retention and removed with their Connection_Scope
     - _Requirements: 21.2, 15.5_
-  - [ ] 24.4 Documentation
+    - Done: every mutation audits in-transaction (tests added for backfill start and cancel). Assignment replacement hard-deletes join rows inside the audited transaction; R21.1 asks for soft deletion only where mutable, so no schema change was needed.
+    - Open dependency: the base Evidence retention service (jira-evidence-engine task 25) is not built, so there is no purge path yet. When it is built, it must delete `FlowExperimentIteration`, `FlowExperiment` and `BackfillRun` rows past the Snapshot window (13 months) and for a permanently removed Connection_Scope (children first: iterations, then experiments).
+  - [ ] 24.4 Documentation (partly done)
     - Facilitator guide section for running an experiment (flag-gated, written when the feature is released), plus a short operator note on the SQL file and flags
     - _Requirements: 1.1_
+    - Done: operator note on the SQL file and the flags in `docs/ENVIRONMENTS.md`.
+    - Left open on purpose: the Facilitator guide section is written when the feature is released (owner decision).
 
 - [ ] 25. Final checkpoint
   - Run the full verification gate: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm test` with both flags unset, `npm run test:smoke`. Ask the user if questions arise.

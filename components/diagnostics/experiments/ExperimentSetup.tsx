@@ -100,6 +100,9 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
   const [announcement, setAnnouncement] = useState('');
   /** Focus target after the offer closes: the button is disabled once the status is saved. */
   const statusSelectRef = useRef<HTMLSelectElement | null>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement | null>(null);
+  const keepButtonRef = useRef<HTMLButtonElement | null>(null);
+  const deleteFocusPendingRef = useRef<'keep' | 'delete' | null>(null);
 
   const adopt = useCallback((detail: ExperimentDetailDTO) => {
     setExperiment(detail);
@@ -296,6 +299,14 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
     }
     router.push('/admin/diagnostics/experiments');
   }
+
+  // The confirm step swaps the delete button for two others; move focus with it.
+  useEffect(() => {
+    const target = deleteFocusPendingRef.current;
+    if (target === null) return;
+    deleteFocusPendingRef.current = null;
+    (target === 'keep' ? keepButtonRef : deleteButtonRef).current?.focus();
+  }, [confirmingDelete]);
 
   // --- Render -------------------------------------------------------------
   if (loading) {
@@ -636,15 +647,27 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
             >
               Confirm delete
             </button>
-            <button type="button" className="diag-btn" onClick={() => setConfirmingDelete(false)}>
+            <button
+              type="button"
+              ref={keepButtonRef}
+              className="diag-btn"
+              onClick={() => {
+                deleteFocusPendingRef.current = 'delete';
+                setConfirmingDelete(false);
+              }}
+            >
               Keep experiment
             </button>
           </div>
         ) : (
           <button
             type="button"
+            ref={deleteButtonRef}
             className="diag-btn diag-btn--danger"
-            onClick={() => setConfirmingDelete(true)}
+            onClick={() => {
+              deleteFocusPendingRef.current = 'keep';
+              setConfirmingDelete(true);
+            }}
           >
             Delete experiment
           </button>

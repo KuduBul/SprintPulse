@@ -107,6 +107,21 @@ Each flag is on only when the value is exactly `true`.
   experiments navigation entry only.
 Experiments need both the Diagnostics flag and the experiments flag.
 
+### Operator note: experiment SQL
+- `prisma/flow_experiment_support.sql` creates `FlowExperiment`,
+  `FlowExperimentIteration` and `BackfillRun`, adds nine nullable or defaulted
+  columns to `EvidenceSnapshot` and `ExtractionJob`, and adds one partial unique
+  index (one active backfill per scope). It is additive and safe to re-run.
+- It is applied by hand, DEV first, and only when the owner orders it:
+  `node scripts/prisma-dev.js db execute --file prisma/flow_experiment_support.sql --schema prisma/schema.prisma`.
+  Never use a raw `npx prisma` command (it reads `.env`, which is production).
+- With either flag off the experiment routes and pages return not-found, and the
+  new tables are not read. Turn the flags on only after the SQL is applied to
+  that environment.
+- The base Evidence retention service (`DIAG_RETENTION_RUN`, base spec task 25)
+  must also purge experiment, assignment and backfill rows; see
+  `.kiro/specs/flow-experiment-support/tasks.md`, task 24.3.
+
 ## Production-safety guarantees in place
 
 - `.env` and `.env.local` are git-ignored; no DB credentials are committed.
