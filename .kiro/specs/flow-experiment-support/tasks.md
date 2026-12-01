@@ -192,7 +192,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Blocker categories with an unmatched value, demand classification precedence, readiness not configured, testing runway with a late entry
     - _Requirements: 21.3_
 
-- [ ] 13. Checkpoint: instrumentation Measures
+- [x] 13. Checkpoint: instrumentation Measures
   - Run `npx tsc --noEmit`, `npm test` and `npm run build`. Ensure all tests pass, ask the user if questions arise.
 
 ### Milestone D: Experiments, backfill and restage
