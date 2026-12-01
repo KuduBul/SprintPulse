@@ -110,6 +110,8 @@ export interface JobProgressDTO {
   requestCounts: RequestCountSummary;
   /** Whether a cancel has been requested but not yet applied. */
   cancelRequested: boolean;
+  /** Published Snapshot id once the job completed; null before then. */
+  snapshotId: string | null;
 }
 
 /** Result of a cron sweep step (one step per eligible job). Task 25.3. */
@@ -691,6 +693,7 @@ function toProgressDTO(job: ExtractionJob, requestCounts: RequestCountSummary): 
     failureReason: job.failureReason,
     requestCounts,
     cancelRequested: job.cancelRequestedAt !== null,
+    snapshotId: job.snapshotId ?? null,
   };
 }
 
