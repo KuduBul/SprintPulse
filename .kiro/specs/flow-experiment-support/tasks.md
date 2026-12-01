@@ -1,0 +1,315 @@
+# Implementation Plan: Flow Experiment Support
+
+## Overview
+
+Build order follows the design. Milestone A lays the foundations (flag, configuration, neutral model, adapter fields, additive schema). Milestone B delivers the baseline-critical Measures and the honest-unknown behaviour, so a baseline can be captured with final definitions before the first experiment Sprint. Milestone C adds the instrumentation Measures. Milestone D adds experiments, backfill and restage. Milestone E adds the Comparison_View, Coverage_Panel and export. Milestone F hardens and documents. Code is TypeScript (strict) on Next.js 15, Prisma 5, Zod v4, Vitest and fast-check, following the base engine's conventions.
+
+This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Where a task says "base task N", it refers to that spec's `tasks.md`.
+
+## Safety rules (apply to every task)
+
+- Dev database only. Local runs read `.env.local`, which overrides `.env` (production). Schema changes are additive and are applied only through the reviewed hand-written file `prisma/flow_experiment_support.sql` with `node scripts/prisma-dev.js db execute --file ... --schema prisma/schema.prisma`. Never run `npm run db:migrate` (it fails on this schema and offers a destructive reset). Never run a raw `npx prisma ...` command: it reads `.env` and changes production. See `docs/ENVIRONMENTS.md`.
+- No push to GitHub, no deploy, no Vercel CLI, no `deploy-to-vercel` skill unless the owner explicitly commands it. Work on the local `phase-2-retro` branch.
+- Secrets by environment variable name only. The agent never reads, prints, logs or commits secret values and never echoes `.env` or `.env.local`.
+- The repo is public. Fixtures, seeds, tests and docs use synthetic data only (`example.atlassian.net`, keys such as `TST-1`, `Person A`, `synthetic-account-1`). No real board ID, project key, team name, vendor name, Sprint name, ticket key, title, account ID or payload is ever committed, including content from the owner's experiment proposal document.
+- The feature ships dark: with `NEXT_PUBLIC_DIAGNOSTICS_ENABLED` or `DIAGNOSTICS_EXPERIMENTS_ENABLED` not exactly `"true"`, the existing suite must pass unchanged and no experiment route, screen or database access is reachable.
+- Language guardrail: no code, fixture, label or fixed phrase may use the words improved, worsened, better, worse, significant, success, failure, winner or loser in user-facing text.
+- No assignee, reporter, creator or account-derived value may feed any new Measure, breakdown, series, comparison column or export field.
+
+## Tasks
+
+### Milestone A: Foundations
+
+- [ ] 1. Flag, configuration and neutral model
+  - [ ] 1.1 Add the experiments flag and route guard
+    - Add `DIAGNOSTICS_EXPERIMENTS_ENABLED` (exact `"true"`) to `lib/diagnostics/flag.ts` and `withExperimentsFlag(handler)` to `lib/api/diagnosticsGuard.ts`, composed as `withDiagnosticsFlag(withExperimentsFlag(withAuth(...)))`; not-found before auth, Zod or database access
+    - Gate the experiments navigation entry on both flags; add the variable name (no value) to the env documentation
+    - _Requirements: 1.1, 21.5_
+  - [ ]* 1.2 Write property test for flag predicates
+    - **Property FX-F1: both flags must be exactly "true"**
+    - **Validates: Requirements 1.1**
+  - [ ] 1.3 Extend the Team_Configuration schema
+    - Reject a `backlogStatusIds` entry that is also in the terminal or cancelled sets, naming the ID and the set
+    - Add every optional field from the design (`deliveryItemTypes`, `excludedItemTypes`, `excludeClonedItems`, `cloneWarning`, `backlogStatusIds`, `blockingRecordedSince`, `blockerCategory`, `demandClassification`, `readiness`, `qaRunway`, `coverageTargets`) to `lib/validators/diagnostics.ts` with limits, defaults in `withDefaults`, and super-refines (status ID in both readiness lists, repeated category code, ISO date format)
+    - Confirm existing saved versions still parse unchanged
+    - _Requirements: 2.1, 6.1, 7.1, 8.1, 9.1, 10.1, 11.2, 12.3, 18.2_
+  - [ ]* 1.4 Write unit tests for the schema
+    - Limits, defaults, conflicts, back-compatibility with a Version 1 configuration
+    - _Requirements: 2.1, 8.1, 9.1, 10.1_
+  - [ ] 1.5 Extend the neutral types
+    - In `lib/diagnostics/core/types.ts` add `WorkItem.isClone`, transient `classificationInputs`, `Measure.breakdown`, `Measure.series`, `Measure.percentiles`, the `series` Measure type, the four new UnknownReasons and `BlockingSignal`; keep every field optional
+    - Add a closed union for breakdown keys (type names, Demand_Class, Blocker_Category, Stage names); no person-derived key type exists
+    - _Requirements: 13.1, 20.1_
+  - [ ] 1.6 Add the audit actions
+    - Add the seven new `DIAG_EXPERIMENT_*` and `DIAG_BACKFILL_*` actions to `AuditAction` and the metadata keys `experimentId`, `backfillRunId`, `iterationCount` to the allow-list in `buildAuditMetadata`
+    - _Requirements: 15.5, 16.6, 19.4_
+
+- [ ] 2. Additive schema
+  - [ ] 2.1 Add the Prisma models and columns
+    - Add `FlowExperiment`, `FlowExperimentIteration`, `BackfillRun` and the additive columns on `EvidenceSnapshot` and `ExtractionJob` listed in the design, with `tenantKey` and indexes
+    - _Requirements: 21.1, 13.2, 13.4_
+  - [ ] 2.2 Write and review the SQL file
+    - Create `prisma/flow_experiment_support.sql` (idempotent `CREATE TABLE IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, partial unique index for one active Backfill_Run per Connection_Scope). Generate the base statements with `prisma migrate diff --from-schema-datamodel ... --to-schema-datamodel ... --script` (no database), then hand-review. Owner reviews before it is applied
+    - Apply to dev with `node scripts/prisma-dev.js db execute --file prisma/flow_experiment_support.sql --schema prisma/schema.prisma`, run it twice to confirm idempotency, then `npm run check:schema`
+    - _Requirements: 21.1, 1.5, 16.3_
+  - [ ]* 2.3 Write the SQL safety scan test
+    - Fail on `DROP`, `RENAME` or `ALTER COLUMN ... TYPE` in the file
+    - _Requirements: 1.5_
+
+- [ ] 3. Adapter and extraction fields
+  - [ ] 3.1 Extend field requests in the Jira_Adapter
+    - Request `labels`, `components`, `priority` only when classification or a label-prefix blocker source is configured; request `issuelinks` when clone detection applies; add the resolved category field ID to the changelog field list; record the requested field set on the Extraction_Job
+    - Derive these from the frozen Team_Configuration version of the job (extractionPhases reads it by `job.configVersion`)
+    - _Requirements: 9.2, 12.1, 8.2, 13.4_
+  - [ ] 3.2 Map the new payload fields
+    - In `mapJiraPayload.ts` map labels, components and priority to `classificationInputs`, the clone link type to `cloned_from` (kind and direction only, never the linked key), and category-field changelog items to `field_update` events with the neutral key `blocker_category`
+    - _Requirements: 9.2, 12.1, 8.3_
+  - [ ] 3.3 Add capabilities `BLOCKER_CATEGORY`, `ITEM_CLASSIFICATION`, `ITEM_LINKS`
+    - Extend `capabilities.ts` and `deriveCapabilitiesFromScopes`; resolve the category field by exact name requiring exactly one match
+    - _Requirements: 8.2_
+  - [ ]* 3.4 Write adapter contract tests
+    - Fake `fetch` with synthetic payloads: field list contents by configuration, link mapping drops linked keys, category field in the changelog list, unresolved name gives `partial`
+    - _Requirements: 8.2, 9.2, 12.1_
+
+### Milestone B: Baseline-critical Measures
+
+- [ ] 4. Population and outcomes
+  - [ ] 4.1 Implement `core/population.ts`
+    - Item_Population selection with type rules and clone exclusion, counts of exclusions, `ITEM_TYPE_MISSING` handling
+    - _Requirements: 2.1, 2.2, 2.3, 2.4_
+  - [ ]* 4.2 Write property test for population partition
+    - **Property FX-P1: population partition**
+    - **Validates: Requirements 2.6**
+  - [ ] 4.3 Implement `core/calculator/outcomes.ts`
+    - Committed_Items, Done_Item, Cancelled_Item, `committed_count`, `done_count`, `cancelled_count`, `commitment_completion_rate`, type breakdown on `done_count`
+    - _Requirements: 3.1, 3.2, 3.3, 3.5_
+  - [ ]* 4.4 Write property tests for outcomes
+    - **Property FX-P2: outcome partition and proportion bounds**; **Property FX-P3: breakdown sums**
+    - **Validates: Requirements 3.5, 3.6**
+  - [ ] 4.5 Implement `core/calculator/churn.ts`
+    - `scope_added_count`, `scope_removed_count`, `scope_added_share`, `scope_removed_share`; store per-item flags and instants in the item results
+    - _Requirements: 4.1, 4.2, 4.3, 4.4_
+  - [ ]* 4.6 Write property test for churn
+    - **Property FX-P4: churn bounds and removed items never Done**
+    - **Validates: Requirements 4.2, 4.4**
+
+- [ ] 5. Flow Measures
+  - [ ] 5.1 Implement `core/calculator/wip.ts`
+    - `wip_count` (started and not terminal, with a breakdown by Stage) and `wip_series` (Working_Day boundaries, at most 62 points, `SERIES_TRUNCATED`); `unknown('BACKLOG_NOT_CONFIGURED')` when `backlogStatusIds` is empty, with no Stage-based fallback
+    - _Requirements: 5.1, 5.2, 5.3, 5.5_
+  - [ ]* 5.2 Write property test for WIP
+    - **Property FX-P5: series consistency**
+    - **Validates: Requirements 5.4**
+  - [ ] 5.3 Implement `core/calculator/flowTimes.ts`
+    - Started_Instant (first instant outside the Backlog_Status_Set; created-outside-backlog starts at creation), `item_age`, `cycle_time`, `lead_time` with quartiles and p85; the clock includes blocked and waiting time; returned-to-backlog rule; `unknown('BACKLOG_NOT_CONFIGURED')` for age and cycle time when the set is empty
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
+  - [ ]* 5.4 Write property test for time ordering
+    - **Property FX-P6: cycle time ≤ lead time; quartiles ≤ p85**
+    - **Validates: Requirements 6.6**
+  - [ ] 5.5 Extend `measures.ts` for Measure_Set_Version 2
+    - `breakdown`, `series` and `percentiles` support, the Version 2 set (Version 1 minus `completion_count`), invariants of Base Requirement 22 applied to every new Measure
+    - _Requirements: 13.1, 13.6, 3.4_
+
+- [ ] 6. Honest unknowns and warnings
+  - [ ] 6.1 Implement `core/calculator/blockingSignal.ts`
+    - Blocking_Signal rule, `blockingRecordedSince` override, `unknown('BLOCKING_SIGNAL_ABSENT')` for blocking Measures and rule results, the `BLOCKING_SIGNAL_ABSENT` Quality_Issue
+    - _Requirements: 7.1, 7.2, 7.3, 7.6_
+  - [ ]* 6.2 Write property test for blocking honesty
+    - **Property FX-P7: absent signal gives no numeric blocking value**
+    - **Validates: Requirements 7.7**
+  - [ ] 6.3 Implement `core/cloneDetection.ts`
+    - `isClone`, the `BULK_CLONED_ITEMS` and `CLONE_DETECTION_NOT_RUN` Quality_Issues, no Measure change unless `excludeClonedItems`
+    - _Requirements: 12.2, 12.3, 12.4, 12.5_
+
+- [ ] 7. Wiring, versioning and comparability
+  - [ ] 7.1 Wire Measure_Set_Version 2 into `evaluateEvidence`
+    - Population, outcomes, churn, WIP, flow times, blocking signal and clone detection; `classificationInputs` and `assignee` stripped before results; people-independence preserved
+    - _Requirements: 13.2, 20.1, 20.2_
+  - [ ] 7.2 Implement `core/definitionHash.ts`
+    - Canonical JSON and SHA-256 per the design
+    - _Requirements: 14.1_
+  - [ ]* 7.3 Write property test for the hash
+    - **Property FX-P10: definition hash stability**
+    - **Validates: Requirements 14.5**
+  - [ ] 7.4 Store the new Snapshot fields
+    - In `snapshotService.buildAndStage` write `measureSetVersion`, `definitionHash`, `blockingSignal`, `closeLagHours`, `populationInfo`; include both versions in the idempotency hash
+    - _Requirements: 13.2, 13.3, 11.4_
+  - [ ] 7.5 Implement restage
+    - `snapshotService.restage`, `kind = 'restage'` jobs reading Raw_Payloads by `sourceJobId`, `FIELD_NOT_RETRIEVED` when a required field was not requested, re-pull message
+    - _Requirements: 13.4, 13.5, 14.4_
+  - [ ]* 7.6 Write smoke test for restage
+    - Dev DB: a restage creates a new revision, never alters the published row, and makes no source request
+    - _Requirements: 13.5_
+  - [ ] 7.7 Extend the Evidence_View for the new Measures
+    - Show Item_Population counts, done and cancelled, churn, WIP series chart with table, age and time distributions, "Blocking not recorded for this Sprint", clone warning, and the "includes cancelled items" label on Version 1 `completion_count`
+    - _Requirements: 2.5, 3.4, 7.4_
+
+- [ ] 8. Golden fixtures for Milestone B (required)
+  - [ ] 8.1 Add fixtures
+    - Done versus Cancelled with items done at start, commitment completion with a removed and an added item, WIP series across a DST change, cycle and lead time with a reopened item, absent versus recorded Blocking_Signal, a bulk-clone Sprint, started-clock cases (created outside Backlog, returned to Backlog and restarted, waiting in a dependency status counted as started, `backlogStatusIds` not configured)
+    - Pin Rule_Versions and Measure_Set_Version; re-record only with `RECORD_GOLDEN=1`
+    - _Requirements: 21.3, 21.4_
+
+- [ ] 9. Checkpoint: baseline-critical Measures
+  - Run `npx tsc --noEmit`, `npm test` and `npm run build`; confirm the suite passes with both flags unset. Ensure all tests pass, ask the user if questions arise.
+  - Owner-assisted: on a real board, request a refresh of one closed Iteration, compare `done_count`, `cancelled_count`, `commitment_completion_rate` and scope added/removed by hand against Jira for ten items. Findings stay local.
+
+### Milestone C: Instrumentation Measures
+
+- [ ] 10. Classification, blocker category, readiness and testing runway
+  - [ ] 10.1 Implement `core/classification.ts`
+    - Ordered first-match Demand_Class; `demand_mix_items`, `demand_mix_done`, `classification_coverage`; `FIELD_NOT_RETRIEVED` handling
+    - _Requirements: 9.1, 9.3, 9.4, 9.5_
+  - [ ]* 10.2 Write property test for classification
+    - **Property FX-P9: determinism and first-match precedence**
+    - **Validates: Requirements 9.6**
+  - [ ] 10.3 Implement `core/calculator/blockerCategory.ts`
+    - Category at incident start replayed from `field_update` events, `blocked_time_by_category`, `blocker_category_coverage`
+    - _Requirements: 8.3, 8.4, 8.5, 8.6_
+  - [ ]* 10.4 Write property test for category replay
+    - **Property FX-P8: category equals the last value at or before the incident start**
+    - **Validates: Requirements 8.3**
+  - [ ] 10.5 Implement `core/readiness.ts`
+    - `ready_at_commitment_rate`, `READINESS_NOT_CONFIGURED`
+    - _Requirements: 10.1, 10.2, 10.3_
+  - [ ] 10.6 Implement `core/calculator/testingRunway.ts`
+    - `qa_runway`, `late_to_testing_share`, `TESTING_STAGE_NOT_MAPPED`, `closeLagHours`
+    - _Requirements: 11.1, 11.2, 11.3, 11.4_
+  - [ ] 10.7 Wire the new modules into `evaluateEvidence` and the Evidence_View
+    - Include Rule_Version bumps where Observation output changes
+    - _Requirements: 13.2, 10.4_
+
+- [ ] 11. Definitions screen
+  - [ ] 11.1 Add the definitions route and screen
+    - `GET/PUT /api/diagnostics/connection-scopes/[id]/definitions` using the versioned save with `baseVersion`; screen at `/admin/diagnostics/scopes/[scopeId]/definitions` with field-level errors, conflict display and plain-language help for every field, including a Backlog_Status_Set checklist of the board's statuses (name, ID, status category as a hint, nothing ticked by default)
+    - _Requirements: 2.1, 8.1, 9.1, 10.1, 11.2, 14.4_
+  - [ ]* 11.2 Write route and component tests
+    - Flag-off 404, validation errors naming fields, conflict handling, keyboard operation
+    - _Requirements: 1.1, 2.1_
+
+- [ ] 12. Golden fixtures for Milestone C (required)
+  - [ ] 12.1 Add fixtures
+    - Blocker categories with an unmatched value, demand classification precedence, readiness not configured, testing runway with a late entry
+    - _Requirements: 21.3_
+
+- [ ] 13. Checkpoint: instrumentation Measures
+  - Run `npx tsc --noEmit`, `npm test` and `npm run build`. Ensure all tests pass, ask the user if questions arise.
+
+### Milestone D: Experiments, backfill and restage
+
+- [ ] 14. Experiment record
+  - [ ] 14.1 Implement `experimentService`
+    - CRUD, period assignment with the closed-baseline and ordering rules, status changes, soft delete, audit in the same transaction, tenant isolation
+    - _Requirements: 15.1, 15.2, 15.3, 15.5, 15.6, 1.4_
+  - [ ]* 14.2 Write property test for assignment
+    - **Property FX-P15: baseline starts before experiment; each Iteration once**
+    - **Validates: Requirements 15.2, 15.3**
+  - [ ] 14.3 Add experiment routes
+    - `GET/POST /experiments`, `GET/PATCH/DELETE /experiments/[id]`, `PUT /experiments/[id]/iterations`; `withDiagnosticsFlag(withExperimentsFlag(withAuth(...)))`, Zod before service, generic not-found for foreign IDs
+    - _Requirements: 1.1, 1.4, 15.1_
+  - [ ]* 14.4 Write route tests
+    - Flag-off 404 with no DB call, 401, Zod errors, tenant mismatch, audit rollback
+    - _Requirements: 1.1, 1.4, 15.5_
+  - [ ] 14.5 Build the experiment list, create and setup screens
+    - Create step lists every owned Connection_Scope with a link to the board-linking flow; period assignment from the Iteration list; status controls
+    - _Requirements: 1.3, 15.1, 15.2_
+  - [ ] 14.6 Offer `blockingRecordedSince` when an experiment moves to Running
+    - Confirmation dialog on the status change to `running`: default date is the first experiment Iteration's start date in the business timezone (editable), plain-language explanation from the approved fixed phrase, Accept saves a new Team_Configuration version through the existing versioned save and audits it, Decline changes nothing; skipped when the date is already set on or before the default; never applied automatically
+    - _Requirements: 15.7_
+  - [ ]* 14.7 Write component and route tests for the offer
+    - Accept saves exactly one new version with the chosen date; Decline writes nothing; no offer when already set; stale `baseVersion` shows the conflict
+    - _Requirements: 15.7_
+
+- [ ] 15. Backfill
+  - [ ] 15.1 Implement `backfillService`
+    - Estimate from recorded request counts, start with validation (closed Iterations, healthy Connection, at most 12, one active run), `step` driving `requestRefresh` and the job runner sequentially, continue on failure, cancel
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6_
+  - [ ]* 15.2 Write property test for resumability
+    - **Property FX-P16: no second job for the same Iteration after interruption** (in-memory model)
+    - **Validates: Requirements 16.3**
+  - [ ] 15.3 Add backfill routes and the progress screen
+    - `POST /backfills/estimate`, `POST /backfills`, `GET /backfills/[id]`, `POST /backfills/[id]/step` (`maxDuration = 60`), `POST /backfills/[id]/cancel`; screen with per-Iteration state, wait countdown, request counts and a polite live region
+    - _Requirements: 16.2, 16.4, 16.5_
+  - [ ]* 15.4 Write smoke test for the single-active-run index
+    - Dev DB: a second active run for the same Connection_Scope is rejected
+    - _Requirements: 16.3_
+
+- [ ] 16. Rebuild action
+  - [ ] 16.1 Add `POST /snapshots/[snapshotId]/restage` and the "Rebuild with current definitions" action
+    - Uses restage when possible, a re-pull otherwise, with a clear message
+    - _Requirements: 14.4, 13.5_
+
+- [ ] 17. Checkpoint: experiments and backfill
+  - Run `npx tsc --noEmit`, `npm test` and `npm run build`. Ensure all tests pass, ask the user if questions arise.
+  - Owner-assisted: run a Backfill_Run for several closed Iterations of a real board, confirm Snapshots publish with the current definitions, then confirm a restage reproduces the values with no source requests.
+
+### Milestone E: Comparison, coverage and export
+
+- [ ] 18. Pure comparison
+  - [ ] 18.1 Implement `core/comparison.ts`
+    - Comparability per Measure (hash and thresholds), period summaries (median, min, max, n), signed differences with the words higher, lower, same, the few-Sprints note, in-progress handling
+    - _Requirements: 14.2, 14.3, 17.3, 17.4, 17.5_
+  - [ ]* 18.2 Write property test for comparability
+    - **Property FX-P11: different-hash Snapshots never enter a summary**
+    - **Validates: Requirements 14.2, 14.3**
+  - [ ]* 18.3 Write property test for person independence
+    - **Property FX-P12: person data changes leave Measures and comparison unchanged**
+    - **Validates: Requirements 20.1, 20.2**
+
+- [ ] 19. Comparison service and view
+  - [ ] 19.1 Implement `comparisonService` and `GET /experiments/[id]/comparison`
+    - Latest published default-As_Of revision per Iteration, "No snapshot yet", in-progress toggle, no Work_Item rows read
+    - _Requirements: 17.1, 17.5, 17.8_
+  - [ ] 19.2 Build the Comparison_View
+    - Grouped rows, period columns, unknown rendering, Confidence and Quality_State text, "Not comparable" cells with the differing configuration groups, series charts with tables and text alternatives, rebuild actions, fixed statements
+    - _Requirements: 17.1, 17.2, 17.6, 17.7, 20.4_
+  - [ ] 19.3 Extend the prohibited-term list
+    - Put every approved fixed phrase (design appendix "Fixed phrases") in `components/diagnostics/experiments/phrases.ts` and import it everywhere; add the new terms, increment the list version, and add a test scanning every string in that module and every other literal in the experiment components
+    - _Requirements: 20.3, 17.4_
+  - [ ]* 19.4 Write property test for language
+    - **Property FX-P13: no Comparison_View string contains a prohibited term**
+    - **Validates: Requirements 17.4, 20.3**
+  - [ ]* 19.5 Write component tests
+    - Group order, unknown and not-comparable cells, keyboard expand, live region, no colour-only signals
+    - _Requirements: 17.2, 17.7_
+
+- [ ] 20. Coverage panel
+  - [ ] 20.1 Implement `GET /experiments/[id]/coverage` and the panel
+    - Coverage values with counts, informational targets with "at or above target" / "below target", unknown Measure groups, baseline availability
+    - _Requirements: 18.1, 18.2, 18.3_
+
+- [ ] 21. Export
+  - [ ] 21.1 Implement `exportService` and the export route
+    - CSV and JSON, empty value plus a reason column for unknown, injection-safe writer, owner only, `DIAG_EXPERIMENT_EXPORTED` audit
+    - _Requirements: 19.1, 19.2, 19.3, 19.4, 20.4_
+  - [ ]* 21.2 Write property test for CSV safety
+    - **Property FX-P14: no unquoted formula-leading cell**
+    - **Validates: Requirements 19.3**
+
+- [ ] 22. Golden comparison fixture (required)
+  - [ ] 22.1 Add `baseline-vs-experiment` fixture
+    - Three baseline and three experiment Iterations, one definition change, one absent Blocking_Signal, one in-progress Iteration; expected comparison JSON recorded from the pipeline
+    - _Requirements: 21.3, 21.4_
+
+- [ ] 23. Checkpoint: comparison
+  - Run `npx tsc --noEmit`, `npm test`, `npm run build` and `npm run test:smoke`. Ensure all tests pass, ask the user if questions arise.
+  - Owner-assisted: with a real baseline and at least one experiment Iteration, review the Comparison_View with the team and management, export CSV, and open it in a spreadsheet to confirm no formula executes.
+
+### Milestone F: Hardening and documentation
+
+- [ ] 24. Hardening
+  - [ ] 24.1 Accessibility pass across the experiment screens
+    - Keyboard, focus, live regions, text labels, contrast
+    - _Requirements: 17.7_
+  - [ ] 24.2 Complete error and empty states
+    - No snapshot, restage unavailable, rate wait during backfill, unhealthy connection, flag off
+    - _Requirements: 16.4, 13.5_
+  - [ ] 24.3 Verify audit coverage and retention
+    - Every mutation audited; experiments, assignments and backfill rows covered by retention and removed with their Connection_Scope
+    - _Requirements: 21.2, 15.5_
+  - [ ] 24.4 Documentation
+    - Facilitator guide section for running an experiment (flag-gated, written when the feature is released), plus a short operator note on the SQL file and flags
+    - _Requirements: 1.1_
+
+- [ ] 25. Final checkpoint
+  - Run the full verification gate: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm test` with both flags unset, `npm run test:smoke`. Ask the user if questions arise.

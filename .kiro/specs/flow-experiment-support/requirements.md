@@ -1,0 +1,320 @@
+# Requirements Document
+
+## Introduction
+
+Flow Experiment Support extends the Jira Evidence Engine (spec `jira-evidence-engine`) so that a Facilitator can run and review a time-boxed process experiment on any board they can connect, for example a three-Sprint Scrumban trial that changes how a team pulls work, limits work in progress, makes blocked work visible and separates planned work from operational demand. The goal is to answer one question with evidence: does the team get more of what it commits to into Done within a Sprint, and what changed in flow when it did?
+
+The base engine already produces one immutable Evidence_Snapshot per Iteration with status age, carry-over, blocking, rework and never-started results. It is deliberately a single-Iteration, evidence-only tool. This spec adds three things the experiment needs:
+
+1. Measures the base engine does not compute: throughput of delivery items, Done versus Cancelled, commitment completion, scope churn, WIP, item age, cycle time and lead time, demand mix, blocker category, readiness at commitment, testing runway and clone detection.
+2. Honest handling of missing instrumentation: blocking, classification and readiness are often not recorded before an experiment starts. They must read as "not recorded", never as zero, so that a baseline is not mistaken for a better or worse result.
+3. A comparison layer: an Experiment record that groups Iterations into a baseline period and an experiment period, a backfill of past closed Iterations using the same definitions, a Comparison_View, an instrumentation coverage panel and an export.
+
+Principles inherited from the base spec and kept here:
+
+- Evidence, not verdict. The Comparison_View states differences in words such as "higher" and "lower". It never states "improved", "worsened", "better", "worse" or "significant", and it never ranks.
+- No individual ranking or scoring. Assignee is never a grouping, breakdown or comparison dimension.
+- Missing or partial evidence yields "unknown", never zero or false.
+- Every Measure exposes its definition version, sample size, Confidence and Quality_State.
+- The domain model stays connector-neutral. Jira terms stay inside the Jira_Adapter.
+
+Out of scope: cause classification, forecasting and Monte Carlo simulation, statistical significance testing, write-back to Jira, automatic workflow or field configuration in Jira, reading comment text, and a per-individual view of any kind. Expected resolution dates and dependency references remain in Jira and are not read.
+
+Dependencies: this spec requires Milestone 1 and Milestone 2 of `jira-evidence-engine` (implemented). It reuses that spec's Team_Configuration versioning, Extraction_Job_Runner, Rate_Limiter, Evidence_Snapshot publication, Quality_Assessor and Evidence_View. The status-mapping editor in base task 21.1 is helpful but not required: this spec adds its own Definitions screen for the new configuration fields.
+
+Delivery note: the work is split so that the baseline-critical measures (Milestones A and B) can be finished before the first experiment Sprint begins. The baseline must be captured with the same definitions used during the experiment.
+
+## Glossary
+
+Terms defined in the base spec (Facilitator, Connection, Scope, Connection_Scope, Iteration, Work_Item, Iteration_Member, Stage, Flow_Event, Team_Configuration, Evidence_Snapshot, Measure, Confidence, Quality_State, Quality_Issue, Working_Day, As_Of_Time, Threshold) keep their meaning. Additional terms:
+
+- **Flow_Experiment**: A named, facilitator-owned record attached to one Connection_Scope that groups Iterations into a baseline period and an experiment period.
+- **Experiment_Period**: One of `baseline` or `experiment`, assigned per Iteration within a Flow_Experiment.
+- **Item_Population**: The Iteration_Members that count toward the new Measures, after applying the Team_Configuration delivery-item rules (Requirement 2).
+- **Delivery_Item_Type**: A source work type name configured as counting toward throughput and flow Measures (for example Story, Task, Bug).
+- **Committed_Items**: Item_Population members whose Iteration membership was open at the Iteration start instant.
+- **Done_Item**: An Item_Population member that entered a terminal Stage that is not in the cancelled status set at some instant after the Iteration start and up to the As_Of_Time, and is in that Stage and still an Iteration_Member at the As_Of_Time.
+- **Cancelled_Item**: An Item_Population member that entered a status in the cancelled status set after the Iteration start and up to the As_Of_Time.
+- **Backlog_Status_Set**: The Team_Configuration list `backlogStatusIds` of status IDs that mean a Work_Item has not yet started. A Work_Item is "started" when it is in any status outside this set.
+- **Started_Instant**: The first instant a Work_Item was in a status that is not in the Backlog_Status_Set; for a Work_Item created directly in such a status, its creation instant. The clock for item age, cycle time and WIP runs from the Started_Instant until the Work_Item reaches Done and includes time spent blocked or waiting.
+- **Demand_Class**: One of `PLANNED`, `BAU`, `INCIDENT`, `EXPEDITE` or `UNCLASSIFIED`.
+- **Blocker_Category**: A Team_Configuration-defined enum code (default set: external vendor, integration or data, business decision, environment, internal capacity, other) attached to a blocking incident.
+- **Blocking_Signal**: A per-Snapshot state, `recorded` or `absent`, stating whether the source contains any evidence that blocking is being recorded (Requirement 7).
+- **Measure_Set_Version**: An integer identifying the set and definitions of Measures an Evidence_Snapshot was built with. Existing Milestone 1 Snapshots have version 1; Snapshots built under this spec have version 2 or higher.
+- **Definition_Hash**: A hash of the Team_Configuration fields that change what a definition-sensitive Measure means (Requirement 14).
+- **Comparison_View**: The screen and API that show per-Iteration Measures side by side for the baseline and experiment periods.
+- **Backfill_Run**: A persisted, resumable request to build Evidence_Snapshots for an ordered list of past Iterations with the current definitions.
+- **Coverage_Panel**: The panel that reports how completely the experiment instrumentation (blocker category, demand class, readiness) is being recorded.
+
+## Requirements
+
+### Requirement 1: Board-agnostic experiments and feature gating
+
+**User Story:** As a Facilitator, I want to run an experiment on whichever board I choose, so that the tool works for any team I support.
+
+#### Acceptance Criteria
+
+1. THE Flow_Experiment feature SHALL be available only when the Diagnostics_Flag is exactly `"true"` and the server environment variable `DIAGNOSTICS_EXPERIMENTS_ENABLED` is exactly `"true"`. WHEN either is not exactly `"true"`, every experiment route SHALL return the generic not-found response before authentication, validation or database access, and no experiment navigation entry SHALL render.
+2. THE Evidence_Engine SHALL NOT contain any board ID, project key, team name, vendor name or Sprint name in source code, configuration defaults, fixtures or documentation. A Flow_Experiment SHALL attach to a Connection_Scope chosen by the Facilitator.
+3. WHEN a Facilitator creates a Flow_Experiment, THE Evidence_View SHALL list every Connection_Scope the Facilitator owns, and SHALL offer a link to the existing flow for linking another board visible to the Connection, so that any board the Connection can read can be analysed.
+4. THE Evidence_Engine SHALL scope every experiment record by Tenant_Key. A request for another tenant's experiment, backfill or comparison SHALL return the same not-found response as a missing record and SHALL write nothing.
+5. THE new database objects SHALL be additive only: no existing table, column, index or trigger SHALL be altered or dropped.
+
+### Requirement 2: Item population and delivery-item definition
+
+**User Story:** As a Facilitator, I want throughput and flow measured on delivery items only, so that parent Features and other containers do not distort the numbers.
+
+#### Acceptance Criteria
+
+1. THE Team_Configuration SHALL accept optional `deliveryItemTypes` (a list of source work type names) and `excludedItemTypes` (a list of names), each at most 20 entries of at most 100 characters, and a boolean `excludeClonedItems` (default false).
+2. WHEN `deliveryItemTypes` is non-empty, THE Calculator SHALL include in the Item_Population only Iteration_Members whose type name equals an entry (case-sensitive exact match) and does not equal an `excludedItemTypes` entry. WHEN `deliveryItemTypes` is empty, THE Calculator SHALL include every Iteration_Member that is not in `excludedItemTypes`. WHEN `excludeClonedItems` is true, THE Calculator SHALL also exclude Work_Items flagged as clones (Requirement 12).
+3. THE Calculator SHALL record on each Measure it computes under this spec the Item_Population size, the number of Iteration_Members excluded by type, and the number excluded as clones. Work_Items outside the Item_Population SHALL remain in the Evidence_Snapshot and in every Measure of Measure_Set_Version 1.
+4. THE Normalizer SHALL retain the type name on every Work_Item. IF a Work_Item has no type name, THEN THE Calculator SHALL treat the Work_Item as outside the Item_Population when `deliveryItemTypes` is non-empty and SHALL count it in the Quality_Issue `ITEM_TYPE_MISSING` with the affected count.
+5. THE Evidence_View SHALL show, on every Snapshot that uses an Item_Population rule, the rule in words and the counts from criterion 3.
+6. FOR ALL Item_Populations, the Item_Population SHALL be a subset of the Iteration_Members, and size plus excluded-by-type plus excluded-as-clones SHALL equal the number of Iteration_Members (invariant property).
+
+### Requirement 3: Done, Cancelled and commitment completion
+
+**User Story:** As a Facilitator, I want Done and Cancelled counted separately and the share of the Sprint commitment that reached Done, so that completion reflects what the team actually delivered.
+
+#### Acceptance Criteria
+
+1. THE Calculator SHALL compute `done_count` (type `count`, unit "Work_Items") as the number of Done_Items and `cancelled_count` (type `count`, unit "Work_Items") as the number of Cancelled_Items. A Work_Item that is terminal at the Iteration start instant SHALL be neither. A Work_Item whose Stage at the As_Of_Time is terminal because its status is in the cancelled set SHALL never be a Done_Item.
+2. THE Calculator SHALL compute `committed_count` (type `count`) as the number of Committed_Items and `commitment_completion_rate` (type `proportion`, unit "ratio (0 to 1)") with sample population Committed_Items, numerator the Committed_Items that are Done_Items, and denominator the number of Committed_Items. A Committed_Item that was removed from the Iteration before the As_Of_Time or was cancelled SHALL be counted in the denominator and not in the numerator.
+3. WHEN Iteration membership history is not Full_History for a Work_Item, THE Calculator SHALL treat the Work_Item as `unknown` for `committed_count`, `done_count` and `commitment_completion_rate` and SHALL apply Base Requirement 22 criterion 2.
+4. THE Calculator SHALL leave the Measure `completion_count` of Measure_Set_Version 1 unchanged and SHALL NOT compute it in Measure_Set_Version 2 Snapshots. THE Evidence_View SHALL show `done_count` and `cancelled_count` in its place and SHALL label Version 1 `completion_count` values on older Snapshots as "includes cancelled items".
+5. THE Calculator SHALL provide on `done_count` an optional breakdown by type name (Requirement 13 criterion 1). The breakdown values SHALL sum to the `done_count` value (invariant property).
+6. FOR ALL Iterations, every Item_Population member SHALL be exactly one of Done_Item, Cancelled_Item or neither, so that `done_count` plus `cancelled_count` plus the number of members that are neither equals the Item_Population size, and 0 ≤ numerator ≤ denominator for `commitment_completion_rate` (invariant property).
+
+### Requirement 4: Scope churn
+
+**User Story:** As a Facilitator, I want to see how much work was added or removed after the Sprint started, so that mid-Sprint change is visible next to completion.
+
+#### Acceptance Criteria
+
+1. THE Calculator SHALL compute `scope_added_count` as the number of Item_Population members added to the Iteration after the Iteration start instant and up to the As_Of_Time, and `scope_removed_count` as the number removed before the As_Of_Time (Base Requirement 8 criteria 5 and 6), each of type `count`.
+2. THE Calculator SHALL compute `scope_added_share` (type `proportion`) with numerator `scope_added_count` and denominator the number of Item_Population members that were Iteration_Members at any instant up to the As_Of_Time, and `scope_removed_share` with numerator `scope_removed_count` and the same denominator.
+3. WHEN ITERATION_HISTORY is unsupported or the history of a Work_Item is partial, THE Calculator SHALL record the Work_Item as `unknown` for these Measures. THE Evidence_Snapshot SHALL store per-Work_Item added-after-start and removed instants in the item results.
+4. THE Calculator SHALL record `cancelled_count` of Requirement 3 as the measure of cancellation after start, and SHALL NOT include Cancelled_Items in `scope_removed_count` unless they were also removed from the Iteration.
+
+### Requirement 5: Work in progress
+
+**User Story:** As a Facilitator, I want to see how many items were in progress and how that changed through the Sprint, so that WIP limits can be tuned from evidence.
+
+#### Acceptance Criteria
+
+1. THE Calculator SHALL compute `wip_count` (type `count`, unit "Work_Items") as the number of Item_Population members that are Iteration_Members at the As_Of_Time, are started (their status at the As_Of_Time is not in the Backlog_Status_Set) and are not in a terminal Stage at the As_Of_Time, with a breakdown by Stage name. Items waiting in a status such as dependency, discovery or ready count as WIP once they have left the Backlog_Status_Set.
+2. THE Calculator SHALL compute `wip_series` (type `series`, unit "Work_Items") with one point per Working_Day boundary in the business timezone from the Iteration start to the As_Of_Time, each point holding the WIP count at the end of that Working_Day (or at the As_Of_Time for the last point). THE Calculator SHALL emit at most 62 points and SHALL record a Quality_Issue `SERIES_TRUNCATED` when it truncates.
+3. WHEN Full_History is not available for a Work_Item, THE Calculator SHALL exclude it from every point and SHALL record the excluded-unknown count on the series.
+4. FOR ALL Iterations, the last point of `wip_series` SHALL equal `wip_count` (invariant property).
+5. WHEN `backlogStatusIds` is empty, THE Calculator SHALL record `wip_count` and `wip_series` as `unknown` with the UnknownReason `BACKLOG_NOT_CONFIGURED` and THE Evidence_View SHALL name the Definitions screen as the place to set it. THE Calculator SHALL NOT fall back to a Stage-based definition of started.
+
+### Requirement 6: Item age, cycle time and lead time
+
+**User Story:** As a Facilitator, I want to see how old unfinished items are and how long finished items took, so that flow can be compared across Sprints.
+
+#### Acceptance Criteria
+
+1. THE Team_Configuration SHALL accept optional `backlogStatusIds` (at most 30 status IDs, none of which may appear in the terminal or cancelled status sets). THE Calculator SHALL compute for each Item_Population member its Started_Instant from the status history, SHALL record `unknown` when the Started_Instant cannot be determined from Full_History, and SHALL record the Measures `item_age` and `cycle_time` as `unknown` with the UnknownReason `BACKLOG_NOT_CONFIGURED` when `backlogStatusIds` is empty. `lead_time` does not depend on the Started_Instant and is unaffected.
+2. THE Calculator SHALL compute `item_age` (type `distribution`, unit "Working_Days") with sample population the Item_Population members started and not terminal at the As_Of_Time, each value the Working_Days from Started_Instant to the As_Of_Time.
+3. THE Calculator SHALL compute `cycle_time` (type `distribution`, unit "Working_Days") with sample population the Done_Items, each value the Working_Days from Started_Instant to the instant the Work_Item last entered its terminal Stage. THE Calculator SHALL compute `lead_time` (type `distribution`, unit "Working_Days") with the same sample population, from the Work_Item creation instant to the same end instant.
+4. THE Calculator SHALL report on each of these distributions the first quartile, median, third quartile and 85th percentile, all calculated by linear interpolation between closest ranks (consistent with Base Requirement 22 criterion 9), and the number of values.
+5. A Work_Item that left its terminal Stage after entering it and is not terminal at the As_Of_Time SHALL be treated as unfinished for `item_age`. A Work_Item that returned to a Backlog status after starting and is in the Backlog_Status_Set at the As_Of_Time SHALL be treated as not started at the As_Of_Time (excluded from `item_age` and `wip_count`); if it later reaches Done, its `cycle_time` SHALL run from its first Started_Instant.
+6. FOR ALL Work_Items in `cycle_time`, 0 ≤ cycle time ≤ lead time. FOR ALL distributions, first quartile ≤ median ≤ third quartile ≤ 85th percentile (invariant property).
+
+### Requirement 7: Blocking-evidence sufficiency
+
+**User Story:** As a Facilitator, I want blocking to read "not recorded" when a team has not been recording it, so that a baseline without blocker data is not mistaken for a Sprint without blockers.
+
+#### Acceptance Criteria
+
+1. THE Quality_Assessor SHALL assign each Evidence_Snapshot a Blocking_Signal. THE Blocking_Signal SHALL be `recorded` when at least one Iteration_Member has a blocking flag change inside the evidence window or entered a status in the configured blocked set inside the evidence window, or when the Iteration start instant is on or after the Team_Configuration `blockingRecordedSince` date (optional ISO date, business timezone). OTHERWISE it SHALL be `absent`.
+2. WHEN the Blocking_Signal is `absent`, THE Calculator SHALL record `blocking_incidence_per_10` and every blocking-derived Measure of this spec as `unknown` with the UnknownReason `BLOCKING_SIGNAL_ABSENT`, SHALL set their Confidence to `unknown`, and THE Observation_Engine SHALL record the rules CURRENTLY_BLOCKED and REPEATEDLY_BLOCKED as `unknown` and emit no Observation for them.
+3. WHEN the Blocking_Signal is `absent`, THE Quality_Assessor SHALL add the Quality_Issue `BLOCKING_SIGNAL_ABSENT` with severity `warning`, affected Capability BLOCKING_HISTORY, the affected Measures, and remediation text naming how to record blocking (flag the item or move it to a blocked status, or set `blockingRecordedSince`).
+4. THE Evidence_View SHALL render an absent Blocking_Signal as "Blocking not recorded for this Sprint" and SHALL render a recorded signal with a count of incidents, including zero.
+5. THE Evidence_Snapshot SHALL store the Blocking_Signal, and THE Comparison_View SHALL show it per Iteration (Requirement 17).
+6. THE Calculator SHALL leave Milestone 1 Snapshots unchanged. THE Blocking_Signal SHALL be computed only for Measure_Set_Version 2 Snapshots.
+7. FOR ALL Snapshots with an `absent` Blocking_Signal, no blocking Measure SHALL have a numeric value (invariant property).
+
+### Requirement 8: Blocker category and blocked-time breakdown
+
+**User Story:** As a Facilitator, I want blocked time split by blocker category, so that dependency waiting can be told apart from other causes.
+
+#### Acceptance Criteria
+
+1. THE Team_Configuration SHALL accept an optional `blockerCategory` object with a source (`field` with a source field name, or `label_prefix` with a prefix string of at most 50 characters), and a list of at most 12 categories, each with a code (`[A-Z_]{2,30}`), a display label of at most 60 characters, and a list of at most 10 match values.
+2. WHEN the source is `field`, THE Jira_Adapter SHALL resolve the field by exact name, requiring exactly one match (as Base Requirement 7 criterion 5), SHALL include the resolved field ID in the changelog field list, and SHALL report the Capability BLOCKER_CATEGORY as `partial` or `unsupported` with a reason when it cannot resolve the field.
+3. THE Calculator SHALL attach to each merged blocking incident the Blocker_Category in effect at the incident start instant, replayed from Flow_Events as of that instant, or `unknown` when field history is unavailable or no configured value matches.
+4. THE Calculator SHALL compute `blocked_time_by_category` (type `count`, unit "Working_Days") whose value is the total Working_Days of blocking incidents and whose breakdown is by Blocker_Category code plus `UNCATEGORISED`. The breakdown SHALL sum to the value.
+5. THE Calculator SHALL compute `blocker_category_coverage` (type `proportion`) with sample population the merged blocking incidents overlapping the evidence window, and numerator those with a known Blocker_Category. WHEN the Blocking_Signal is `absent`, the Measure SHALL be `unknown` with the reason `BLOCKING_SIGNAL_ABSENT`.
+6. THE Observation_Engine SHALL expose the category code as an Observation attribute and SHALL NOT include any free text from the source field in an Observation or label (Base Requirement 25 criterion 3).
+
+### Requirement 9: Demand classification and mix
+
+**User Story:** As a Facilitator, I want work classified as planned, BAU, incident or expedite, so that the real capacity available for feature work is visible.
+
+#### Acceptance Criteria
+
+1. THE Team_Configuration SHALL accept an optional ordered list `demandClassification` of at most 30 rules, each with a Demand_Class and a match object with optional lists of type names, labels, components and priority names (each list at most 20 entries of at most 100 characters). A rule matches when every non-empty list contains at least one matching value (exact, case-sensitive). THE Calculator SHALL assign the Demand_Class of the first matching rule, or `UNCLASSIFIED` when no rule matches or the list is empty.
+2. THE Jira_Adapter SHALL include labels, components and priority in the requested fields only when `demandClassification` is non-empty or `blockerCategory` uses `label_prefix`. THE Normalizer SHALL carry only the derived Demand_Class and Blocker inputs into the Evidence_Snapshot and SHALL NOT persist the raw label, component or priority values in Snapshot rows.
+3. THE Calculator SHALL compute `demand_mix_items` (type `count`, unit "Work_Items") over the Item_Population Iteration_Members, with a breakdown by Demand_Class, and `demand_mix_done` over Done_Items with the same breakdown. Each breakdown SHALL sum to its value.
+4. THE Calculator SHALL compute `classification_coverage` (type `proportion`) with sample population the Item_Population Iteration_Members and numerator those whose Demand_Class is not `UNCLASSIFIED`.
+5. WHEN the labels, components or priority were not retrieved for the job that built the Snapshot, THE Calculator SHALL record the affected Measures as `unknown` with the UnknownReason `FIELD_NOT_RETRIEVED` and remediation text asking for a re-pull (Requirement 13 criterion 5).
+6. FOR ALL Work_Items, classification SHALL be deterministic and independent of the order of Work_Items; changing the order of rules SHALL be the only way to change which rule wins (invariant property).
+
+### Requirement 10: Readiness at commitment
+
+**User Story:** As a Facilitator, I want to know how much of the Sprint commitment was ready when the Sprint started, so that readiness rules can be assessed.
+
+#### Acceptance Criteria
+
+1. THE Team_Configuration SHALL accept an optional `readiness` object with `readyStatusIds` (list of at most 30 status IDs) and `notReadyStatusIds` (list of at most 30 status IDs); a status ID SHALL NOT appear in both lists.
+2. THE Calculator SHALL compute `ready_at_commitment_rate` (type `proportion`) with sample population the Committed_Items. A Committed_Item SHALL count in the numerator when its status at the Iteration start instant is in `readyStatusIds`, or when its Stage at that instant is active, testing or terminal. A Committed_Item SHALL count in the denominator only, and not the numerator, when its status at that instant is in `notReadyStatusIds`. A Committed_Item in any other status SHALL be `unknown`.
+3. WHEN `readyStatusIds` is empty and `notReadyStatusIds` is empty, THE Calculator SHALL record `ready_at_commitment_rate` as `unknown` with the UnknownReason `READINESS_NOT_CONFIGURED`.
+4. THE Evidence_View SHALL describe the measure in words ("share of committed items that were ready at Sprint start by the configured statuses") and SHALL NOT describe it as compliance with a Definition of Ready.
+
+### Requirement 11: Testing runway and Sprint close timing
+
+**User Story:** As a Facilitator, I want to see how much time testing had before the Sprint ended, so that late hand-offs into testing are visible.
+
+#### Acceptance Criteria
+
+1. THE Calculator SHALL compute `qa_runway` (type `distribution`, unit "Working_Days") with sample population the Item_Population members that entered a testing Stage after the Iteration start and up to the As_Of_Time, each value the Working_Days from the first such entry to the Iteration planned end, clipped at 0. THE distribution SHALL report the first quartile, median, third quartile and 85th percentile.
+2. THE Calculator SHALL compute `late_to_testing_share` (type `proportion`) with the same sample population and numerator those whose first testing entry was within the last `qaRunway.lateWindowHours` calendar hours before the Iteration planned end or after it. THE Team_Configuration SHALL accept `qaRunway.lateWindowHours` as an integer from 1 to 336 with default 72.
+3. A Work_Item that never entered a testing Stage SHALL NOT be in the sample population. WHEN no Stage is mapped as testing, THE Calculator SHALL record both Measures as `unknown` with the UnknownReason `TESTING_STAGE_NOT_MAPPED`.
+4. THE Evidence_Snapshot SHALL store `closeLagHours` as the signed number of hours from the Iteration planned end to the Iteration_Completion_Time for a closed Iteration, or null otherwise, and THE Comparison_View SHALL show it per Iteration.
+
+### Requirement 12: Bulk-clone detection
+
+**User Story:** As a Facilitator, I want a warning when many items in a Sprint look like bulk clones, so that inflated rosters are not read as team performance.
+
+#### Acceptance Criteria
+
+1. THE Jira_Adapter SHALL request issue links only when `excludeClonedItems` is true or clone warnings are enabled (default enabled), SHALL map the source clone link type to the neutral link kind `cloned_from`, and SHALL pass only the link kind and direction (not the linked item key) to the Normalizer.
+2. THE Normalizer SHALL set `isClone` on a Work_Item that has a `cloned_from` link in the cloned direction.
+3. WHEN the number of Iteration_Members with `isClone` is at least `cloneWarning.minItems` (default 10) and at least `cloneWarning.minShare` (default 0.2) of the Iteration_Members, THE Quality_Assessor SHALL add the Quality_Issue `BULK_CLONED_ITEMS` with severity `warning`, the clone count and Iteration_Member count, and remediation text suggesting `excludeClonedItems`.
+4. WHEN the links were not retrieved for the job, THE Quality_Assessor SHALL record clone detection as not performed through the Quality_Issue `CLONE_DETECTION_NOT_RUN` with severity `info`.
+5. THE warning SHALL NOT change any Measure unless `excludeClonedItems` is true.
+
+### Requirement 13: Measure model extensions and measure-set versioning
+
+**User Story:** As a Facilitator, I want new measures to be clearly versioned and older snapshots to stay valid, so that history is never silently reinterpreted.
+
+#### Acceptance Criteria
+
+1. THE Measure type SHALL gain optional fields: `breakdown` (a list of key and value pairs, at most 30 keys, keys restricted to type names, Demand_Class codes, Blocker_Category codes and Stage names, never an assignee or account), `series` (a list of at most 62 points, each with an instant and a value), and `percentiles` (the 85th percentile alongside the existing quartiles). THE Measure `type` enum SHALL gain `series`. Existing Measures SHALL be unchanged.
+2. THE Evidence_Snapshot SHALL store `measureSetVersion` and `definitionHash` (Requirement 14). Snapshots built before this spec SHALL be treated as `measureSetVersion` 1 with no `definitionHash`.
+3. THE Idempotency_Hash of a refresh request SHALL include the Measure_Set_Version and the Definition_Hash, so that a refresh under new definitions creates a new revision and never alters a published Snapshot.
+4. THE Evidence_Engine SHALL record, per Extraction_Job, the set of source fields that were requested, and SHALL use it to decide `FIELD_NOT_RETRIEVED` (Requirements 9, 10, 12).
+5. THE Evidence_Engine SHALL support re-evaluating a published Snapshot from its stored Raw_Payloads without any source request (a restage) when the Raw_Payloads are within retention. A restage SHALL create a new revision under the current definitions. WHEN a required field was not retrieved or the payloads were purged, THE Evidence_View SHALL say that a re-pull is required.
+6. THE Calculator SHALL apply Base Requirement 22 to every new Measure: sample size plus excluded-unknown count equals the sample population size, and a Measure with sample size 0 has value `unknown` and Confidence `unknown`.
+
+### Requirement 14: Definition hash and comparability
+
+**User Story:** As a Facilitator, I want the comparison to refuse to compare Sprints built with different definitions, so that a changed definition is never mistaken for a changed result.
+
+#### Acceptance Criteria
+
+1. THE Evidence_Engine SHALL compute the Definition_Hash as a SHA-256 hash of the canonical JSON of: the Measure_Set_Version, `deliveryItemTypes`, `excludedItemTypes`, `excludeClonedItems`, the status ID sets and Stage mapping with ranks, `backlogStatusIds`, `demandClassification`, `blockerCategory`, `readiness`, `qaRunway`, the business timezone, the holiday calendar and the working weekdays.
+2. THE Comparison_View SHALL treat two Snapshots as comparable for a definition-sensitive Measure only when their Definition_Hash values are equal. WHEN they differ, THE Comparison_View SHALL show "Not comparable: definitions changed" for that Measure, SHALL show which configuration groups differ, and SHALL NOT compute a period summary or difference across them.
+3. THE Comparison_View SHALL treat two Snapshots as not comparable for a threshold-dependent Measure (`ageing_wip_rate`, `testing_wait_rate`) when the Resolved_Thresholds differ, using the same rule as Base Requirement 28 criterion 12.
+4. THE Evidence_View SHALL offer "Rebuild with current definitions" on a Snapshot with a different Definition_Hash from the current Team_Configuration; the action SHALL use the restage of Requirement 13 criterion 5 when possible and a re-pull otherwise.
+5. FOR ALL pairs of Snapshots with equal Definition_Hash, the hash SHALL be independent of the order of list entries in configuration (invariant property).
+
+### Requirement 15: Experiment record and period assignment
+
+**User Story:** As a Facilitator, I want to record an experiment and say which Sprints are baseline and which are experiment, so that comparisons are unambiguous.
+
+#### Acceptance Criteria
+
+1. THE Evidence_Engine SHALL store a Flow_Experiment with name (1 to 120 characters), optional description (up to 2,000 characters), the Connection_Scope, status (`draft`, `running`, `completed` or `abandoned`), planned experiment Iteration count (1 to 12, default 3), creation and start timestamps, and soft deletion.
+2. THE Evidence_Engine SHALL store the assignment of Iterations to periods as rows of Iteration source ID, Experiment_Period and order, unique per Flow_Experiment and Iteration. An Iteration SHALL belong to at most one period per Flow_Experiment.
+3. WHEN a Facilitator assigns an Iteration to `baseline`, THE Evidence_Engine SHALL require the Iteration to be closed. WHEN assigning to `experiment`, it SHALL accept any state. THE Evidence_Engine SHALL require every baseline Iteration to start before every experiment Iteration, and SHALL reject the assignment with an error naming the violated rule otherwise.
+4. THE Experiment name and description are Facilitator-authored text. THEY SHALL NOT appear in any Observation text, and the Evidence_View SHALL render them as plain text.
+5. THE Evidence_Engine SHALL record DIAG_EXPERIMENT_CREATED, DIAG_EXPERIMENT_UPDATED, DIAG_EXPERIMENT_ITERATIONS_ASSIGNED and DIAG_EXPERIMENT_DELETED audit entries in the same transaction as the mutation, with metadata restricted to IDs, enums and counts.
+6. WHEN a Facilitator changes an experiment's status, THE Evidence_Engine SHALL record the status and the timestamp, and SHALL NOT delete or alter any Evidence_Snapshot.
+7. WHEN a Facilitator changes an experiment's status to `running`, THE Evidence_View SHALL offer, and never apply automatically, to set the Team_Configuration `blockingRecordedSince` date to the start date of the first experiment Iteration in the business timezone (editable before saving), with a plain-language explanation that Iterations starting on or after that date will show recorded blocking, including real zeros. THE offer SHALL be skipped when `blockingRecordedSince` is already set on or before that date. WHEN the Facilitator accepts, THE Configuration_Service SHALL save a new Team_Configuration version through the versioned save of the base spec and SHALL audit the version creation. WHEN the Facilitator declines, nothing SHALL change and the offer MAY be shown again on the next status change to `running`.
+
+### Requirement 16: Backfill of historical Iterations
+
+**User Story:** As a Facilitator, I want to build snapshots for past Sprints in one go, so that I can capture a baseline with the same definitions without repeating each request by hand.
+
+#### Acceptance Criteria
+
+1. THE Evidence_Engine SHALL accept a Backfill_Run for one Connection_Scope with an ordered list of 1 to 12 closed Iteration IDs. IF any Iteration is not closed, THEN THE Evidence_Engine SHALL reject the request naming the Iteration.
+2. THE Backfill_Run SHALL process Iterations sequentially, starting each refresh through the existing refresh operation (Base Requirement 11) and starting the next only after the previous Extraction_Job is terminal. A failed Iteration SHALL NOT stop the run; the run SHALL record the failure reason and continue.
+3. THE Backfill_Run SHALL be resumable: a later invocation SHALL continue at the first Iteration without a terminal job, and SHALL NOT start a second job for an Iteration that already has an open job. At most one active Backfill_Run SHALL exist per Connection_Scope.
+4. THE Backfill_Run SHALL respect the Rate_Limiter budgets and gates for the tenant (Base Requirement 12), SHALL show before starting an estimate of request cost derived from the recorded request counts of earlier jobs for the Connection_Scope (and "unknown" when there are none), and SHALL refuse to start while the Connection is not healthy.
+5. THE Backfill_Run SHALL support cancellation, which SHALL stop starting new jobs and cancel the open job through the existing cancel operation.
+6. THE Backfill_Run SHALL record DIAG_BACKFILL_REQUESTED and DIAG_BACKFILL_CANCELLED audit entries with metadata restricted to IDs, enums and counts.
+
+### Requirement 17: Comparison view
+
+**User Story:** As a Facilitator, I want to see baseline and experiment Sprints side by side, so that management can review what changed without anyone reading raw data.
+
+#### Acceptance Criteria
+
+1. THE Comparison_View SHALL show, for a Flow_Experiment, one column per assigned Iteration, grouped under `baseline` and `experiment` headings in start order, and one row per Measure in these groups: Reliability (`commitment_completion_rate`, `done_count`, `cancelled_count`, `scope_added_share`, `scope_removed_share`, `carry_over_rate`), Flow (`cycle_time`, `lead_time`, `item_age`, `wip_count`, `wip_series`), Demand (`demand_mix_items`, `demand_mix_done`), Dependencies (`blocked_time_by_category`, `blocking_incidence_per_10`, `ready_at_commitment_rate`), Testing (`qa_runway`, `late_to_testing_share`, `status_age`, `time_in_testing`) and Data quality (Blocking_Signal, `classification_coverage`, `blocker_category_coverage`, clone warning, `closeLagHours`).
+2. THE Comparison_View SHALL show for each cell the value or "Unknown — reason", the unit, the sample size, Confidence and Quality_State as text, and a link to the Snapshot. A series SHALL render both as a small chart and as a table, and every chart SHALL have a text alternative.
+3. THE Comparison_View SHALL show per period and Measure a period summary: the median of the Iteration values that are known, their minimum and maximum, and the number of Iterations with a known value. WHEN fewer than 3 Iterations in a period have a known value, THE Comparison_View SHALL show the period summary with the fixed note "Few Sprints: differences may reflect normal variation". THE summary SHALL be computed only across comparable Snapshots (Requirement 14).
+4. THE Comparison_View SHALL show the difference between the experiment and baseline period medians as the signed value and the words "higher", "lower" or "same", and SHALL NOT use any of the words improved, worsened, better, worse, significant, success or failure, nor any colour or icon that signals good or bad (the prohibited-term check of Base Requirement 25 SHALL extend to these words).
+5. THE Comparison_View SHALL use, for each assigned Iteration, the latest published revision built with the default As_Of_Time mode. WHEN an Iteration has no such Snapshot, THE column SHALL show "No snapshot yet" with a refresh action. An active Iteration's Snapshot SHALL be labelled "In progress" and SHALL be excluded from period summaries unless the Facilitator includes it.
+6. THE Comparison_View SHALL show per Iteration whether it was built with the current Definition_Hash and offer "Rebuild with current definitions" (Requirement 14 criterion 4).
+7. THE Comparison_View SHALL meet the accessibility requirements of Base Requirement 29: text labels not colour alone, keyboard operable controls and a polite live region for loading and result changes.
+8. THE Comparison_View SHALL NOT group, filter or break down by assignee or any person-derived value.
+
+### Requirement 18: Instrumentation coverage panel
+
+**User Story:** As a Facilitator, I want to see how completely the experiment's tracking is being used, so that I know whether the experiment data can be trusted.
+
+#### Acceptance Criteria
+
+1. THE Coverage_Panel SHALL show, for each experiment Iteration, `blocker_category_coverage`, `classification_coverage` and `ready_at_commitment_rate`, each with its counts, and SHALL show the Blocking_Signal.
+2. THE Team_Configuration SHALL accept optional informational targets `coverageTargets.blockerCategory` and `coverageTargets.classification` (ratios from 0 to 1; default 0.95). THE Coverage_Panel SHALL show the target next to the value and the words "at or above target" or "below target". It SHALL NOT label an experiment as passed or failed.
+3. THE Coverage_Panel SHALL show for the experiment as a whole whether a comparable baseline exists for each Measure group, and SHALL list which Measure groups are unknown for lack of instrumentation.
+
+### Requirement 19: Export
+
+**User Story:** As a Facilitator, I want to export the comparison, so that management can review it in the tools they already use.
+
+#### Acceptance Criteria
+
+1. THE Evidence_Engine SHALL provide the Comparison_View data as CSV and JSON for the authenticated owner only. A row SHALL hold: experiment ID, period, Iteration ID, Iteration name, Iteration start and end, Measure ID, value, unit, numerator, denominator, sample size, excluded-unknown count, Confidence, Quality_State, Measure_Set_Version, Definition_Hash, Snapshot revision and As_Of_Time in UTC. A value that is `unknown` SHALL be exported as an empty value with the UnknownReason in a separate reason column, and SHALL never be exported as 0.
+2. THE export SHALL NOT contain any assignee, account reference, Work_Item key, title or free text from the source.
+3. THE CSV writer SHALL neutralise formula injection by prefixing any cell that begins with `=`, `+`, `-`, `@`, a tab or a carriage return with a single quote, and SHALL quote cells containing commas, quotes or newlines (invariant property).
+4. THE export route SHALL return the generic not-found response for any experiment not owned by the caller and SHALL record a DIAG_EXPERIMENT_EXPORTED audit entry.
+
+### Requirement 20: Privacy and language guardrails
+
+**User Story:** As a Facilitator, I want the experiment tooling to stay about the system, so that it can never be used to judge individuals.
+
+#### Acceptance Criteria
+
+1. THE Evidence_Engine SHALL NOT add any Measure, breakdown, series, comparison column or export field derived from assignee, reporter, creator, comment author or any Pseudonymous_Account_Reference (extends Base Requirement 26 criteria 6 and 8).
+2. THE evaluation of every new Measure SHALL satisfy the base property that changing, removing or permuting person data leaves the output unchanged (Base Property 83).
+3. THE prohibited-term list SHALL be extended with improved, worsened, better, worse, significant, success, failure, winner and loser, and the extended list SHALL apply to every template, label and fixed phrase in the Comparison_View. The list version SHALL be incremented.
+4. THE Comparison_View and export SHALL carry the fixed statement "This comparison describes team flow, not individual performance" in the page and as a field in the JSON export.
+
+### Requirement 21: Audit, data model, retention and golden fixtures
+
+**User Story:** As a maintainer, I want the new data to follow the existing conventions, so that it can be operated and tested like the rest of the engine.
+
+#### Acceptance Criteria
+
+1. THE new Prisma models SHALL be additive, carry a non-empty `tenantKey` with an index, use `@db.Timestamptz(3)` times and soft deletion where mutable, and SHALL be applied to the dev database through the reviewed hand-written SQL procedure used for the base engine. No migration SHALL run against any other database as part of implementation.
+2. Experiments, period assignments and backfill records SHALL be covered by the retention and purge rules of Base Requirement 30 with the same window as Evidence_Snapshots, and SHALL be removed when their Connection_Scope is permanently removed.
+3. THE Evidence_Engine SHALL provide synthetic golden fixtures, using only the synthetic hosts, keys and names of the base spec, for at least: done versus cancelled with items already done at start; commitment completion with a removed and an added item; WIP and `wip_series` across a DST change; cycle time and lead time with a reopened item; an absent versus recorded Blocking_Signal; blocker categories with an unmatched value; demand classification with first-match precedence; readiness not configured; testing runway with a late entry; a bulk-clone Sprint; started-clock cases (created outside Backlog, returned to Backlog and restarted, waiting in a dependency status counted as started, `backlogStatusIds` not configured); and a three-Iteration baseline against a three-Iteration experiment comparison including a definition change.
+4. THE golden fixture harness SHALL pin every new Rule_Version and the Measure_Set_Version, and SHALL fail with a message naming the fixture and the changed version, as Base Requirement 31 criterion 6.
+5. THE Evidence_Engine SHALL pass the existing test suite unchanged with the Diagnostics_Flag and `DIAGNOSTICS_EXPERIMENTS_ENABLED` unset.
+
+## Owner Decisions
+
+1. **Started** means the Work_Item is no longer in a Backlog status. The clock for age, cycle time and WIP runs from that moment until the Work_Item reaches Done, including time blocked or waiting (Glossary: Started_Instant; Requirements 5, 6).
+2. `blockingRecordedSince` is offered, never applied automatically, when an experiment moves to `running` (Requirement 15 criterion 7).
+3. The fixed phrases and prohibited-term additions are approved as listed in the design appendix "Fixed phrases". Any later wording change is a design change and re-pins the prohibited-term list version.
+4. The spec is committed to the repository on the local branch.
+
+## Remaining Questions for Design
+
+1. Whether the expected-resolution date and dependency reference should be read in a later phase (kept out of scope here).
+2. Whether the Definitions screen should suggest a Backlog_Status_Set by matching status names (for example a status named "Backlog") or leave the choice entirely to the Facilitator. The current design leaves every box unticked and shows the status category as a hint.
