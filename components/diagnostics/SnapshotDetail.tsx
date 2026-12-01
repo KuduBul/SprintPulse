@@ -145,6 +145,8 @@ interface SnapshotResponse {
   continuityDetail: unknown;
   config: {
     timezone?: string;
+    /** Frozen Team_Configuration status display names, keyed by status ID. */
+    statuses?: Record<string, { name?: string }>;
     deliveryItemTypes?: string[];
     excludedItemTypes?: string[];
     excludeClonedItems?: boolean;
@@ -162,6 +164,34 @@ interface SnapshotResponse {
   qualityIssues: SnapshotQualityIssueRow[];
   workItems: SnapshotWorkItemRow[];
   flowEvents: SnapshotFlowEventRow[];
+  /** Workflow metadata captured with the Snapshot: [{ id, name, category }]. */
+  configurationSnapshot?: { statuses?: unknown } | null;
+}
+
+/** Resolves a status ID to its display name, or undefined when unknown. */
+export type StatusNameLookup = (statusId: string) => string | undefined;
+
+/**
+ * Builds a status-name lookup from data stored with the Snapshot: the frozen
+ * config's `statuses` map first, then the ConfigurationSnapshot list. Never
+ * reads raw payloads (they may be purged by retention).
+ */
+export function buildStatusNameLookup(
+  snapshot: Pick<SnapshotResponse, 'config' | 'configurationSnapshot'>,
+): StatusNameLookup {
+  const names = new Map<string, string>();
+  const list = snapshot.configurationSnapshot?.statuses;
+  if (Array.isArray(list)) {
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object') continue;
+      const { id, name } = entry as { id?: unknown; name?: unknown };
+      if (id != null && typeof name === 'string' && name.trim()) names.set(String(id), name);
+    }
+  }
+  for (const [id, value] of Object.entries(snapshot.config?.statuses ?? {})) {
+    if (typeof value?.name === 'string' && value.name.trim()) names.set(id, value.name);
+  }
+  return (statusId) => names.get(statusId);
 }
 
 // ---------------------------------------------------------------------------
@@ -268,7 +298,7 @@ function flowEventTypeText(type: string): string {
  * iteration_change shows added/removed ID lists; blocking shows blocked/clear;
  * status/field show from → to.
  */
-function flowEventChange(ev: FlowEvent): string {
+export function flowEventChange(ev: FlowEvent, statusName?: StatusNameLookup): string {
   if (ev.type === 'iteration_change') {
     const added = ev.added && ev.added.length > 0 ? `+${ev.added.join(', ')}` : '';
     const removed =
@@ -279,9 +309,10 @@ function flowEventChange(ev: FlowEvent): string {
   if (ev.type === 'blocking_change') {
     return ev.blocked ? 'blocked' : 'cleared';
   }
-  const from = ev.from ?? '—';
-  const to = ev.to ?? '—';
-  return `${from} → ${to}`;
+  // Status changes show the status name, falling back to the raw ID.
+  const label = (id: string | null): string =>
+    id === null ? '—' : ev.type === 'status_change' ? (statusName?.(id) ?? id) : id;
+  return `${label(ev.from)} → ${label(ev.to)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -347,6 +378,8 @@ interface ObservationRowProps {
   aboveThreshold: boolean;
   /** Closed-Iteration timing line, pre-rendered by the parent (R9.10). */
   closedTiming: React.ReactNode;
+  /** Status ID → display name for status-change events. */
+  statusName?: StatusNameLookup;
 }
 
 function ObservationRow({
@@ -359,6 +392,7 @@ function ObservationRow({
   asOfMs,
   aboveThreshold,
   closedTiming,
+  statusName,
 }: ObservationRowProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -467,7 +501,7 @@ function ObservationRow({
                   {formatUtc(ev.at.utcMs)} UTC
                 </span>
                 <span className="diag-timeline__change">
-                  {flowEventChange(ev)}
+                  {flowEventChange(ev, statusName)}
                 </span>
               </li>
             ))}
@@ -713,6 +747,7 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
   }
 
   const timezone = snapshot.config?.timezone;
+  const statusName = buildStatusNameLookup(snapshot);
   const asOfMs = isoToMs(snapshot.asOf);
   // Bulk-clone warning (R12.3), shown next to the Item_Population counts.
   const bulkClone = snapshot.qualityIssues.find((qi) => qi.code === 'BULK_CLONED_ITEMS') ?? null;
@@ -1055,6 +1090,7 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
                 asOfMs={asOfMs}
                 aboveThreshold
                 closedTiming={closedTiming()}
+                statusName={statusName}
               />
             ))}
           </ul>
@@ -1131,6 +1167,7 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
                 asOfMs={asOfMs}
                 aboveThreshold={aboveThreshold(row.data)}
                 closedTiming={closedTiming()}
+                statusName={statusName}
               />
             ))}
           </ul>

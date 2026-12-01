@@ -182,7 +182,9 @@ function isValidInstant(at: Instant | null | undefined): at is Instant {
     typeof at.utcMs === 'number' &&
     Number.isFinite(at.utcMs) &&
     typeof at.sourceOffset === 'string' &&
-    at.sourceOffset.length > 0
+    at.sourceOffset.length > 0 &&
+    // Non-positive epochs are placeholders for a missing date, never real.
+    at.utcMs > 0
   );
 }
 
@@ -403,6 +405,15 @@ export function normalize(input: NormalizeInput): NormalizeOutput {
     if (sourceId.length === 0) {
       malformed.push({ kind: 'history', sourceId: null, reason: 'MISSING_SOURCE_ID' });
       continue;
+    }
+    // Entries the mapper dropped for an unparseable timestamp (R13.9).
+    for (const dropped of history.droppedEntries ?? []) {
+      malformed.push({
+        kind: 'history',
+        sourceId,
+        entryId: dropped.entryId,
+        reason: dropped.reason,
+      });
     }
     for (const entry of history.entries) {
       const entryId = typeof entry.entryId === 'string' ? entry.entryId : '';

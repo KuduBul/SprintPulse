@@ -94,7 +94,8 @@ export interface SourceItem {
   type: string;
   title: string;
   statusId: string;
-  createdAt: Instant;
+  /** Null when the source date is absent/unparseable; the Normalizer reports it as malformed. */
+  createdAt: Instant | null;
   updatedAt: Instant | null;
   resolvedAt: Instant | null;
   iterationIds: string[];
@@ -117,6 +118,12 @@ export interface SourceItem {
 export interface SourceHistory {
   sourceId: string;
   entries: SourceHistoryEntry[];
+  /**
+   * Relevant entries dropped because their timestamp was absent/unparseable.
+   * The Normalizer records each as malformed and the history is treated as
+   * partial, so the gap lowers quality instead of appearing at 1970.
+   */
+  droppedEntries?: { entryId: string; reason: 'UNPARSEABLE_TIMESTAMP' }[];
   /** Stored verbatim in the Page_Ledger (R13.5). */
   rawPayload: unknown;
 }
@@ -337,7 +344,7 @@ export function mapJiraIssue(
     type: f.issuetype?.name ?? '',
     title: f.summary ?? '',
     statusId: String(f.status?.id ?? ''),
-    createdAt: parseInstant(f.created) ?? { utcMs: 0, sourceOffset: '+00:00' },
+    createdAt: parseInstant(f.created),
     updatedAt: parseInstant(f.updated),
     resolvedAt: parseInstant(f.resolutiondate),
     iterationIds: extractIterationIds(iterationRaw),
@@ -426,6 +433,7 @@ export function mapJiraChangelog(
   rawPayload: unknown = rawEntries,
 ): SourceHistory {
   const entries: SourceHistoryEntry[] = [];
+  const droppedEntries: NonNullable<SourceHistory['droppedEntries']> = [];
 
   for (const rawEntry of rawEntries) {
     const items: SourceHistoryItem[] = [];
@@ -436,13 +444,28 @@ export function mapJiraChangelog(
     }
     if (items.length === 0) continue; // No relevant change in this entry.
 
+    const at = parseInstant(rawEntry.created);
+    if (!at) {
+      // Never substitute epoch 0: drop the entry and report it (R13.9).
+      droppedEntries.push({
+        entryId: String(rawEntry.id ?? ''),
+        reason: 'UNPARSEABLE_TIMESTAMP',
+      });
+      continue;
+    }
+
     entries.push({
       entryId: String(rawEntry.id ?? ''),
-      at: parseInstant(rawEntry.created) ?? { utcMs: 0, sourceOffset: '+00:00' },
+      at,
       author: toPerson(rawEntry.author, pseudonymize),
       items,
     });
   }
 
-  return { sourceId, entries, rawPayload };
+  return {
+    sourceId,
+    entries,
+    ...(droppedEntries.length > 0 ? { droppedEntries } : {}),
+    rawPayload,
+  };
 }

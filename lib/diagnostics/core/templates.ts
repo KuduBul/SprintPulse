@@ -63,6 +63,7 @@ export const QUALITY_ISSUE_LABELS = {
   SUPPLEMENTARY_CAP_REACHED: 'supplementary discovery cap reached',
   SUPPLEMENTARY_PASS_FAILED: 'supplementary discovery incomplete',
   BOARD_CONFIG_UNAVAILABLE: 'board configuration unavailable',
+  MALFORMED_RECORDS: 'unreadable records left out',
   EMPTY_ITERATION: 'empty iteration',
   PLANNED_END_USED_FOR_COMPLETION: 'planned end used for completion',
   BLOCKING_SIGNAL_ABSENT: 'blocking not recorded',

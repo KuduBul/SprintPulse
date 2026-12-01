@@ -28,7 +28,7 @@ import {
   requestedFieldNames,
 } from '@/lib/diagnostics/connectors/jira/requestOptions';
 import { withDefaults } from '@/lib/validators/diagnostics';
-import { normalize } from '@/lib/diagnostics/core/normalizer';
+import { normalize, type MalformedRecord } from '@/lib/diagnostics/core/normalizer';
 import { resolveThresholds } from '@/lib/diagnostics/core/thresholdResolver';
 import { classifyHistory } from '@/lib/diagnostics/core/pagination';
 import {
@@ -658,6 +658,7 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
         core: output,
         supplementaryCapReached: cursor.supplementaryCapReached === true,
         boardConfig: cursor.boardConfig ?? null,
+        malformed: normalized.malformed,
       });
 
       // --- Stage the Snapshot + children atomically (R27.3) ------------------
@@ -1147,6 +1148,13 @@ function reconstructSources(
     const pages = historyPages.get(item.sourceId) ?? [];
     historyState[item.sourceId] = classifyHistory(pages).state;
   }
+  // A dropped (unparseable-timestamp) changelog entry means the history is
+  // incomplete: mark it partial so Quality_State degrades honestly (R13.9).
+  for (const h of histories) {
+    if ((h.droppedEntries?.length ?? 0) > 0 && h.sourceId in historyState) {
+      historyState[h.sourceId] = 'partial';
+    }
+  }
 
   return { items, histories, historyState, reasonCodes };
 }
@@ -1273,7 +1281,7 @@ function connectorVersionFor(tenantKey: string): string {
 // ---------------------------------------------------------------------------
 
 /** Quality result the staging writer persists: merged issues + Snapshot state. */
-interface QualityResult {
+export interface QualityResult {
   qualityState: string;
   qualityIssues: EvidenceOutput['qualityIssues'];
 }
@@ -1288,12 +1296,28 @@ interface QualityResult {
  * (R2.15) — and re-derives the stored Quality_State so a new warning degrades a
  * `complete` Snapshot (R15.7).
  */
-function assessQuality(input: {
+export function assessQuality(input: {
   core: EvidenceOutput;
   supplementaryCapReached: boolean;
   boardConfig: StoredBoardConfig | null;
+  /** Records the Normalizer skipped (bad dates, missing IDs); never silent. */
+  malformed?: readonly MalformedRecord[];
 }): QualityResult {
   const issues = [...input.core.qualityIssues];
+
+  const malformed = input.malformed ?? [];
+  if (malformed.length > 0) {
+    const droppedItems = malformed.filter((m) => m.kind === 'item').length;
+    const droppedEntries = malformed.length - droppedItems;
+    issues.push({
+      code: 'MALFORMED_RECORDS',
+      severity: 'warning',
+      affectedCapabilities: [],
+      affectedMeasures: [],
+      affectedItemCount: droppedItems,
+      remediation: `${droppedItems} work item(s) and ${droppedEntries} history entr${droppedEntries === 1 ? 'y' : 'ies'} could not be read (for example a missing or unreadable date) and were left out. Counts may be lower than in Jira; re-pull after checking the source data.`,
+    });
+  }
 
   if (input.supplementaryCapReached) {
     issues.push({
