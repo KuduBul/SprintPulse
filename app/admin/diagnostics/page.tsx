@@ -8,6 +8,7 @@
  * it as the entry point.
  */
 import Link from 'next/link';
+import { isExperimentsEnabled } from '@/lib/diagnostics/flag';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,14 @@ export default function DiagnosticsHomePage() {
         <Link href="/admin/diagnostics/connections" className="diag-btn diag-btn--primary">
           Manage connections
         </Link>
+        {isExperimentsEnabled() && (
+          <>
+            {' '}
+            <Link href="/admin/diagnostics/experiments" className="diag-btn">
+              Experiments
+            </Link>
+          </>
+        )}
       </p>
     </section>
   );

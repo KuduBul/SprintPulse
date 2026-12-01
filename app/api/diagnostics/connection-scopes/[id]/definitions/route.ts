@@ -28,6 +28,8 @@ interface DefinitionsDTO {
   version: number;
   definitions: Definitions;
   statuses: DefinitionStatus[];
+  /** Business timezone, so the screen can state dates the way the engine reads them. */
+  timezone: string;
 }
 
 function toDto(dto: Awaited<ReturnType<typeof configurationService.current>>): DefinitionsDTO {
@@ -40,6 +42,7 @@ function toDto(dto: Awaited<ReturnType<typeof configurationService.current>>): D
     version: dto.version,
     definitions: extractDefinitions(config),
     statuses,
+    timezone: config.timezone,
   };
 }
 

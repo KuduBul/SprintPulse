@@ -27,8 +27,10 @@ import {
   AsOfOutOfRangeError,
   IterationRequiredError,
   PublishPreconditionError,
+  RestageUnavailableError,
   SnapshotFrozenError,
 } from '@/lib/services/snapshotService';
+import { BackfillRuleError, ExperimentRuleError } from '@/lib/services/experimentErrors';
 
 /**
  * Shared error-mapping and request helpers for the Delivery Diagnostics API
@@ -110,6 +112,9 @@ function badRequestError(code: string, message: string): NextResponse<ApiError> 
  *                                   surfaced to a route, R27.1/R27.11)
  *   - `SnapshotFrozenError`      → 409 SNAPSHOT_FROZEN (a write against a
  *                                   published/frozen Snapshot, R27.5)
+ *   - `ExperimentRuleError`      → 400 EXPERIMENT_RULE_VIOLATED + the rule
+ *   - `BackfillRuleError`        → 400 / 409 BACKFILL_RULE_VIOLATED + the rule
+ *   - `RestageUnavailableError`  → 409 RESTAGE_UNAVAILABLE + the reason
  */
 export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
   // Missing or cross-tenant resource: identical body in both cases (R29.2, R32.6).
@@ -142,6 +147,44 @@ export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
       { error: { code: error.code, message: error.message, details: { bound: error.bound } } },
       { status: 400 },
     );
+  }
+
+  if (error instanceof ExperimentRuleError) {
+    // A period assignment broke a rule of R15.3; the body names the rule and,
+    // when there is one, the Iteration (a source ID, never a title).
+    return NextResponse.json(
+      {
+        error: {
+          code: error.code,
+          message: error.message,
+          details: {
+            rule: error.rule,
+            ...(error.iterationId !== undefined ? { iterationId: error.iterationId } : {}),
+          },
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  if (error instanceof BackfillRuleError) {
+    // R16.1: an invalid request names the Iteration (400). R16.3: a second
+    // active run for the board is a conflict that names the existing run (409).
+    const details = {
+      rule: error.rule,
+      ...(error.iterationId !== undefined ? { iterationId: error.iterationId } : {}),
+      ...(error.activeRunId !== undefined ? { backfillRunId: error.activeRunId } : {}),
+    };
+    if (error.rule === 'ACTIVE_RUN_EXISTS') return conflictWithDetail(error.code, error.message, details);
+    return NextResponse.json(
+      { error: { code: error.code, message: error.message, details } },
+      { status: 400 },
+    );
+  }
+
+  if (error instanceof RestageUnavailableError) {
+    // R13.5: the stored payloads cannot rebuild this Snapshot; a re-pull is needed.
+    return conflictWithDetail(error.code, error.message, { reason: error.reason });
   }
 
   if (error instanceof PublishPreconditionError) {

@@ -164,3 +164,29 @@ export type {
   PhaseStepFn,
   PhaseStepOutcome,
 } from './extractionJobRunner';
+
+export {
+  experimentService,
+  createExperimentService,
+} from './experimentService';
+export type {
+  ExperimentService,
+  ExperimentServiceDeps,
+  ExperimentDTO,
+  ExperimentDetailDTO,
+  ExperimentIterationDTO,
+  ExperimentStatus,
+} from './experimentService';
+
+export { backfillService, createBackfillService } from './backfillService';
+export type {
+  BackfillService,
+  BackfillServiceDeps,
+  BackfillDTO,
+  BackfillEstimate,
+  BackfillStatus,
+  BackfillCurrentJobDTO,
+} from './backfillService';
+
+export { ExperimentRuleError, BackfillRuleError } from './experimentErrors';
+export { RestageUnavailableError } from './snapshotService';

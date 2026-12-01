@@ -60,6 +60,8 @@ import {
   type PopulationInfoView,
 } from '@/components/diagnostics/MeasureExtras';
 import { PHRASES } from '@/components/diagnostics/experiments/phrases';
+import { RebuildAction } from '@/components/diagnostics/experiments/RebuildAction';
+import { EXPERIMENTS_NAV_ENABLED } from '@/lib/diagnostics/flag';
 import { describePopulationRule } from '@/lib/diagnostics/core/population';
 import type {
   CompletenessRecord,
@@ -134,6 +136,7 @@ interface IterationJson {
 /** The full GET response, typed from the route's `select`. */
 interface SnapshotResponse {
   id: string;
+  connectionScopeId?: string;
   iterationId: string;
   iteration: IterationJson;
   revision: number | null;
@@ -894,6 +897,15 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
 
         {/* Closed-Iteration timing at the snapshot level (R9.10). */}
         {closedTiming()}
+
+        {/* Rebuild under the current definitions (flow-experiment-support R14.4). */}
+        {EXPERIMENTS_NAV_ENABLED && snapshot.connectionScopeId && (
+          <RebuildAction
+            snapshotId={snapshot.id}
+            connectionScopeId={snapshot.connectionScopeId}
+            iterationId={snapshot.iterationId}
+          />
+        )}
       </section>
 
       {/* ---- 1. Quality_State ------------------------------------------ */}

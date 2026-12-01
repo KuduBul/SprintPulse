@@ -1147,3 +1147,43 @@
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
 }
+
+/* --------------------------------------------------------------------------
+   Modal dialog (flow-experiment-support: blockingRecordedSince offer)
+   The backdrop dims the page; the dialog is named by its heading, traps focus
+   in script and is closed by its buttons or Escape. Meaning is carried by the
+   text, never by the dimming.
+   -------------------------------------------------------------------------- */
+.diag-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+}
+.diag-dialog {
+  width: 100%;
+  max-width: 32rem;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--space-5);
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+}
+.diag-dialog:focus-visible,
+.diag-dialog [tabindex='-1']:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+.diag-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}

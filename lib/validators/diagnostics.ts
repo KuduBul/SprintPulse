@@ -550,6 +550,56 @@ export const createAnnotationSchema = z.object({
   text: z.string().trim().min(1).max(2000),
 });
 
+// ---------------------------------------------------------------------------
+// Flow experiments and backfill (flow-experiment-support, Milestone D)
+// ---------------------------------------------------------------------------
+
+/** `[id]` path param for experiments and backfills. */
+export const resourceIdParamSchema = z.object({ id: z.uuid() });
+
+/** Experiment_Period values (R15.2). */
+export const experimentPeriodSchema = z.enum(['baseline', 'experiment']);
+
+/** Flow_Experiment status values (R15.1). */
+export const experimentStatusSchema = z.enum(['draft', 'running', 'completed', 'abandoned']);
+
+const experimentName = z.string().trim().min(1).max(120);
+const experimentDescription = z.string().trim().max(2000);
+const plannedIterationCount = z.int().min(1).max(12);
+
+/** POST /api/diagnostics/experiments (R15.1). */
+export const createExperimentSchema = z.strictObject({
+  connectionScopeId: z.uuid(),
+  name: experimentName,
+  description: experimentDescription.optional(),
+  plannedIterationCount: plannedIterationCount.optional(),
+});
+
+/** PATCH /api/diagnostics/experiments/[id]. At least one field is required. */
+export const updateExperimentSchema = z
+  .strictObject({
+    name: experimentName.optional(),
+    description: experimentDescription.nullable().optional(),
+    plannedIterationCount: plannedIterationCount.optional(),
+    status: experimentStatusSchema.optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: 'At least one field is required',
+  });
+
+/** PUT /api/diagnostics/experiments/[id]/iterations: replaces the assignments (R15.2). */
+export const assignIterationsSchema = z.strictObject({
+  assignments: z
+    .array(z.strictObject({ iterationId: sourceId, period: experimentPeriodSchema }))
+    .max(60),
+});
+
+/** POST /api/diagnostics/backfills and /backfills/estimate (R16.1). */
+export const backfillRequestSchema = z.strictObject({
+  connectionScopeId: z.uuid(),
+  iterationIds: z.array(sourceId).min(1).max(12),
+});
+
 // Inferred TypeScript types
 export type TeamConfigurationInput = z.output<typeof teamConfigurationSchema>;
 export type ConnectionIdParam = z.infer<typeof connectionIdParamSchema>;

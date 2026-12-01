@@ -197,45 +197,45 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 
 ### Milestone D: Experiments, backfill and restage
 
-- [ ] 14. Experiment record
-  - [ ] 14.1 Implement `experimentService`
+- [x] 14. Experiment record
+  - [x] 14.1 Implement `experimentService`
     - CRUD, period assignment with the closed-baseline and ordering rules, status changes, soft delete, audit in the same transaction, tenant isolation
     - _Requirements: 15.1, 15.2, 15.3, 15.5, 15.6, 1.4_
-  - [ ]* 14.2 Write property test for assignment
+  - [x]* 14.2 Write property test for assignment
     - **Property FX-P15: baseline starts before experiment; each Iteration once**
     - **Validates: Requirements 15.2, 15.3**
-  - [ ] 14.3 Add experiment routes
+  - [x] 14.3 Add experiment routes
     - `GET/POST /experiments`, `GET/PATCH/DELETE /experiments/[id]`, `PUT /experiments/[id]/iterations`; `withDiagnosticsFlag(withExperimentsFlag(withAuth(...)))`, Zod before service, generic not-found for foreign IDs
     - _Requirements: 1.1, 1.4, 15.1_
-  - [ ]* 14.4 Write route tests
+  - [x]* 14.4 Write route tests
     - Flag-off 404 with no DB call, 401, Zod errors, tenant mismatch, audit rollback
     - _Requirements: 1.1, 1.4, 15.5_
-  - [ ] 14.5 Build the experiment list, create and setup screens
+  - [x] 14.5 Build the experiment list, create and setup screens
     - Create step lists every owned Connection_Scope with a link to the board-linking flow; period assignment from the Iteration list; status controls
     - _Requirements: 1.3, 15.1, 15.2_
-  - [ ] 14.6 Offer `blockingRecordedSince` when an experiment moves to Running
+  - [x] 14.6 Offer `blockingRecordedSince` when an experiment moves to Running
     - Confirmation dialog on the status change to `running`: default date is the first experiment Iteration's start date in the business timezone (editable), plain-language explanation from the approved fixed phrase, Accept saves a new Team_Configuration version through the existing versioned save and audits it, Decline changes nothing; skipped when the date is already set on or before the default; never applied automatically
     - _Requirements: 15.7_
-  - [ ]* 14.7 Write component and route tests for the offer
+  - [x]* 14.7 Write component and route tests for the offer
     - Accept saves exactly one new version with the chosen date; Decline writes nothing; no offer when already set; stale `baseVersion` shows the conflict
     - _Requirements: 15.7_
 
-- [ ] 15. Backfill
-  - [ ] 15.1 Implement `backfillService`
+- [x] 15. Backfill
+  - [x] 15.1 Implement `backfillService`
     - Estimate from recorded request counts, start with validation (closed Iterations, healthy Connection, at most 12, one active run), `step` driving `requestRefresh` and the job runner sequentially, continue on failure, cancel
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6_
-  - [ ]* 15.2 Write property test for resumability
+  - [x]* 15.2 Write property test for resumability
     - **Property FX-P16: no second job for the same Iteration after interruption** (in-memory model)
     - **Validates: Requirements 16.3**
-  - [ ] 15.3 Add backfill routes and the progress screen
+  - [x] 15.3 Add backfill routes and the progress screen
     - `POST /backfills/estimate`, `POST /backfills`, `GET /backfills/[id]`, `POST /backfills/[id]/step` (`maxDuration = 60`), `POST /backfills/[id]/cancel`; screen with per-Iteration state, wait countdown, request counts and a polite live region
     - _Requirements: 16.2, 16.4, 16.5_
-  - [ ]* 15.4 Write smoke test for the single-active-run index
+  - [x]* 15.4 Write smoke test for the single-active-run index
     - Dev DB: a second active run for the same Connection_Scope is rejected
     - _Requirements: 16.3_
 
-- [ ] 16. Rebuild action
-  - [ ] 16.1 Add `POST /snapshots/[snapshotId]/restage` and the "Rebuild with current definitions" action
+- [x] 16. Rebuild action
+  - [x] 16.1 Add `POST /snapshots/[snapshotId]/restage` and the "Rebuild with current definitions" action
     - Uses restage when possible, a re-pull otherwise, with a clear message
     - _Requirements: 14.4, 13.5_
 
