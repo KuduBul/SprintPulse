@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { withAuth } from '@/middleware/authGuard';
 import { withDiagnosticsFlag } from '@/lib/api/diagnosticsGuard';
-import { configurationService } from '@/lib/services';
+import { configurationService, discoveryService } from '@/lib/services';
 import { prisma } from '@/lib/db/client';
 import {
   linkConnectionScopeSchema,
@@ -76,10 +76,24 @@ export const POST = withDiagnosticsFlag(
     if (!parsed.success) return validationError(formatZodError(parsed.error));
 
     try {
+      // Board name comes from the source (never from the browser). A failed
+      // lookup must not block linking; the service then falls back to the ID.
+      let scopeName: string | undefined;
+      try {
+        const scopes = await discoveryService.listScopes(
+          context.userId,
+          parsed.data.connectionId,
+        );
+        const name = scopes.find((s) => s.id === parsed.data.scopeId)?.name?.trim();
+        if (name) scopeName = name.slice(0, 255);
+      } catch {
+        scopeName = undefined;
+      }
       const link = await configurationService.linkScope(context.userId, {
         connectionId: parsed.data.connectionId,
         scopeId: parsed.data.scopeId,
         teamId: parsed.data.teamId,
+        ...(scopeName ? { scopeName } : {}),
       });
       return NextResponse.json(link, { status: 201 });
     } catch (error) {

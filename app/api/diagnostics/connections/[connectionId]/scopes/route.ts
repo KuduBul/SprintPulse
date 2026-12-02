@@ -5,6 +5,7 @@ import { discoveryService } from '@/lib/services';
 import { connectionIdParamSchema } from '@/lib/validators/diagnostics';
 import { validationError, formatZodError } from '@/lib/api/errors';
 import { mapDiagnosticsError } from '../../../_shared';
+import { fillMissingScopeNames } from '@/lib/services/scopeNames';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -31,6 +32,7 @@ export const GET = withDiagnosticsFlag(
         context.userId,
         parsedParams.data.connectionId,
       );
+      await fillMissingScopeNames(context.userId, parsedParams.data.connectionId, scopes);
       return NextResponse.json(scopes);
     } catch (error) {
       return mapDiagnosticsError(error);
