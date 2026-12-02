@@ -594,7 +594,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 88: MANUAL flag derivation**
     - **Validates: Requirements 28.8**
 
-- [ ] 24. Checkpoint: Milestone 4 complete
+- [x] 24. Checkpoint: Milestone 4 complete
   - Run `npx tsc --noEmit`, `npm test` and `npm run build`; confirm the existing suite passes with the flag off and existing golden fixtures still pass. Ensure all tests pass, ask the user if questions arise.
 
 ### Milestone 5: Retention and cron steps
@@ -624,7 +624,7 @@ Dependency: the separate `daily-purge-cron-fix` spec (the `CRON_SECRET`-authoris
     - Dev DB: class isolation on injected failure, trigger bypass only inside the retention transaction, snapshots unchanged after raw payload purge
     - _Requirements: 30.7, 30.9, 27.5_
 
-- [ ] 26. Checkpoint: Milestone 5 complete
+- [x] 26. Checkpoint: Milestone 5 complete
   - Run `npx tsc --noEmit`, `npm test` and `npm run build`; confirm the existing suite (including the `daily-purge-cron-fix` purge route tests) passes with the flag off. Ensure all tests pass, ask the user if questions arise.
 
 ### Milestone 6: Remaining golden fixtures (required)
@@ -643,7 +643,7 @@ Dependency: the separate `daily-purge-cron-fix` spec (the `CRON_SECRET`-authoris
     - Fake transport serving recorded pages and 429 responses on a fake clock; assert every changelog entry exactly once, Full_History, the `Retry-After` wait, and outputs identical to the unthrottled replay
     - _Requirements: 31.1, 31.7, 10.3, 12.1_
 
-- [ ] 28. Checkpoint: Milestone 6 complete
+- [x] 28. Checkpoint: Milestone 6 complete
   - Run `npx tsc --noEmit`, `npm test` and `npm run build`; confirm all 20 fixtures pass and the fixture hygiene scan passes. Ensure all tests pass, ask the user if questions arise.
 
 ### Milestone 7: Hardening
