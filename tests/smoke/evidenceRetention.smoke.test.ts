@@ -35,6 +35,7 @@ const ids = {
   connection: '',
   liveScope: '',
   removedScope: '',
+  recentScope: '',
   doneJob: '',
   openJob: '',
   oldSnapshot: '',
@@ -135,6 +136,21 @@ async function seed(): Promise<void> {
     },
   });
   ids.removedScope = removed.id;
+  // Unlinked well over 30 days before RUN_3 (2001-06-17): past the grace period.
+  await prisma.$executeRaw`UPDATE "ConnectionScope" SET "updatedAt" = ${new Date('2001-04-01T00:00:00Z')} WHERE "id" = ${removed.id}`;
+  const recent = await prisma.connectionScope.create({
+    data: {
+      tenantKey,
+      connectionId: connection.id,
+      scopeId: 'RET-RECENT',
+      scopeName: 'Recently unlinked',
+      teamId: team.id,
+      isDeleted: true,
+    },
+  });
+  ids.recentScope = recent.id;
+  // Unlinked 7 days before RUN_3: still inside the grace period, so it can be undone.
+  await prisma.$executeRaw`UPDATE "ConnectionScope" SET "updatedAt" = ${new Date('2001-06-10T00:00:00Z')} WHERE "id" = ${recent.id}`;
 
   const jobBase = {
     tenantKey,
@@ -351,11 +367,13 @@ describe('evidence retention (real database)', () => {
     const old = await exp('SMOKE old', ids.liveScope, new Date('2000-01-01T00:00:00Z'));
     const onRemoved = await exp('SMOKE removed', ids.removedScope, new Date('2001-06-01T00:00:00Z'));
     const kept = await exp('SMOKE kept', ids.liveScope, new Date('2000-09-01T00:00:00Z'));
+    const inGrace = await exp('SMOKE recently unlinked', ids.recentScope, new Date('2001-06-01T00:00:00Z'));
     for (const [experimentId, iterationId] of [
       [old.id, '1'],
       [old.id, '2'],
       [onRemoved.id, '3'],
       [kept.id, '4'],
+      [inGrace.id, '5'],
     ] as const) {
       await prisma.flowExperimentIteration.create({
         data: { tenantKey, experimentId, iterationId, period: 'baseline', ordinal: 1 },
@@ -378,10 +396,12 @@ describe('evidence retention (real database)', () => {
     expect(result.counts.FLOW_ITERATIONS).toBe(3);
     expect(result.counts.FLOW_EXPERIMENTS).toBe(2);
     expect(result.counts.BACKFILL_RUNS).toBe(2);
-    expect((await prisma.flowExperiment.findMany({ where: { tenantKey } })).map((e) => e.id)).toEqual([kept.id]);
-    expect((await prisma.flowExperimentIteration.findMany({ where: { tenantKey } })).map((i) => i.experimentId)).toEqual([
-      kept.id,
-    ]);
+    expect((await prisma.flowExperiment.findMany({ where: { tenantKey } })).map((e) => e.id).sort()).toEqual(
+      [kept.id, inGrace.id].sort(),
+    );
+    expect(
+      (await prisma.flowExperimentIteration.findMany({ where: { tenantKey } })).map((i) => i.experimentId).sort(),
+    ).toEqual([kept.id, inGrace.id].sort());
     expect((await prisma.backfillRun.findMany({ where: { tenantKey } })).map((r) => r.id)).toEqual([keptRun.id]);
   }, SLOW);
 });

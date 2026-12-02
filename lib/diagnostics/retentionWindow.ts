@@ -75,7 +75,16 @@ export interface RetentionCutoffs {
   snapshotCutoff: Date;
   /** Operational logs created strictly before this are purged. */
   opLogCutoff: Date;
+  /**
+   * A Connection_Scope unlinked (soft-deleted) strictly before this is treated
+   * as permanently removed; its experiment and backfill rows are purged. A more
+   * recent unlink is still within the grace period and can be undone.
+   */
+  unlinkGraceCutoff: Date;
 }
+
+/** Days an unlinked board's experiment data is kept so an unlink can be undone. */
+export const UNLINK_GRACE_DAYS = 30;
 
 export function computeRetentionCutoffs(
   runStart: Date,
@@ -88,5 +97,6 @@ export function computeRetentionCutoffs(
     defaultApplied: window.defaultApplied,
     snapshotCutoff: subtractCalendarMonths(runStart, SNAPSHOT_RETENTION_MONTHS),
     opLogCutoff: subtractDays(runStart, OP_LOG_RETENTION_DAYS),
+    unlinkGraceCutoff: subtractDays(runStart, UNLINK_GRACE_DAYS),
   };
 }

@@ -336,18 +336,41 @@ export function createConfigurationService(
       });
       if (existing) throw new ScopeLinkError('DUPLICATE');
 
-      // R7.2/R32.7: create exactly one ConnectionScope and its audit entry in one
-      // transaction; a failing audit insert rolls the link back.
+      // Undo of an unlink: re-linking the same board on the same Connection
+      // restores the most recent unlinked row, so its configuration versions,
+      // Snapshots, experiments and backfills stay attached. Retention keeps an
+      // unlinked row's experiment data for UNLINK_GRACE_DAYS.
+      const unlinked = await prisma.connectionScope.findFirst({
+        where: {
+          tenantKey,
+          connectionId: input.connectionId,
+          scopeId: input.scopeId,
+          isDeleted: true,
+        },
+        orderBy: { updatedAt: 'desc' },
+      });
+
+      // R7.2/R32.7: create (or restore) exactly one ConnectionScope and its audit
+      // entry in one transaction; a failing audit insert rolls the link back.
       const created = await prisma.$transaction(async (tx) => {
-        const row = await tx.connectionScope.create({
-          data: {
-            tenantKey,
-            connectionId: input.connectionId,
-            scopeId: input.scopeId,
-            scopeName: input.scopeName ?? input.scopeId,
-            teamId: input.teamId,
-          },
-        });
+        const row = unlinked
+          ? await tx.connectionScope.update({
+              where: { id: unlinked.id },
+              data: {
+                isDeleted: false,
+                teamId: input.teamId,
+                ...(input.scopeName ? { scopeName: input.scopeName } : {}),
+              },
+            })
+          : await tx.connectionScope.create({
+              data: {
+                tenantKey,
+                connectionId: input.connectionId,
+                scopeId: input.scopeId,
+                scopeName: input.scopeName ?? input.scopeId,
+                teamId: input.teamId,
+              },
+            });
 
         await logAudit(audit, tx, {
           action: 'DIAG_SCOPE_LINKED',

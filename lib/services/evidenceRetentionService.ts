@@ -180,7 +180,13 @@ async function purgeOpLogs(
 }
 
 async function purgeFlowExperiments(tx: Prisma.TransactionClient, c: RetentionCutoffs): Promise<Partial<Counts>> {
-  const removedScopes = await tx.connectionScope.findMany({ where: { isDeleted: true }, select: { id: true } });
+  // Only scopes unlinked more than UNLINK_GRACE_DAYS ago count as removed.
+  // `updatedAt` is stamped by the unlink and an unlinked row is not edited
+  // afterwards; re-linking restores the row, which clears `isDeleted`.
+  const removedScopes = await tx.connectionScope.findMany({
+    where: { isDeleted: true, updatedAt: { lt: c.unlinkGraceCutoff } },
+    select: { id: true },
+  });
   const removedScopeIds = removedScopes.map((s) => s.id);
   const expired = (): { OR: Array<Record<string, unknown>> } => ({
     OR: [

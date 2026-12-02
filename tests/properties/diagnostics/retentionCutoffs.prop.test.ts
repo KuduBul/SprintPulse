@@ -116,3 +116,17 @@ describe('Property 91: operational log cutoff (R30.3)', () => {
     );
   });
 });
+
+describe('unlink grace period', () => {
+  it('treats a board as removed only when unlinked more than 30 days before the run', () => {
+    fc.assert(
+      fc.property(runStartArb, fc.integer({ min: -200 * MS_PER_DAY, max: 0 }), (runStart, offsetMs) => {
+        const { unlinkGraceCutoff } = computeRetentionCutoffs(runStart, '60');
+        expect(unlinkGraceCutoff.getTime()).toBe(runStart.getTime() - 30 * MS_PER_DAY);
+        const unlinkedAt = runStart.getTime() + offsetMs;
+        const removed = unlinkedAt < unlinkGraceCutoff.getTime();
+        expect(removed).toBe(-offsetMs > 30 * MS_PER_DAY);
+      }),
+    );
+  });
+});
