@@ -9,7 +9,9 @@
  *
  * _Requirements: 7.8, 9.11, 27.9, 29.1_
  */
+import { notFound } from 'next/navigation';
 import { ScopeIterations } from '@/components/diagnostics/ScopeIterations';
+import { isUuid } from '@/lib/utils/isUuid';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,5 +21,6 @@ export default async function DiagnosticsScopePage({
   params: Promise<{ scopeId: string }>;
 }) {
   const { scopeId } = await params;
+  if (!isUuid(scopeId)) notFound();
   return <ScopeIterations scopeId={scopeId} />;
 }

@@ -10,6 +10,7 @@
 import { notFound } from 'next/navigation';
 import { DefinitionsForm } from '@/components/diagnostics/DefinitionsForm';
 import { isExperimentsEnabled } from '@/lib/diagnostics/flag';
+import { isUuid } from '@/lib/utils/isUuid';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,5 +21,6 @@ export default async function DiagnosticsScopeDefinitionsPage({
 }) {
   if (!isExperimentsEnabled()) notFound();
   const { scopeId } = await params;
+  if (!isUuid(scopeId)) notFound();
   return <DefinitionsForm scopeId={scopeId} />;
 }

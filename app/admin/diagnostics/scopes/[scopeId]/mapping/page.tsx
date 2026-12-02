@@ -9,7 +9,9 @@
  *
  * _Requirements: 6.3, 6.7, 29.1_
  */
+import { notFound } from 'next/navigation';
 import { MappingProposalView } from '@/components/diagnostics/MappingProposalView';
+import { isUuid } from '@/lib/utils/isUuid';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,5 +21,6 @@ export default async function DiagnosticsScopeMappingPage({
   params: Promise<{ scopeId: string }>;
 }) {
   const { scopeId } = await params;
+  if (!isUuid(scopeId)) notFound();
   return <MappingProposalView scopeId={scopeId} />;
 }
