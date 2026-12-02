@@ -1,0 +1,104 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "10001",
+      "entries": [
+        {
+          "id": "9009",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "9010",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795075200000,
+          "items": [
+            {
+              "field": "Flagged",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10021",
+              "from": "",
+              "fromString": "",
+              "to": "[10019]",
+              "toString": "Impediment"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "10002",
+      "entries": [
+        {
+          "id": "9011",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "9012",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794988800000,
+          "items": [
+            {
+              "field": "Flagged",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10021",
+              "from": "",
+              "fromString": "",
+              "to": "[10019]",
+              "toString": "Impediment"
+            }
+          ]
+        },
+        {
+          "id": "9013",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795071600000,
+          "items": [
+            {
+              "field": "Flagged",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10021",
+              "from": "[10019]",
+              "fromString": "Impediment",
+              "to": "",
+              "toString": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

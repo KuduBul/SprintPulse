@@ -175,8 +175,8 @@ interface RawSource {
  * Any other `*.json` file is read and merged so a fixture may also split issues
  * and changelogs across several files.
  */
-function loadRawSource(dir: string): RawSource {
-  const sourceDir = join(dir, 'source');
+function loadRawSource(dir: string, sourceDirName = 'source'): RawSource {
+  const sourceDir = join(dir, sourceDirName);
   const issues: unknown[] = [];
   const changelogs: RawSource['changelogs'] = [];
 
@@ -234,7 +234,7 @@ function collectRawPayload(
  * harness maps a raw account ID to a stable `p_`-prefixed token with no clock or
  * randomness. This keeps mapped person refs synthetic and reproducible (R31.5).
  */
-function fixturePseudonymize(raw: string): string {
+export function fixturePseudonymize(raw: string): string {
   return `p_${raw}`;
 }
 
@@ -242,7 +242,14 @@ function fixturePseudonymize(raw: string): string {
  * Builds the complete {@link EvidenceInput} for a scenario, choosing the wiring
  * from whether raw source payloads are present (task 10.1 dual-shape support).
  */
-export function buildEvidenceInput(scenario: Scenario): EvidenceInput {
+export function buildEvidenceInput(
+  scenario: Scenario,
+  /**
+   * Alternative payload directory under the scenario (e.g. `source-at-completion`
+   * for pulled-after-sprint-end, R31.4). Defaults to the recorded `source/`.
+   */
+  sourceDirName = 'source',
+): EvidenceInput {
   const config = readJson<TeamConfiguration>(join(scenario.dir, 'config.json'));
   const input = readJson<InputFile>(join(scenario.dir, 'input.json'));
   const ruleSet = loadRuleSet();
@@ -270,7 +277,7 @@ export function buildEvidenceInput(scenario: Scenario): EvidenceInput {
     iterationFieldId: config.iterationFieldId,
     flaggedFieldId: config.blockingFieldId,
   };
-  const raw = loadRawSource(scenario.dir);
+  const raw = loadRawSource(scenario.dir, sourceDirName);
 
   const sourceItems: SourceItem[] = raw.issues.map((issue) =>
     mapJiraIssue(issue as Parameters<typeof mapJiraIssue>[0], fieldIds, fixturePseudonymize),
@@ -302,9 +309,61 @@ export function buildEvidenceInput(scenario: Scenario): EvidenceInput {
   };
 }
 
+/**
+ * Builds the {@link EvidenceInput} for a scenario from Work_Items and Flow_Events
+ * produced elsewhere (the Connector_Port contract harness, R31.7), so the same
+ * `config.json` / `input.json` scalars drive both routes. `history` overrides the
+ * file's map when the caller classified it from a Page_Ledger.
+ */
+export function buildEvidenceInputFrom(
+  scenario: Scenario,
+  workItems: EvidenceInput['items'],
+  flowEvents: EvidenceInput['events'],
+  history?: Record<string, HistoryState>,
+): EvidenceInput {
+  const config = readJson<TeamConfiguration>(join(scenario.dir, 'config.json'));
+  const input = readJson<InputFile>(join(scenario.dir, 'input.json'));
+  return {
+    items: workItems,
+    events: flowEvents,
+    history: history ?? input.history ?? {},
+    reasonCodes: input.reasonCodes ?? {},
+    iteration: input.iteration,
+    earlierIterations: input.earlierIterations ?? [],
+    asOf: input.asOf,
+    config,
+    capabilities: input.capabilities,
+    thresholds: input.thresholds ?? [],
+    ruleSet: loadRuleSet().descriptor,
+    ...(input.measureSetVersion ? { measureSetVersion: input.measureSetVersion } : {}),
+  };
+}
+
+/** The rate-limit script a scenario's `input.json` may carry (design: golden fixtures). */
+export interface RateLimitStep {
+  path: string;
+  /** Request cursor the throttle applies to (`null` = first page). */
+  cursor: string | null;
+  /** Responses served, in order, before the recorded page is served. */
+  responses: Array<{ status: 429 | 503; retryAfter: string }>;
+}
+
+/** Reads the optional `rateLimitScript` from a scenario's `input.json`. */
+export function loadRateLimitScript(scenario: Scenario): RateLimitStep[] {
+  const input = readJson<InputFile & { rateLimitScript?: RateLimitStep[] }>(
+    join(scenario.dir, 'input.json'),
+  );
+  return input.rateLimitScript ?? [];
+}
+
+/** Reads a JSON file under a scenario directory (e.g. `transport/*.json`). */
+export function readScenarioJson<T>(scenario: Scenario, relativePath: string): T {
+  return readJson<T>(join(scenario.dir, relativePath));
+}
+
 /** Runs the full pipeline for a scenario and returns its {@link EvidenceOutput}. */
-export function runScenario(scenario: Scenario): EvidenceOutput {
-  return evaluateEvidence(buildEvidenceInput(scenario));
+export function runScenario(scenario: Scenario, sourceDirName = 'source'): EvidenceOutput {
+  return evaluateEvidence(buildEvidenceInput(scenario, sourceDirName));
 }
 
 /**

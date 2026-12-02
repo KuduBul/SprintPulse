@@ -1,0 +1,27 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "10001",
+      "entries": [
+        {
+          "id": "9047",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

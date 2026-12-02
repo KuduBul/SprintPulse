@@ -1,0 +1,158 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "10001",
+      "entries": [
+        {
+          "id": "9019",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "9020",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795071600000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10001",
+              "fromString": "In Progress",
+              "to": "10002",
+              "toString": "In Review"
+            }
+          ]
+        },
+        {
+          "id": "9021",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795417200000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10002",
+              "fromString": "In Review",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "9022",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795590000000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10001",
+              "fromString": "In Progress",
+              "to": "10002",
+              "toString": "In Review"
+            }
+          ]
+        },
+        {
+          "id": "9023",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795683600000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10002",
+              "fromString": "In Review",
+              "to": "10004",
+              "toString": "Done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "10002",
+      "entries": [
+        {
+          "id": "9024",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "9025",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794985200000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10001",
+              "fromString": "In Progress",
+              "to": "10002",
+              "toString": "In Review"
+            }
+          ]
+        },
+        {
+          "id": "9026",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795165200000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10002",
+              "fromString": "In Review",
+              "to": "10004",
+              "toString": "Done"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

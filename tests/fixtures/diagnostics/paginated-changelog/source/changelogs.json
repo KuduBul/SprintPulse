@@ -1,0 +1,2349 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "10001",
+      "entries": [
+        {
+          "id": "70001",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794812400000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "70002",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794816000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70003",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794819600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70004",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794823200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70005",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794826800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70006",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794830400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70007",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794834000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70008",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794837600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70009",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794841200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70010",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794844800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70011",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794848400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70012",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794852000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70013",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794855600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70014",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794859200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70015",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794862800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70016",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794866400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70017",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794870000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70018",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794873600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70019",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794877200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70020",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794880800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70021",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794884400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70022",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794888000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70023",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794891600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70024",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794895200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70025",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70026",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794902400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70027",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794906000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70028",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794909600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70029",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794913200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70030",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794916800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70031",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794920400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70032",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794924000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70033",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794927600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70034",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794931200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70035",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794934800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70036",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794938400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70037",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794942000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70038",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794945600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70039",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794949200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70040",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794952800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70041",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794956400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70042",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794960000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70043",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794963600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70044",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794967200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70045",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794970800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70046",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794974400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70047",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794978000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70048",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794981600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70049",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794985200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70050",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794988800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70051",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794992400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70052",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794996000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70053",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1794999600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70054",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795003200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70055",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795006800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70056",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795010400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70057",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795014000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70058",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795017600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70059",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795021200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70060",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795024800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70061",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795028400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70062",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795032000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70063",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795035600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70064",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795039200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70065",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795042800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70066",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795046400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70067",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795050000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70068",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795053600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70069",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795057200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70070",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795060800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70071",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795064400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70072",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795068000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70073",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795071600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70074",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795075200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70075",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795078800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70076",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795082400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70077",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795086000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70078",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795089600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70079",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795093200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70080",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795096800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70081",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795100400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70082",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795104000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70083",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795107600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70084",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795111200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70085",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795114800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70086",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795118400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70087",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795122000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70088",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795125600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70089",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795129200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70090",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795132800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70091",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795136400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70092",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795140000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70093",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795143600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70094",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795147200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70095",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795150800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70096",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795154400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70097",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795158000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70098",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795161600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70099",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795165200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70100",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795168800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70101",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795172400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70102",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795176000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70103",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795179600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70104",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795183200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70105",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795186800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70106",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795190400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70107",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795194000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70108",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795197600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70109",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795201200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70110",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795204800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70111",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795208400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70112",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795212000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70113",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795215600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70114",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795219200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70115",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795222800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70116",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795226400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70117",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795230000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70118",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795233600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70119",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795237200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70120",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795240800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70121",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795244400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70122",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795248000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70123",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795251600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70124",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795255200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70125",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795258800000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70126",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795262400000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70127",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795266000000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70128",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795269600000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-1",
+              "fromString": "Person A",
+              "to": "synthetic-account-2",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70129",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795273200000,
+          "items": [
+            {
+              "field": "assignee",
+              "fieldtype": "jira",
+              "fieldId": "assignee",
+              "from": "synthetic-account-2",
+              "fromString": "Person A",
+              "to": "synthetic-account-1",
+              "toString": "Person B"
+            }
+          ]
+        },
+        {
+          "id": "70130",
+          "author": {
+            "accountId": "synthetic-account-2"
+          },
+          "created": 1795276800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10001",
+              "fromString": "In Progress",
+              "to": "10004",
+              "toString": "Done"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

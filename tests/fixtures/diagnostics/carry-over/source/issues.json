@@ -1,0 +1,78 @@
+{
+  "issues": [
+    {
+      "id": "10001",
+      "key": "TST-1",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Started last iteration and carried over",
+        "status": {
+          "id": "10001"
+        },
+        "created": "2026-11-03T09:00:00.000+0200",
+        "updated": "2026-11-13T16:30:00.123+0200",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": 200,
+            "name": "Iteration 200",
+            "state": "closed",
+            "boardId": 1,
+            "startDate": "2026-11-02T06:00:00.000Z",
+            "endDate": "2026-11-13T14:00:00.000Z"
+          },
+          {
+            "id": 201,
+            "name": "Iteration 201",
+            "state": "active",
+            "boardId": 1,
+            "startDate": "2026-11-16T06:00:00.000Z",
+            "endDate": "2026-11-27T14:00:00.000Z"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10002",
+      "key": "TST-2",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Planned for this iteration only",
+        "status": {
+          "id": "10004"
+        },
+        "created": "2026-11-10T09:00:00.000+0200",
+        "updated": "2026-11-25T11:00:00.123+0200",
+        "resolutiondate": "2026-11-25T11:00:00.000+0200",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": 201,
+            "name": "Iteration 201",
+            "state": "active",
+            "boardId": 1,
+            "startDate": "2026-11-16T06:00:00.000Z",
+            "endDate": "2026-11-27T14:00:00.000Z"
+          }
+        ],
+        "customfield_10021": []
+      }
+    }
+  ]
+}

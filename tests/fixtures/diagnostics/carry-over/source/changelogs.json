@@ -1,0 +1,104 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "10001",
+      "entries": [
+        {
+          "id": "9014",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1793689200000,
+          "items": [
+            {
+              "field": "Sprint",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10020",
+              "from": "",
+              "fromString": "",
+              "to": "200",
+              "toString": "Iteration 200"
+            }
+          ]
+        },
+        {
+          "id": "9015",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1793775600000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "9016",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794580200000,
+          "items": [
+            {
+              "field": "Sprint",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10020",
+              "from": "200",
+              "fromString": "Iteration 200",
+              "to": "200, 201",
+              "toString": "Iteration 200, Iteration 201"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "10002",
+      "entries": [
+        {
+          "id": "9017",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "9018",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795597200000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10001",
+              "fromString": "In Progress",
+              "to": "10004",
+              "toString": "Done"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

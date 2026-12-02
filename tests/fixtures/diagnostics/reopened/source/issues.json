@@ -1,0 +1,70 @@
+{
+  "issues": [
+    {
+      "id": "10001",
+      "key": "TST-1",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Completed then reopened",
+        "status": {
+          "id": "10001"
+        },
+        "created": "2026-11-10T09:00:00.000+0200",
+        "updated": "2026-11-24T09:00:00.123+0200",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": 201,
+            "name": "Iteration 201",
+            "state": "active",
+            "boardId": 1,
+            "startDate": "2026-11-16T06:00:00.000Z",
+            "endDate": "2026-11-27T14:00:00.000Z"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10002",
+      "key": "TST-2",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Completed and stayed done",
+        "status": {
+          "id": "10004"
+        },
+        "created": "2026-11-10T09:05:00.000+0200",
+        "updated": "2026-11-19T09:00:00.123+0200",
+        "resolutiondate": "2026-11-19T09:00:00.000+0200",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": 201,
+            "name": "Iteration 201",
+            "state": "active",
+            "boardId": 1,
+            "startDate": "2026-11-16T06:00:00.000Z",
+            "endDate": "2026-11-27T14:00:00.000Z"
+          }
+        ],
+        "customfield_10021": []
+      }
+    }
+  ]
+}

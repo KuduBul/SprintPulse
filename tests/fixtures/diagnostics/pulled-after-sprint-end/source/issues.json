@@ -1,0 +1,165 @@
+{
+  "issues": [
+    {
+      "id": "10001",
+      "key": "TST-1",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Completed after the iteration closed",
+        "status": {
+          "id": "10004"
+        },
+        "created": "2026-11-10T09:00:00.000+0200",
+        "updated": "2026-11-30T09:00:00.123+0200",
+        "resolutiondate": "2026-11-30T09:00:00.000+0200",
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": 201,
+            "name": "Iteration 201",
+            "state": "closed",
+            "boardId": 1,
+            "startDate": "2026-11-16T06:00:00.000Z",
+            "endDate": "2026-11-27T14:00:00.000Z"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10002",
+      "key": "TST-2",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Removed after the iteration closed",
+        "status": {
+          "id": "10002"
+        },
+        "created": "2026-11-10T09:05:00.000+0200",
+        "updated": "2026-11-30T10:00:00.123+0200",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": null,
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10003",
+      "key": "TST-3",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Added after the iteration closed",
+        "status": {
+          "id": "10000"
+        },
+        "created": "2026-11-28T09:00:00.000+0200",
+        "updated": "2026-11-28T09:30:00.123+0200",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": 201,
+            "name": "Iteration 201",
+            "state": "closed",
+            "boardId": 1,
+            "startDate": "2026-11-16T06:00:00.000Z",
+            "endDate": "2026-11-27T14:00:00.000Z"
+          }
+        ],
+        "customfield_10021": []
+      }
+    },
+    {
+      "id": "10004",
+      "key": "TST-4",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Flagged after the iteration closed",
+        "status": {
+          "id": "10002"
+        },
+        "created": "2026-11-10T09:10:00.000+0200",
+        "updated": "2026-11-29T10:00:00.123+0200",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": 201,
+            "name": "Iteration 201",
+            "state": "closed",
+            "boardId": 1,
+            "startDate": "2026-11-16T06:00:00.000Z",
+            "endDate": "2026-11-27T14:00:00.000Z"
+          }
+        ],
+        "customfield_10021": [
+          {
+            "id": "10019",
+            "value": "Impediment"
+          }
+        ]
+      }
+    },
+    {
+      "id": "10005",
+      "key": "TST-5",
+      "fields": {
+        "issuetype": {
+          "name": "Task"
+        },
+        "summary": "Still active, untouched after the iteration closed",
+        "status": {
+          "id": "10001"
+        },
+        "created": "2026-11-10T09:15:00.000+0200",
+        "updated": "2026-11-17T09:00:00.123+0200",
+        "resolutiondate": null,
+        "assignee": {
+          "accountId": "synthetic-account-1"
+        },
+        "project": {
+          "id": "SCOPE-1"
+        },
+        "customfield_10020": [
+          {
+            "id": 201,
+            "name": "Iteration 201",
+            "state": "closed",
+            "boardId": 1,
+            "startDate": "2026-11-16T06:00:00.000Z",
+            "endDate": "2026-11-27T14:00:00.000Z"
+          }
+        ],
+        "customfield_10021": []
+      }
+    }
+  ]
+}

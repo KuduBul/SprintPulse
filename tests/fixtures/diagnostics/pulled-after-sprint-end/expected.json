@@ -1,0 +1,863 @@
+{
+  "measures": [
+    {
+      "id": "carry_over_rate",
+      "kind": "proportion",
+      "value": {
+        "known": true,
+        "value": 0
+      },
+      "numerator": {
+        "known": true,
+        "value": 0
+      },
+      "denominator": {
+        "known": true,
+        "value": 4
+      },
+      "samplePopulationSize": 4,
+      "sampleSize": 4,
+      "excludedUnknown": 0,
+      "unit": "ratio (0 to 1)",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "ageing_wip_rate",
+      "kind": "proportion",
+      "value": {
+        "known": true,
+        "value": 1
+      },
+      "numerator": {
+        "known": true,
+        "value": 1
+      },
+      "denominator": {
+        "known": true,
+        "value": 1
+      },
+      "samplePopulationSize": 1,
+      "sampleSize": 1,
+      "excludedUnknown": 0,
+      "unit": "ratio (0 to 1)",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "testing_wait_rate",
+      "kind": "proportion",
+      "value": {
+        "known": true,
+        "value": 1
+      },
+      "numerator": {
+        "known": true,
+        "value": 3
+      },
+      "denominator": {
+        "known": true,
+        "value": 3
+      },
+      "samplePopulationSize": 3,
+      "sampleSize": 3,
+      "excludedUnknown": 0,
+      "unit": "ratio (0 to 1)",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "rework_incidence",
+      "kind": "proportion",
+      "value": {
+        "known": true,
+        "value": 0
+      },
+      "numerator": {
+        "known": true,
+        "value": 0
+      },
+      "denominator": {
+        "known": true,
+        "value": 4
+      },
+      "samplePopulationSize": 4,
+      "sampleSize": 4,
+      "excludedUnknown": 0,
+      "unit": "ratio (0 to 1)",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "never_started_share",
+      "kind": "proportion",
+      "value": {
+        "known": true,
+        "value": 0
+      },
+      "numerator": {
+        "known": true,
+        "value": 0
+      },
+      "denominator": {
+        "known": true,
+        "value": 4
+      },
+      "samplePopulationSize": 4,
+      "sampleSize": 4,
+      "excludedUnknown": 0,
+      "unit": "ratio (0 to 1)",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "blocking_incidence_per_10",
+      "kind": "incidence",
+      "value": {
+        "known": true,
+        "value": 0
+      },
+      "numerator": {
+        "known": true,
+        "value": 0
+      },
+      "denominator": {
+        "known": true,
+        "value": 4
+      },
+      "samplePopulationSize": 4,
+      "sampleSize": 4,
+      "excludedUnknown": 0,
+      "unit": "incidents per 10 Work_Items",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "completion_count",
+      "kind": "count",
+      "value": {
+        "known": true,
+        "value": 0
+      },
+      "numerator": {
+        "known": false,
+        "reason": "CAPABILITY_UNSUPPORTED"
+      },
+      "denominator": {
+        "known": false,
+        "reason": "CAPABILITY_UNSUPPORTED"
+      },
+      "samplePopulationSize": 4,
+      "sampleSize": 4,
+      "excludedUnknown": 0,
+      "unit": "Work_Items",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "backward_transitions",
+      "kind": "count",
+      "value": {
+        "known": true,
+        "value": 0
+      },
+      "numerator": {
+        "known": false,
+        "reason": "CAPABILITY_UNSUPPORTED"
+      },
+      "denominator": {
+        "known": false,
+        "reason": "CAPABILITY_UNSUPPORTED"
+      },
+      "samplePopulationSize": 4,
+      "sampleSize": 4,
+      "excludedUnknown": 0,
+      "unit": "transitions",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "status_age",
+      "kind": "distribution",
+      "value": {
+        "known": true,
+        "value": {
+          "q1": 4.791666666666667,
+          "median": 5.791666666666667,
+          "q3": 6.791666666666667
+        }
+      },
+      "numerator": {
+        "known": false,
+        "reason": "CAPABILITY_UNSUPPORTED"
+      },
+      "denominator": {
+        "known": false,
+        "reason": "CAPABILITY_UNSUPPORTED"
+      },
+      "samplePopulationSize": 4,
+      "sampleSize": 4,
+      "excludedUnknown": 0,
+      "unit": "Working_Days",
+      "qualityState": "complete",
+      "confidence": "normal"
+    },
+    {
+      "id": "time_in_testing",
+      "kind": "distribution",
+      "value": {
+        "known": true,
+        "value": {
+          "q1": 2.46875,
+          "median": 4.291666666666667,
+          "q3": 5.541666666666667
+        }
+      },
+      "numerator": {
+        "known": false,
+        "reason": "CAPABILITY_UNSUPPORTED"
+      },
+      "denominator": {
+        "known": false,
+        "reason": "CAPABILITY_UNSUPPORTED"
+      },
+      "samplePopulationSize": 4,
+      "sampleSize": 4,
+      "excludedUnknown": 0,
+      "unit": "Working_Days",
+      "qualityState": "complete",
+      "confidence": "normal"
+    }
+  ],
+  "observations": [
+    {
+      "rules": [
+        {
+          "id": "TESTING_WAIT",
+          "version": "1.0.0"
+        }
+      ],
+      "workItemSourceId": "10002",
+      "flowEventIds": [],
+      "interval": {
+        "start": 1794808800000,
+        "end": 1795788000000
+      },
+      "measureValue": {
+        "known": true,
+        "value": 6.291666666666667
+      },
+      "threshold": {
+        "value": 3,
+        "unit": "working_days",
+        "source": "fixed"
+      },
+      "asOf": 1795788000000,
+      "sourceLinks": [],
+      "qualityState": "complete",
+      "confidence": "normal",
+      "qualityIssueCodes": [],
+      "text": "Testing age 6.3 working days — threshold 3 working days (fixed)",
+      "ranking": {
+        "primaryCategory": "TESTING_WAIT",
+        "normalizedExcess": 1.0972222222222223,
+        "confidence": "normal",
+        "tieBreak": "10002"
+      }
+    },
+    {
+      "rules": [
+        {
+          "id": "TESTING_WAIT",
+          "version": "1.0.0"
+        }
+      ],
+      "workItemSourceId": "10004",
+      "flowEventIds": [],
+      "interval": {
+        "start": 1794808800000,
+        "end": 1795788000000
+      },
+      "measureValue": {
+        "known": true,
+        "value": 5.291666666666667
+      },
+      "threshold": {
+        "value": 3,
+        "unit": "working_days",
+        "source": "fixed"
+      },
+      "asOf": 1795788000000,
+      "sourceLinks": [],
+      "qualityState": "complete",
+      "confidence": "normal",
+      "qualityIssueCodes": [],
+      "text": "Testing age 5.3 working days — threshold 3 working days (fixed)",
+      "ranking": {
+        "primaryCategory": "TESTING_WAIT",
+        "normalizedExcess": 0.763888888888889,
+        "confidence": "normal",
+        "tieBreak": "10004"
+      }
+    },
+    {
+      "rules": [
+        {
+          "id": "TESTING_WAIT",
+          "version": "1.0.0"
+        }
+      ],
+      "workItemSourceId": "10001",
+      "flowEventIds": [],
+      "interval": {
+        "start": 1794808800000,
+        "end": 1795788000000
+      },
+      "measureValue": {
+        "known": true,
+        "value": 3.2916666666666665
+      },
+      "threshold": {
+        "value": 3,
+        "unit": "working_days",
+        "source": "fixed"
+      },
+      "asOf": 1795788000000,
+      "sourceLinks": [],
+      "qualityState": "complete",
+      "confidence": "normal",
+      "qualityIssueCodes": [],
+      "text": "Testing age 3.3 working days — threshold 3 working days (fixed)",
+      "ranking": {
+        "primaryCategory": "TESTING_WAIT",
+        "normalizedExcess": 0.09722222222222217,
+        "confidence": "normal",
+        "tieBreak": "10001"
+      }
+    },
+    {
+      "rules": [
+        {
+          "id": "AGEING_WIP",
+          "version": "1.0.0"
+        },
+        {
+          "id": "STALE_FLOW",
+          "version": "1.0.0"
+        }
+      ],
+      "workItemSourceId": "10005",
+      "flowEventIds": [],
+      "interval": {
+        "start": 1794808800000,
+        "end": 1795788000000
+      },
+      "measureValue": {
+        "known": true,
+        "value": 8.291666666666666
+      },
+      "threshold": {
+        "value": 5,
+        "unit": "working_days",
+        "source": "fixed"
+      },
+      "asOf": 1795788000000,
+      "sourceLinks": [],
+      "qualityState": "complete",
+      "confidence": "normal",
+      "qualityIssueCodes": [],
+      "text": "Active age 8.3 working days — threshold 5 working days (fixed)",
+      "ranking": {
+        "primaryCategory": "AGEING_WIP",
+        "normalizedExcess": 0.6583333333333332,
+        "confidence": "normal",
+        "tieBreak": "10005"
+      }
+    }
+  ],
+  "qualityState": "complete",
+  "qualityIssues": [],
+  "completeness": {
+    "itemsTotal": 4,
+    "itemsWithFullHistory": 4,
+    "itemsWithPartialHistory": 0,
+    "itemsExcludedPermission": 0,
+    "itemsExcludedError": 0,
+    "itemsDeletedOrMoved": 0,
+    "completenessRatio": 1,
+    "asOf": 1795788000000,
+    "frozen": false
+  },
+  "items": [
+    {
+      "sourceId": "10001",
+      "historyState": "full",
+      "reasonCode": null,
+      "qualityState": "complete",
+      "values": {
+        "status": {
+          "known": true,
+          "value": "10002"
+        },
+        "stage": {
+          "known": true,
+          "value": "testing"
+        },
+        "blocked": {
+          "known": true,
+          "value": false
+        },
+        "isMember": {
+          "known": true,
+          "value": true
+        },
+        "statusAge": {
+          "known": true,
+          "value": 3.2916666666666665
+        },
+        "carryOver": {
+          "known": true,
+          "value": false
+        },
+        "blockingIncidentCount": {
+          "known": true,
+          "value": 0
+        },
+        "reworkCount": {
+          "known": true,
+          "value": 0
+        },
+        "neverStarted": {
+          "known": true,
+          "value": false
+        },
+        "timeInTesting": {
+          "known": true,
+          "value": 3.2916666666666665
+        }
+      }
+    },
+    {
+      "sourceId": "10002",
+      "historyState": "full",
+      "reasonCode": null,
+      "qualityState": "complete",
+      "values": {
+        "status": {
+          "known": true,
+          "value": "10002"
+        },
+        "stage": {
+          "known": true,
+          "value": "testing"
+        },
+        "blocked": {
+          "known": true,
+          "value": false
+        },
+        "isMember": {
+          "known": true,
+          "value": true
+        },
+        "statusAge": {
+          "known": true,
+          "value": 6.291666666666667
+        },
+        "carryOver": {
+          "known": true,
+          "value": false
+        },
+        "blockingIncidentCount": {
+          "known": true,
+          "value": 0
+        },
+        "reworkCount": {
+          "known": true,
+          "value": 0
+        },
+        "neverStarted": {
+          "known": true,
+          "value": false
+        },
+        "timeInTesting": {
+          "known": true,
+          "value": 6.291666666666667
+        }
+      }
+    },
+    {
+      "sourceId": "10004",
+      "historyState": "full",
+      "reasonCode": null,
+      "qualityState": "complete",
+      "values": {
+        "status": {
+          "known": true,
+          "value": "10002"
+        },
+        "stage": {
+          "known": true,
+          "value": "testing"
+        },
+        "blocked": {
+          "known": true,
+          "value": false
+        },
+        "isMember": {
+          "known": true,
+          "value": true
+        },
+        "statusAge": {
+          "known": true,
+          "value": 5.291666666666667
+        },
+        "carryOver": {
+          "known": true,
+          "value": false
+        },
+        "blockingIncidentCount": {
+          "known": true,
+          "value": 0
+        },
+        "reworkCount": {
+          "known": true,
+          "value": 0
+        },
+        "neverStarted": {
+          "known": true,
+          "value": false
+        },
+        "timeInTesting": {
+          "known": true,
+          "value": 5.291666666666667
+        }
+      }
+    },
+    {
+      "sourceId": "10005",
+      "historyState": "full",
+      "reasonCode": null,
+      "qualityState": "complete",
+      "values": {
+        "status": {
+          "known": true,
+          "value": "10001"
+        },
+        "stage": {
+          "known": true,
+          "value": "active"
+        },
+        "blocked": {
+          "known": true,
+          "value": false
+        },
+        "isMember": {
+          "known": true,
+          "value": true
+        },
+        "statusAge": {
+          "known": true,
+          "value": 8.291666666666666
+        },
+        "carryOver": {
+          "known": true,
+          "value": false
+        },
+        "blockingIncidentCount": {
+          "known": true,
+          "value": 0
+        },
+        "reworkCount": {
+          "known": true,
+          "value": 0
+        },
+        "neverStarted": {
+          "known": true,
+          "value": false
+        },
+        "timeInTesting": {
+          "known": true,
+          "value": 0
+        }
+      }
+    }
+  ],
+  "ruleResults": [
+    {
+      "ruleId": "CURRENTLY_BLOCKED",
+      "workItemSourceId": "10001",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "REPEATEDLY_BLOCKED",
+      "workItemSourceId": "10001",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "REWORK",
+      "workItemSourceId": "10001",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "TESTING_WAIT",
+      "workItemSourceId": "10001",
+      "result": {
+        "known": true,
+        "value": true
+      }
+    },
+    {
+      "ruleId": "AGEING_WIP",
+      "workItemSourceId": "10001",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "STALE_FLOW",
+      "workItemSourceId": "10001",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "CARRY_OVER",
+      "workItemSourceId": "10001",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "CURRENTLY_BLOCKED",
+      "workItemSourceId": "10002",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "REPEATEDLY_BLOCKED",
+      "workItemSourceId": "10002",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "REWORK",
+      "workItemSourceId": "10002",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "TESTING_WAIT",
+      "workItemSourceId": "10002",
+      "result": {
+        "known": true,
+        "value": true
+      }
+    },
+    {
+      "ruleId": "AGEING_WIP",
+      "workItemSourceId": "10002",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "STALE_FLOW",
+      "workItemSourceId": "10002",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "CARRY_OVER",
+      "workItemSourceId": "10002",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "CURRENTLY_BLOCKED",
+      "workItemSourceId": "10004",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "REPEATEDLY_BLOCKED",
+      "workItemSourceId": "10004",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "REWORK",
+      "workItemSourceId": "10004",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "TESTING_WAIT",
+      "workItemSourceId": "10004",
+      "result": {
+        "known": true,
+        "value": true
+      }
+    },
+    {
+      "ruleId": "AGEING_WIP",
+      "workItemSourceId": "10004",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "STALE_FLOW",
+      "workItemSourceId": "10004",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "CARRY_OVER",
+      "workItemSourceId": "10004",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "CURRENTLY_BLOCKED",
+      "workItemSourceId": "10005",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "REPEATEDLY_BLOCKED",
+      "workItemSourceId": "10005",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "REWORK",
+      "workItemSourceId": "10005",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "TESTING_WAIT",
+      "workItemSourceId": "10005",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "AGEING_WIP",
+      "workItemSourceId": "10005",
+      "result": {
+        "known": true,
+        "value": true
+      }
+    },
+    {
+      "ruleId": "STALE_FLOW",
+      "workItemSourceId": "10005",
+      "result": {
+        "known": true,
+        "value": true
+      }
+    },
+    {
+      "ruleId": "CARRY_OVER",
+      "workItemSourceId": "10005",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "NEVER_STARTED",
+      "workItemSourceId": "10001",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "NEVER_STARTED",
+      "workItemSourceId": "10002",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "NEVER_STARTED",
+      "workItemSourceId": "10004",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "NEVER_STARTED",
+      "workItemSourceId": "10005",
+      "result": {
+        "known": true,
+        "value": false
+      }
+    },
+    {
+      "ruleId": "DATA_QUALITY",
+      "workItemSourceId": null,
+      "result": {
+        "known": true,
+        "value": false
+      }
+    }
+  ],
+  "ruleVersions": {
+    "CURRENTLY_BLOCKED": "1.0.1",
+    "REPEATEDLY_BLOCKED": "1.0.1",
+    "REWORK": "1.0.1",
+    "TESTING_WAIT": "1.0.0",
+    "AGEING_WIP": "1.0.0",
+    "STALE_FLOW": "1.0.0",
+    "CARRY_OVER": "1.0.1",
+    "NEVER_STARTED": "1.0.1",
+    "SCOPE_OVERLOAD": "1.0.2",
+    "DATA_QUALITY": "1.0.1"
+  }
+}

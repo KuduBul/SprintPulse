@@ -989,22 +989,36 @@ function closeLagHoursOf(iteration: EvidenceInput['iteration']): number | null {
  */
 export function evaluateEvidence(input: EvidenceInput): EvidenceOutput {
   // 1. Strip PersonContext before any computation (R26.6, R26.8).
-  const stripped = stripPeople(input);
-  const { config, capabilities, iteration, asOf } = stripped;
+  const strippedAll = stripPeople(input);
+  const { config, capabilities, iteration, asOf } = strippedAll;
 
   // Iteration start, UTC ms, from the frozen input (never a clock) (R24.16).
   const iterationStart = isoToMs(iteration.startTime) ?? asOf;
   const calendar = workingCalendarFrom(config);
 
   // Members sorted by source ID so iteration order is input-permutation-safe (R24.17).
-  const members = [...stripped.items].sort((a, b) => compareIds(a.sourceId, b.sourceId));
+  const candidates = [...strippedAll.items].sort((a, b) => compareIds(a.sourceId, b.sourceId));
 
-  // 2–3. Reconstruct and calculate each member over the stripped inputs.
-  const measureSetVersion = stripped.measureSetVersion ?? 1;
+  // 2–3. Reconstruct and calculate each candidate over the stripped inputs.
+  const measureSetVersion = strippedAll.measureSetVersion ?? 1;
   const isVersion2 = measureSetVersion >= MEASURE_SET_VERSION_2;
-  const builtPerItems = members.map((item) =>
-    buildPerItem(item, stripped.events, stripped, iterationStart, calendar),
+  const reconstructed = candidates.map((item) =>
+    buildPerItem(item, strippedAll.events, strippedAll, iterationStart, calendar),
   );
+  // R8.11: a candidate whose membership intervals all end at or before Iteration
+  // start, or all start after the As_Of_Time, is not an Iteration_Member and is
+  // excluded from `items_total` and every Measure. Candidates arrive from the
+  // members query and the supplementary discovery pass, which can return such
+  // items. Unknown membership stays in (R8.7); only a known `false` is dropped.
+  const builtPerItems = reconstructed.filter(
+    (p) => !(p.asOf.membership.isMember.known && p.asOf.membership.isMember.value === false),
+  );
+  const memberIds = new Set(builtPerItems.map((p) => p.item.sourceId));
+  const stripped: typeof strippedAll = {
+    ...strippedAll,
+    items: strippedAll.items.filter((i) => memberIds.has(i.sourceId)),
+    events: strippedAll.events.filter((e) => memberIds.has(e.workItemId)),
+  };
 
   // Version 2: decide the Blocking_Signal before any blocking value is consulted.
   // While it is `absent` every member's blocking calculation is `unknown`, so no

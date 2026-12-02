@@ -1,0 +1,245 @@
+{
+  "changelogs": [
+    {
+      "sourceId": "10001",
+      "entries": [
+        {
+          "id": "6001",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "6002",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795503600000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10001",
+              "fromString": "In Progress",
+              "to": "10002",
+              "toString": "In Review"
+            }
+          ]
+        },
+        {
+          "id": "6101",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1796022000000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10002",
+              "fromString": "In Review",
+              "to": "10004",
+              "toString": "Done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "10002",
+      "entries": [
+        {
+          "id": "6003",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794294300000,
+          "items": [
+            {
+              "field": "Sprint",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10020",
+              "from": "",
+              "fromString": "",
+              "to": "201",
+              "toString": "Iteration 201"
+            }
+          ]
+        },
+        {
+          "id": "6004",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "6005",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795071600000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10001",
+              "fromString": "In Progress",
+              "to": "10002",
+              "toString": "In Review"
+            }
+          ]
+        },
+        {
+          "id": "6102",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1796025600000,
+          "items": [
+            {
+              "field": "Sprint",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10020",
+              "from": "201",
+              "fromString": "Iteration 201",
+              "to": "",
+              "toString": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "10003",
+      "entries": [
+        {
+          "id": "6103",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795851000000,
+          "items": [
+            {
+              "field": "Sprint",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10020",
+              "from": "",
+              "fromString": "",
+              "to": "201",
+              "toString": "Iteration 201"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "10004",
+      "entries": [
+        {
+          "id": "6006",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        },
+        {
+          "id": "6007",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795158000000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10001",
+              "fromString": "In Progress",
+              "to": "10002",
+              "toString": "In Review"
+            }
+          ]
+        },
+        {
+          "id": "6104",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1795939200000,
+          "items": [
+            {
+              "field": "Flagged",
+              "fieldtype": "custom",
+              "fieldId": "customfield_10021",
+              "from": "",
+              "fromString": "",
+              "to": "[10019]",
+              "toString": "Impediment"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sourceId": "10005",
+      "entries": [
+        {
+          "id": "6008",
+          "author": {
+            "accountId": "synthetic-account-1"
+          },
+          "created": 1794898800000,
+          "items": [
+            {
+              "field": "status",
+              "fieldtype": "jira",
+              "fieldId": "status",
+              "from": "10000",
+              "fromString": "To Do",
+              "to": "10001",
+              "toString": "In Progress"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

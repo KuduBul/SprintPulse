@@ -629,17 +629,17 @@ Dependency: the separate `daily-purge-cron-fix` spec (the `CRON_SECRET`-authoris
 
 ### Milestone 6: Remaining golden fixtures (required)
 
-- [ ] 27. Complete the 20 golden scenarios (synthetic data only)
-  - [ ] 27.1 Add flow-pattern fixtures
+- [x] 27. Complete the 20 golden scenarios (synthetic data only)
+  - [x] 27.1 Add flow-pattern fixtures
     - `never-moved`, `repeatedly-blocked`, `flagged-only`, `carry-over`, `returned-from-testing`, `reopened`
     - _Requirements: 31.1, 31.2, 31.5, 31.6_
-  - [ ] 27.2 Add scope and access fixtures
+  - [x] 27.2 Add scope and access fixtures
     - `multiple-active-sprints`, `completed-during-sprint`, `removed-mid-sprint`, `deleted-or-moved`, `permission-restricted`
     - _Requirements: 31.1, 31.2, 31.5, 31.6, 8.5, 14.1, 14.3_
-  - [ ] 27.3 Add the `pulled-after-sprint-end` fixture with two payload sets
+  - [x] 27.3 Add the `pulled-after-sprint-end` fixture with two payload sets
     - Captured at completion and later; both must produce equal outputs at As_Of_Time = completion time
     - _Requirements: 31.1, 31.4, 9.4, 9.5_
-  - [ ] 27.4 Add `rate-limited-replay` and `paginated-changelog` fixtures with the contract harness
+  - [x] 27.4 Add `rate-limited-replay` and `paginated-changelog` fixtures with the contract harness
     - Fake transport serving recorded pages and 429 responses on a fake clock; assert every changelog entry exactly once, Full_History, the `Retry-After` wait, and outputs identical to the unthrottled replay
     - _Requirements: 31.1, 31.7, 10.3, 12.1_
 

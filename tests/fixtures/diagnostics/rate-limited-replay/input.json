@@ -1,0 +1,103 @@
+{
+  "asOf": 1795788000000,
+  "iteration": {
+    "id": "201",
+    "name": "Iteration 201",
+    "state": "closed",
+    "startTime": "2026-11-16T06:00:00.000Z",
+    "endTime": "2026-11-27T14:00:00.000Z",
+    "completionTime": "2026-11-27T14:00:00.000Z",
+    "scopeId": "SCOPE-1"
+  },
+  "earlierIterations": [
+    {
+      "id": "200",
+      "name": "Iteration 200",
+      "state": "closed",
+      "startTime": "2026-11-02T06:00:00.000Z",
+      "endTime": "2026-11-13T14:00:00.000Z",
+      "completionTime": "2026-11-13T14:00:00.000Z",
+      "scopeId": "SCOPE-1"
+    }
+  ],
+  "capabilities": {
+    "entries": [
+      {
+        "capability": "ITERATIONS",
+        "level": "supported"
+      },
+      {
+        "capability": "STAGE_HISTORY",
+        "level": "supported"
+      },
+      {
+        "capability": "ITERATION_HISTORY",
+        "level": "supported"
+      },
+      {
+        "capability": "BLOCKING_HISTORY",
+        "level": "supported"
+      },
+      {
+        "capability": "UPDATED_TIMESTAMP",
+        "level": "supported"
+      },
+      {
+        "capability": "STABLE_ITEM_LINK",
+        "level": "supported"
+      },
+      {
+        "capability": "USER_CONTEXT",
+        "level": "supported"
+      }
+    ],
+    "requestCostNote": "1 request per work item for history"
+  },
+  "reasonCodes": {},
+  "thresholds": [],
+  "fieldIds": {
+    "iterationFieldId": "customfield_10020",
+    "flaggedFieldId": "customfield_10021"
+  },
+  "history": {
+    "10001": "full",
+    "10002": "full",
+    "10003": "full"
+  },
+  "rateLimitScript": [
+    {
+      "path": "/rest/api/3/search/jql",
+      "cursor": "search-page-2",
+      "responses": [
+        {
+          "status": 429,
+          "retryAfter": "7"
+        }
+      ]
+    },
+    {
+      "path": "/rest/api/3/changelog/bulkfetch",
+      "cursor": null,
+      "responses": [
+        {
+          "status": 429,
+          "retryAfter": "3"
+        }
+      ]
+    },
+    {
+      "path": "/rest/api/3/changelog/bulkfetch",
+      "cursor": "changelog-page-2",
+      "responses": [
+        {
+          "status": 429,
+          "retryAfter": "2"
+        },
+        {
+          "status": 429,
+          "retryAfter": "5"
+        }
+      ]
+    }
+  ]
+}
