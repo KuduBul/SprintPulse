@@ -89,6 +89,28 @@ const BASE = [
   'customfield_10021',
 ];
 
+describe('iteration member JQL', () => {
+  async function memberJql(iterationId: string): Promise<string> {
+    const { fetchImpl, calls } = makeFetch({ '/rest/api/3/search/jql': { issues: [] } });
+    const adapter = createJiraAdapter({ fetchImpl, pseudonymize });
+    await adapter.fetch_work_items(
+      makeCtx(),
+      '1',
+      { kind: 'iteration_members', iterationId },
+      { sequenceKey: 'search', cursor: null },
+    );
+    return String(calls[0]?.body?.jql ?? '');
+  }
+
+  it('uses an unquoted numeric Sprint ID (a quoted value is read as a Sprint name)', async () => {
+    expect(await memberJql('8045')).toBe('cf[10020] = 8045');
+  });
+
+  it('still quotes a non-numeric value', async () => {
+    expect(await memberJql('abc')).toBe('cf[10020] = "abc"');
+  });
+});
+
 describe('item field list by configuration', () => {
   it('is unchanged from today when no request options are supplied', async () => {
     expect(await searchFields()).toEqual(BASE);

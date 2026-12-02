@@ -104,9 +104,9 @@ describe('cloneWarning and coverageTargets ratios', () => {
 });
 
 describe('backlogStatusIds', () => {
-  it('limit is 30', () => {
-    expect(parse({ backlogStatusIds: strings(30) }).success).toBe(true);
-    expect(parse({ backlogStatusIds: strings(31) }).success).toBe(false);
+  it('limit is 200', () => {
+    expect(parse({ backlogStatusIds: strings(200) }).success).toBe(true);
+    expect(parse({ backlogStatusIds: strings(201) }).success).toBe(false);
   });
   it('names the ID and the terminal set', () => {
     const msgs = messages({ sets: { terminal: ['9'] }, backlogStatusIds: ['1', '9'] });
@@ -208,10 +208,10 @@ describe('demandClassification', () => {
 });
 
 describe('readiness', () => {
-  it('limits are 30 each', () => {
-    expect(parse({ readiness: { readyStatusIds: strings(30), notReadyStatusIds: [] } }).success).toBe(true);
-    expect(parse({ readiness: { readyStatusIds: strings(31), notReadyStatusIds: [] } }).success).toBe(false);
-    expect(parse({ readiness: { readyStatusIds: [], notReadyStatusIds: strings(31) } }).success).toBe(false);
+  it('limits are 200 each', () => {
+    expect(parse({ readiness: { readyStatusIds: strings(200), notReadyStatusIds: [] } }).success).toBe(true);
+    expect(parse({ readiness: { readyStatusIds: strings(201), notReadyStatusIds: [] } }).success).toBe(false);
+    expect(parse({ readiness: { readyStatusIds: [], notReadyStatusIds: strings(201) } }).success).toBe(false);
   });
   it('a status in both lists is rejected and named', () => {
     const msgs = messages({ readiness: { readyStatusIds: ['1', '2'], notReadyStatusIds: ['3', '2'] } });

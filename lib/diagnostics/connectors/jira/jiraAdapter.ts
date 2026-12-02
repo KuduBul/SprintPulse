@@ -695,7 +695,10 @@ export function createJiraAdapter(
     if (q.kind === 'iteration_members') {
       if (!q.iterationId) throw new Error('iteration_members query requires iterationId');
       // `"<sprintField>" = <id>`, no other restriction (R8.1).
-      return `${sprintClause(ctx)} = ${jqlQuote(q.iterationId)}`;
+      // A Sprint ID must be an UNQUOTED number: Jira reads a quoted value as a
+      // Sprint NAME, so `= "8045"` silently matches nothing.
+      const sprintValue = /^\d+$/.test(q.iterationId) ? q.iterationId : jqlQuote(q.iterationId);
+      return `${sprintClause(ctx)} = ${sprintValue}`;
     }
     if (q.kind === 'by_ids') {
       const ids = q.ids ?? [];

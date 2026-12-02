@@ -180,12 +180,12 @@ const teamConfigurationObject = z.object({
   cloneWarning: z
     .strictObject({ minItems: z.int().min(1).optional(), minShare: ratio.optional() })
     .optional(),
-  backlogStatusIds: z.array(sourceId).max(30).optional(),
+  backlogStatusIds: z.array(sourceId).max(200).optional(),
   blockingRecordedSince: z.iso.date({ error: 'blockingRecordedSince must be a valid YYYY-MM-DD date' }).optional(),
   blockerCategory: blockerCategorySchema.optional(),
   demandClassification: z.array(demandRuleSchema).max(30).optional(),
   readiness: z
-    .strictObject({ readyStatusIds: z.array(sourceId).max(30), notReadyStatusIds: z.array(sourceId).max(30) })
+    .strictObject({ readyStatusIds: z.array(sourceId).max(200), notReadyStatusIds: z.array(sourceId).max(200) })
     .optional(),
   qaRunway: z.strictObject({ lateWindowHours: z.int().min(1).max(336).optional() }).optional(),
   coverageTargets: z
