@@ -152,6 +152,24 @@ describe('Property 55: Stale update unknown after As_Of_Time (R19.3, R19.6)', ()
     );
   });
 
+  it('item created after the As_Of_Time never throws and leaves the sample', () => {
+    fc.assert(
+      fc.property(instantArb, fc.integer({ min: 1, max: 60 * 24 * 60 }).map((m) => m * 60_000), (asOf, g) => {
+        const res = computeStaleFlow({
+          item: workItem(asOf + g, asOf + g),
+          events: [],
+          asOf,
+          asOfStage: known<Stage>('active'),
+          historyState: 'full',
+          calendar: ALWAYS_WORKING,
+        });
+        expect(res.statusAgeWorkingDays).toEqual(unknown('NO_SAMPLE'));
+        expect(res.daysSinceLastUpdate).toBeNull();
+        expect(res.daysSinceLastFlowEvent).toBeNull();
+      }),
+      { numRuns: 200 },
+    );
+  });
   it('non-active item yields null stale values (excluded from sample), status age still known (R19.6)', () => {
     fc.assert(
       fc.property(

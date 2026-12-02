@@ -171,6 +171,19 @@ export function computeStaleFlow(input: StaleFlowInput): StaleFlowResult {
     };
   }
 
+  // An item created after the As_Of_Time did not exist yet (e.g. a closed
+  // Iteration evaluated at its end, with later items returned by supplementary
+  // discovery). It has no status age and leaves the stale-flow sample, exactly
+  // like a non-active item; never a negative working-day range.
+  if (item.createdAt.utcMs > asOf) {
+    return {
+      statusId: unknown('NO_SAMPLE'),
+      statusAgeWorkingDays: unknown('NO_SAMPLE'),
+      daysSinceLastUpdate: null,
+      daysSinceLastFlowEvent: null,
+    };
+  }
+
   // Status age start: last status_change at or before asOf, else creation (R16.1, R16.5).
   const lastStatusChange = events.filter(
     (e) => e.type === 'status_change' && e.at.utcMs <= asOf,

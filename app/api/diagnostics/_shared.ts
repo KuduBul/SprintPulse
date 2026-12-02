@@ -242,6 +242,15 @@ export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
     return internalError(error.message);
   }
 
+  // Unexpected failure: log the error class, message and top stack frames so it
+  // is diagnosable from the server log. Engine errors carry no source data or
+  // credentials; the client still receives only the generic 500 body.
+  if (error instanceof Error) {
+    const frames = (error.stack ?? '').split('\n').slice(1, 6).join('\n');
+    console.error(`[diagnostics] ${error.name}: ${error.message}\n${frames}`);
+  } else {
+    console.error('[diagnostics] non-Error thrown');
+  }
   return internalError();
 }
 
