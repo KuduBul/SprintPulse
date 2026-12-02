@@ -239,7 +239,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Uses restage when possible, a re-pull otherwise, with a clear message
     - _Requirements: 14.4, 13.5_
 
-- [ ] 17. Checkpoint: experiments and backfill
+- [x] 17. Checkpoint: experiments and backfill
   - Run `npx tsc --noEmit`, `npm test` and `npm run build`. Ensure all tests pass, ask the user if questions arise.
   - Owner-assisted: run a Backfill_Run for several closed Iterations of a real board, confirm Snapshots publish with the current definitions, then confirm a restage reproduces the values with no source requests.
 
