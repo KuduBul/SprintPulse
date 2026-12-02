@@ -548,7 +548,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - Mapping errors and conflict, people absent from non-prepare DTOs, reveal lost on remount, annotation text absent from audit metadata
     - _Requirements: 6.5, 6.11, 26.5, 26.7, 32.8_
 
-- [ ] 22. Checkpoint: Milestone 3 complete
+- [x] 22. Checkpoint: Milestone 3 complete
   - Run `npx tsc --noEmit`, `npm test` and `npm run build`; confirm the existing suite passes with the flag off. Ensure all tests pass, ask the user if questions arise.
 
 ### Milestone 4: Threshold sources, continuity and drift
