@@ -529,6 +529,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
   - [ ] 21.1 Build the full mapping editor
     - Status table keyed by ID with names as context, set selectors, Stage ranks, backward overrides, timezone, holidays, working weekdays, thresholds with sources and ranges, field-level errors, conflict error showing current version, source-unreachable banner with retry
     - _Requirements: 6.1, 6.2, 6.4, 6.5, 6.6, 6.8, 6.11, 6.13, 23.8_
+    - Set selectors done (status-to-set editor); Stage ranks, backward overrides, timezone, holidays, weekdays and thresholds still open.
   - [ ] 21.2 Extend the capabilities view
     - Per-capability text support levels with reasons and the request-cost note on the connection detail page
     - _Requirements: 5.4, 5.8_

@@ -1,42 +1,35 @@
 'use client';
 
 /**
- * Minimal mapping step for the Delivery Diagnostics Evidence_View (task 16.4).
+ * Status-to-set mapping editor for the Delivery Diagnostics Evidence_View
+ * (task 21.1, "set selectors" part: R6.1, R6.2, R6.4, R6.5, R6.11).
  *
- * This is the MINIMAL mapping screen only. It reads the computed default
- * mapping proposal for a Connection_Scope, shows the proposed status → set
- * assignment keyed by source status ID (with the status name as context), and
- * saves it UNCHANGED as Team_Configuration version 1. The rich editor — set
- * selectors, Stage ranks, timezone/holiday/threshold editing and field-level
- * errors — is Milestone 3 / task 21.1; this screen only turns the proposal into
- * a first version so the Facilitator can get to a refresh.
+ * One row per board status, keyed by source status ID with the name as display
+ * context (R6.2). Each row has a labelled `<select>` choosing exactly one set.
+ * Rows merge the statuses of the saved configuration and the computed mapping
+ * proposal, so every board status appears; a status in no set shows "Unmapped".
  *
- * Save-as-v1 flow (R6.7, R6.3):
- * - The proposal is computed and NOT persisted by
- *   `GET .../mapping-proposal` (`MappingProposal`).
- * - On Save we POST `.../configuration` with `{ baseVersion: 0, config }`,
- *   where `config` is the minimal Team_Configuration the proposal maps to:
- *   `scopeId`, the grouped `sets` from the proposal and its `stageRanks`. Every
- *   other field is filled by the server's `withDefaults` (R6.3), so this
- *   minimal screen never has to send timezone/holidays/thresholds.
- * - `baseVersion: 0` means "there is no prior version"; a successful save
- *   creates version 1 (R6.4).
+ * Two save paths:
+ * - No configuration yet: the selects start from the proposal and Save posts
+ *   `{ baseVersion: 0, config: { scopeId, sets, stageRanks } }` (version 1;
+ *   the server fills every other field via `withDefaults`, R6.3).
+ * - A configuration exists: Save posts the FULL loaded config with only `sets`
+ *   replaced and `baseVersion` = the loaded version, so every other field
+ *   (thresholds, timezone, backlogStatusIds, definitions, ...) is preserved
+ *   exactly. A successful save creates a new immutable version (R6.4).
  *
- * Concurrency (R6.11): if someone else saved version 1 first, the service
- * throws `ConfigConflictError`, the route returns 409 CONFIG_CONFLICT with
- * `details.currentVersion`, and this screen shows the conflict and the current
- * version instead of overwriting. Once a configuration already exists, the
- * screen reports it (the minimal step does not re-save over an existing one).
+ * Errors: API field-level errors (for example a `backlogStatusIds` entry that
+ * is now terminal) are listed as text; a 409 CONFIG_CONFLICT shows the current
+ * version and offers a reload (R6.11). If the proposal cannot be fetched but a
+ * configuration exists, the saved configuration stays editable (R6.13).
  *
- * Accessibility (R29.1): the proposal is a captioned table with text set
- * labels (colour is never the only signal); Save is a keyboard-operable
- * `<button>`; a polite live region announces the save outcome, the conflict and
- * any source-unreachable failure as text; a source-unreachable banner offers a
- * retry (R6.13).
+ * Accessibility: each select has an accessible label naming the status; the
+ * current set is also text in the select; the save outcome is announced in a
+ * polite live region; every control is a native, keyboard-operable element.
  *
  * API routes called:
- * - GET  /api/diagnostics/connection-scopes/{id}/mapping-proposal  (MappingProposal)
- * - GET  /api/diagnostics/connection-scopes/{id}/configuration     (current version, may 404)
+ * - GET  /api/diagnostics/connection-scopes/{id}/configuration     (may 404)
+ * - GET  /api/diagnostics/connection-scopes/{id}/mapping-proposal
  * - POST /api/diagnostics/connection-scopes/{id}/configuration     ({ baseVersion, config })
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -44,7 +37,6 @@ import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
 import type {
   MappingProposal,
-  ProposedStatus,
   TeamConfigurationDTO,
 } from '@/lib/services';
 
@@ -52,103 +44,204 @@ export interface MappingProposalViewProps {
   scopeId: string;
 }
 
-/** Human-readable set names for the three sets the proposal can assign. */
-const SET_LABEL: Record<ProposedStatus['proposedSet'], string> = {
+const SET_NAMES = [
+  'not_started',
+  'active',
+  'testing',
+  'blocked',
+  'terminal',
+  'cancelled',
+] as const;
+type SetName = (typeof SET_NAMES)[number];
+
+/** Human-readable set names, in the order the selector lists them. */
+const SET_LABEL: Record<SetName, string> = {
   not_started: 'Not started',
   active: 'Active',
-  terminal: 'Terminal',
+  testing: 'Testing',
+  blocked: 'Blocked',
+  terminal: 'Terminal (done)',
+  cancelled: 'Cancelled',
 };
 
-/** Source category text shown as context next to each status. */
-const CATEGORY_LABEL: Record<ProposedStatus['category'], string> = {
-  todo: 'To do',
-  in_progress: 'In progress',
-  done: 'Done',
-};
+/** A row's selection: one set, or '' for "Unmapped". */
+type Selection = SetName | '';
+
+interface StatusRow {
+  statusId: string;
+  name: string;
+  selection: Selection;
+}
+
+interface ApiFieldError {
+  path: (string | number)[];
+  message: string;
+}
+
+type SetsShape = Record<SetName, string[]>;
+
+function setOf(sets: Partial<Record<SetName, string[]>> | undefined, id: string): Selection {
+  for (const name of SET_NAMES) if (sets?.[name]?.includes(id)) return name;
+  return '';
+}
+
+/**
+ * Merge saved-config statuses and proposal statuses into one row per ID.
+ * Selections come from the saved config when there is one, else the proposal.
+ * Names prefer the fresh proposal name and fall back to the saved name.
+ */
+function buildRows(
+  current: TeamConfigurationDTO | null,
+  proposal: MappingProposal | null,
+): StatusRow[] {
+  const rows = new Map<string, StatusRow>();
+  for (const s of proposal?.statuses ?? []) {
+    rows.set(s.statusId, {
+      statusId: s.statusId,
+      name: s.name,
+      selection: current ? setOf(current.config.sets, s.statusId) : s.proposedSet,
+    });
+  }
+  if (current) {
+    const ids = new Set<string>(Object.keys(current.config.statuses ?? {}));
+    for (const name of SET_NAMES) for (const id of current.config.sets?.[name] ?? []) ids.add(id);
+    for (const id of ids) {
+      if (rows.has(id)) continue;
+      rows.set(id, {
+        statusId: id,
+        name: current.config.statuses?.[id]?.name ?? id,
+        selection: setOf(current.config.sets, id),
+      });
+    }
+  }
+  return [...rows.values()];
+}
+
+function groupSets(rows: readonly StatusRow[]): SetsShape {
+  const sets: SetsShape = {
+    not_started: [],
+    active: [],
+    testing: [],
+    blocked: [],
+    terminal: [],
+    cancelled: [],
+  };
+  for (const row of rows) if (row.selection) sets[row.selection].push(row.statusId);
+  return sets;
+}
+
+/** The API wraps the body as `config`; drop that prefix so paths read naturally. */
+function pathText(path: (string | number)[]): string {
+  const trimmed = path[0] === 'config' ? path.slice(1) : path;
+  return trimmed.join('.');
+}
 
 export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
   const { get, post } = useApi();
 
   const [proposal, setProposal] = useState<MappingProposal | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Set when the proposal could not be loaded (source unreachable, R6.13). */
   const [error, setError] = useState<string | null>(null);
 
-  /** The already-saved current configuration, if one exists. */
+  /** The loaded current configuration, if one exists. */
   const [current, setCurrent] = useState<TeamConfigurationDTO | null>(null);
+  const [rows, setRows] = useState<StatusRow[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<ApiFieldError[]>([]);
   /** Set to the current version when a concurrent save wins (R6.11). */
   const [conflictVersion, setConflictVersion] = useState<number | null>(null);
+  const [conflictUnknown, setConflictUnknown] = useState(false);
 
-  const fetchProposal = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     setConflictVersion(null);
-    // Read any existing configuration first. A 404 just means "none yet", which
-    // is the normal state before the first save; only a real error surfaces.
+    setConflictUnknown(false);
+    setFieldErrors([]);
+    setStatus('');
+    // A 404 on the configuration just means "none yet" (the state before the
+    // first save), so only the data is used here, never the error.
     const existing = await get<TeamConfigurationDTO>(
       `/api/diagnostics/connection-scopes/${scopeId}/configuration`,
     );
-    if (existing.data) {
-      setCurrent(existing.data);
-    } else {
-      setCurrent(null);
-    }
+    const config = existing.data ?? null;
 
     const res = await get<MappingProposal>(
       `/api/diagnostics/connection-scopes/${scopeId}/mapping-proposal`,
     );
-    if (res.error) {
-      setError(res.error.message || 'Failed to load the mapping proposal');
-    } else if (res.data) {
-      setProposal(res.data);
-    }
+    const loadedProposal = res.data ?? null;
+    if (res.error) setError(res.error.message || 'Failed to load the mapping proposal');
+
+    setCurrent(config);
+    setProposal(loadedProposal);
+    setRows(buildRows(config, loadedProposal));
     setLoading(false);
   }, [get, scopeId]);
 
   useEffect(() => {
-    fetchProposal();
-  }, [fetchProposal]);
+    load();
+  }, [load]);
+
+  function handleSelect(statusId: string, selection: Selection) {
+    setRows((prev) => prev.map((r) => (r.statusId === statusId ? { ...r, selection } : r)));
+  }
 
   async function handleSave() {
-    if (!proposal) return;
     setSaving(true);
     setConflictVersion(null);
-    setStatus('Saving the proposed mapping as version 1…');
+    setConflictUnknown(false);
+    setFieldErrors([]);
 
-    // The minimal Team_Configuration the proposal maps to. scopeId plus the
-    // grouped sets and Stage ranks is enough; the server fills every other
-    // field with its R6.3 default via `withDefaults`.
-    const config = {
-      scopeId: proposal.scopeId,
-      sets: proposal.sets,
-      stageRanks: proposal.stageRanks,
-    };
+    const sets = groupSets(rows);
+    let baseVersion = 0;
+    let config: unknown;
+    if (current) {
+      // Preserve every other field exactly; only `sets` is replaced.
+      baseVersion = current.version;
+      config = { ...current.config, sets };
+      setStatus(`Saving a new version based on version ${current.version}…`);
+    } else {
+      if (!proposal) {
+        setSaving(false);
+        return;
+      }
+      config = { scopeId: proposal.scopeId, sets, stageRanks: proposal.stageRanks };
+      setStatus('Saving the mapping as version 1…');
+    }
 
     const res = await post<TeamConfigurationDTO>(
       `/api/diagnostics/connection-scopes/${scopeId}/configuration`,
-      { baseVersion: 0, config },
+      { baseVersion, config },
     );
 
     if (res.status === 409 && res.error?.code === 'CONFIG_CONFLICT') {
       const details = res.error.details as { currentVersion?: number } | undefined;
       const version = details?.currentVersion ?? null;
       setConflictVersion(version);
+      setConflictUnknown(version === null);
       setStatus(
-        `This mapping was already saved by another change. The current version is ${
+        `Not saved. Another change was saved first. The current version is ${
           version ?? 'unknown'
         }. Reload to see it before saving again.`,
       );
-      setSaving(false);
-      return;
-    }
-
-    if (res.error) {
-      setStatus(`Save failed: ${res.error.message}`);
-      setError(res.error.message || 'Save failed');
+    } else if (res.error) {
+      const details = Array.isArray(res.error.details)
+        ? (res.error.details as ApiFieldError[])
+        : [];
+      setFieldErrors(details);
+      setStatus(
+        details.length > 0
+          ? `Not saved. ${details.length} problem${details.length === 1 ? '' : 's'} need${
+              details.length === 1 ? 's' : ''
+            } attention.`
+          : `Save failed: ${res.error.message}`,
+      );
     } else if (res.data) {
       setCurrent(res.data);
+      setRows(buildRows(res.data, proposal));
       setStatus(`Saved as version ${res.data.version}.`);
     }
     setSaving(false);
@@ -157,20 +250,20 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
   if (loading) {
     return (
       <section className="diag-section" aria-label="Loading mapping">
-        <p className="diag-section__body">Loading the mapping proposal…</p>
+        <p className="diag-section__body">Loading the mapping…</p>
       </section>
     );
   }
 
-  if (error && !proposal) {
+  // No saved configuration and no proposal: nothing to edit, offer a retry (R6.13).
+  if (!current && !proposal) {
     return (
       <section className="diag-section" aria-label="Mapping error">
-        {/* Source-unreachable banner with retry (R6.13). */}
         <p role="alert" className="diag-alert diag-alert--error">
-          {error}
+          {error ?? 'Failed to load the mapping proposal'}
         </p>
         <div className="diag-card__actions">
-          <button type="button" className="diag-btn" onClick={fetchProposal}>
+          <button type="button" className="diag-btn" onClick={load}>
             Retry
           </button>
           <Link href={`/admin/diagnostics/scopes/${scopeId}`} className="diag-btn">
@@ -181,7 +274,7 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
     );
   }
 
-  const alreadySaved = current !== null;
+  const hasConflict = conflictVersion !== null || conflictUnknown;
 
   return (
     <section className="diag-section" aria-labelledby="diag-mapping-heading">
@@ -195,72 +288,106 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
       </div>
 
       <p className="diag-section__body">
-        This is the default mapping proposed from the source status categories.
-        Each source status is keyed by its ID, with its name shown as context.
-        Saving records it as configuration version 1. The full mapping editor —
-        where you can change sets, Stage ranks, timezone, holidays and
-        thresholds — arrives later; this step only creates a first version so you
-        can run a refresh.
+        {current
+          ? `Choose one set for each source status. You are editing version ${current.version}. `
+          : 'This is the default mapping proposed from the source status categories. Change any status before saving. '}
+        Each status is keyed by its ID, with its name shown as context. Saving
+        creates a new version{current ? '' : ' (version 1)'}. Existing Snapshots
+        keep the definitions they were built with until you rebuild them with
+        &ldquo;Rebuild with current definitions&rdquo;.
       </p>
 
-      {alreadySaved && current && (
-        <p className="diag-alert diag-alert--warning">
-          A configuration already exists for this scope (current version{' '}
-          {current.version}). This minimal step does not overwrite it. The full
-          editor will let you make a new version.
-        </p>
+      {error && current && (
+        <div role="alert" className="diag-alert diag-alert--warning">
+          <p className="diag-section__body">
+            The source could not be reached ({error}). The saved version{' '}
+            {current.version} is shown and can still be edited, but statuses that
+            are not in it may be missing.
+          </p>
+          <button type="button" className="diag-btn" onClick={load}>
+            Retry
+          </button>
+        </div>
       )}
 
-      {conflictVersion !== null && (
-        <p role="alert" className="diag-alert diag-alert--error">
-          This mapping was saved by another change first. The current version is{' '}
-          {conflictVersion}. Reload the page to see it before saving again.
-        </p>
+      {hasConflict && (
+        <div role="alert" className="diag-alert diag-alert--error">
+          <p className="diag-section__body">
+            This mapping was changed by someone else first. The current version
+            is {conflictVersion ?? 'unknown'}. Reload to see it before saving
+            again.
+          </p>
+          <button type="button" className="diag-btn" onClick={load}>
+            Reload current version
+          </button>
+        </div>
+      )}
+
+      {fieldErrors.length > 0 && (
+        <div role="alert" className="diag-alert diag-alert--error">
+          <ul className="diag-list diag-list--plain" aria-label="Problems to fix">
+            {fieldErrors.map((e, i) => (
+              <li key={i}>
+                {pathText(e.path) ? <code className="diag-code">{pathText(e.path)}</code> : null}
+                {pathText(e.path) ? ': ' : ''}
+                {e.message}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {/* Polite live region for the save outcome. */}
-      <p className="diag-sr-live" role="status" aria-live="polite">
+      <p className="diag-section__body" role="status" aria-live="polite">
         {status}
       </p>
 
-      {proposal && proposal.statuses.length > 0 ? (
+      {rows.length > 0 ? (
         <div className="diag-table-wrap">
           <table className="diag-table" aria-describedby="diag-mapping-caption">
             <caption id="diag-mapping-caption" className="diag-table__caption">
-              Proposed status to set mapping
+              Status to set mapping
             </caption>
             <thead>
               <tr>
                 <th scope="col">Status</th>
                 <th scope="col">Status ID</th>
-                <th scope="col">Source category</th>
-                <th scope="col">Proposed set</th>
+                <th scope="col">Set</th>
               </tr>
             </thead>
             <tbody>
-              {proposal.statuses.map((s) => (
-                <tr key={s.statusId}>
-                  <td className="diag-table__rowhead">{s.name}</td>
-                  <td>
-                    <code className="diag-code">{s.statusId}</code>
-                  </td>
-                  <td className="diag-table__reason">{CATEGORY_LABEL[s.category]}</td>
-                  <td>
-                    <span
-                      className={`diag-support diag-set diag-set--${s.proposedSet}`}
-                    >
-                      {SET_LABEL[s.proposedSet]}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {rows.map((row) => {
+                const selectId = `diag-map-${row.statusId}`;
+                return (
+                  <tr key={row.statusId}>
+                    <td className="diag-table__rowhead">{row.name}</td>
+                    <td>
+                      <code className="diag-code">{row.statusId}</code>
+                    </td>
+                    <td>
+                      <select
+                        id={selectId}
+                        className="diag-select"
+                        aria-label={`Set for status ${row.name} (ID ${row.statusId})`}
+                        value={row.selection}
+                        onChange={(e) => handleSelect(row.statusId, e.target.value as Selection)}
+                      >
+                        <option value="">Unmapped</option>
+                        {SET_NAMES.map((name) => (
+                          <option key={name} value={name}>
+                            {SET_LABEL[name]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       ) : (
-        <p className="diag-section__body">
-          The proposal returned no source statuses to map.
-        </p>
+        <p className="diag-section__body">No source statuses to map.</p>
       )}
 
       <div className="diag-card__actions">
@@ -268,9 +395,9 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
           type="button"
           className="diag-btn diag-btn--primary"
           onClick={handleSave}
-          disabled={saving || !proposal || proposal.statuses.length === 0 || alreadySaved}
+          disabled={saving || rows.length === 0 || (!current && !proposal)}
         >
-          {saving ? 'Saving…' : 'Save as version 1'}
+          {saving ? 'Saving…' : current ? 'Save as new version' : 'Save as version 1'}
         </button>
         <Link href={`/admin/diagnostics/scopes/${scopeId}`} className="diag-btn">
           Go to iterations
