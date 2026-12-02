@@ -322,6 +322,11 @@ export function flowEventChange(ev: FlowEvent, statusName?: StatusNameLookup): s
 // Small presentational sub-components
 // ---------------------------------------------------------------------------
 
+/** Internal unit tokens (e.g. `Work_Items`, `Working_Days`) as plain words. */
+export function formatUnit(unit: string): string {
+  return unit.replace(/_/g, ' ').toLowerCase();
+}
+
 /** Render a tri-state number as text, or "Unknown — reason" (R29.8). */
 function TriNumber({ value }: { value: Tri<number> }) {
   if (!value.known) return <UnknownValue reason={value.reason} />;
@@ -618,7 +623,9 @@ function MeasureRow({
         <span className="diag-obs__summary-item">
           <span className="diag-obs__summary-key">Value:</span>{' '}
           <MeasureValue value={measure.value} />{' '}
-          {measure.unit && <span className="diag-muted">{measure.unit}</span>}
+          {measure.value.known && measure.unit && (
+            <span className="diag-muted">{formatUnit(measure.unit)}</span>
+          )}
           {includesCancelled && (
             <>
               {' '}
