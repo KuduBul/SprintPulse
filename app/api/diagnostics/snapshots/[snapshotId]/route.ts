@@ -7,6 +7,8 @@ import { validationError, formatZodError } from '@/lib/api/errors';
 import { mapDiagnosticsError } from '../../_shared';
 import { tenantNotFound } from '@/lib/api/diagnosticsGuard';
 import { buildSourceLink } from '@/lib/diagnostics/sourceLink';
+import { presentContinuityFlags } from '@/lib/diagnostics/core/continuity';
+import { countAnnotationsBySnapshot } from '@/lib/services/snapshotService';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -120,7 +122,13 @@ export const GET = withDiagnosticsFlag(
         return link ? { ...wi, data: { ...data, sourceLink: link } } : wi;
       });
 
-      return NextResponse.json({ ...rest, workItems });
+      // MANUAL is derived on read from the Annotation count; the stored flags are
+      // never changed by annotating (R28.8). Single source of truth: the core fn.
+      const annotationCount =
+        (await countAnnotationsBySnapshot(context.userId, [rest.id])).get(rest.id) ?? 0;
+      const continuityFlags = presentContinuityFlags(rest.continuityFlags, annotationCount);
+
+      return NextResponse.json({ ...rest, continuityFlags, annotationCount, workItems });
     } catch (error) {
       return mapDiagnosticsError(error);
     }

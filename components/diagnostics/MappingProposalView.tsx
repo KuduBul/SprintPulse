@@ -57,6 +57,7 @@ import { StageRanksEditor } from './mapping/StageRanksEditor';
 import { BackwardOverridesEditor } from './mapping/BackwardOverridesEditor';
 import { CalendarEditor } from './mapping/CalendarEditor';
 import { ThresholdsEditor } from './mapping/ThresholdsEditor';
+import type { ResolvedThresholdView } from './mapping/mappingModel';
 
 export interface MappingProposalViewProps {
   scopeId: string;
@@ -162,6 +163,8 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
   /** Set when the proposal could not be loaded (source unreachable, R6.13). */
   const [error, setError] = useState<string | null>(null);
 
+  /** Resolved thresholds of the latest published Snapshot, by rule ID. */
+  const [resolved, setResolved] = useState<Partial<Record<string, ResolvedThresholdView>>>({});
   /** The loaded current configuration, if one exists. */
   const [current, setCurrent] = useState<TeamConfigurationDTO | null>(null);
   const [rows, setRows] = useState<StatusRow[]>([]);
@@ -204,6 +207,20 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
     );
     const loadedProposal = res.data ?? null;
     if (res.error) setError(res.error.message || 'Failed to load the mapping proposal');
+
+    // Best effort: what the latest published Snapshot actually applied. Only
+    // asked for when an advanced source is configured; failures are ignored.
+    const resolvedByRule: Partial<Record<string, ResolvedThresholdView>> = {};
+    const hasAdvancedSource = Object.values(config?.config.thresholds ?? {}).some(
+      (t) => t?.source !== undefined && t.source !== 'fixed',
+    );
+    if (hasAdvancedSource) {
+      const resolvedRes = await get<{ thresholds: ResolvedThresholdView[] }>(
+        `/api/diagnostics/connection-scopes/${scopeId}/resolved-thresholds`,
+      );
+      for (const t of resolvedRes.data?.thresholds ?? []) resolvedByRule[t.ruleId] = t;
+    }
+    setResolved(resolvedByRule);
 
     setCurrent(config);
     setProposal(loadedProposal);
@@ -463,6 +480,7 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
         draft={draft}
         errors={shownErrors}
         saved={current?.config.thresholds}
+        resolved={resolved}
         onChange={(rule, value) =>
           setDraft((d) => ({ ...d, thresholds: { ...d.thresholds, [rule]: value } }))
         }

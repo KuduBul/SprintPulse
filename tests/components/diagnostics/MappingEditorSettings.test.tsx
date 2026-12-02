@@ -112,7 +112,44 @@ describe('MappingProposalView settings', () => {
     const text = described.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
     expect(text).toContain('Allowed: 1 to 60 working days');
     expect(text).toContain('Team percentile');
-    expect(text).toContain('fixed value is applied');
+    expect(text).toContain('Computed from your earlier published snapshots');
+    expect(text).not.toContain('Not yet computed');
+  });
+
+  it('shows the source and value the latest snapshot resolved', async () => {
+    api.get.mockImplementation(async (url: string) =>
+      url === CONFIG_URL
+        ? { status: 200, data: savedConfig }
+        : url === PROPOSAL_URL
+          ? { status: 200, data: proposal }
+          : url === '/api/diagnostics/connection-scopes/scope-1/resolved-thresholds'
+            ? {
+                status: 200,
+                data: {
+                  thresholds: [
+                    {
+                      ruleId: 'AGEING_WIP',
+                      value: 6,
+                      unit: 'working_days',
+                      source: 'fixed',
+                      configuredSource: 'team_percentile',
+                      fallbackReason: 'insufficient_samples',
+                      sampleSize: 4,
+                    },
+                  ],
+                },
+              }
+            : { status: 404 },
+    );
+    render(<MappingProposalView scopeId="scope-1" />);
+    await screen.findByRole('table');
+    const input = screen.getByLabelText('Ageing work in progress');
+    const text = (input.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+    expect(text).toContain('Latest snapshot used fixed value, 6 working days');
+    expect(text).toContain('too few samples in the baseline');
   });
 
   it('blocks the save and shows an error when a threshold is out of range', async () => {

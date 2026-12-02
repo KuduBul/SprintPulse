@@ -175,6 +175,8 @@ interface PhaseCursor {
   iteration: IterationSummary | null;
   /** Earlier closed Iterations of the same Scope, for carry-over (R17). */
   earlierIterationIds: string[];
+  /** Same Iterations with state and dates (absent on cursors from older jobs). */
+  earlierIterations?: IterationSummary[];
   /** Member Work_Item source IDs found by SEARCH (sorted, deduped). */
   memberIds: string[];
   /** Supplementary candidate IDs kept after the changelog filter (sorted). */
@@ -623,8 +625,19 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
           break;
         }
         case 'discover:earlier': {
-          const earlier = await listEarlierIterations(ctx, adapter, cursor.scopeId || scopeId, cursor.iteration);
+          const summaries = new Map<string, IterationSummary>();
+          const earlier = await listEarlierIterations(
+            ctx,
+            adapter,
+            cursor.scopeId || scopeId,
+            cursor.iteration,
+            summaries,
+          );
           cursor.earlierIterationIds = earlier;
+          // Additive: dates and state for `team_percentile` baseline selection.
+          cursor.earlierIterations = earlier
+            .map((id) => summaries.get(id))
+            .filter((it): it is IterationSummary => it !== undefined);
           payload = { earlierIterationIds: earlier };
           itemCount = earlier.length;
           break;
@@ -721,6 +734,7 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
     adapter: ConnectorPort<SourceItem, SourceHistory>,
     scopeId: string,
     iteration: IterationSummary | null,
+    summaries?: Map<string, IterationSummary>,
   ): Promise<string[]> {
     const thisStart = iteration?.startTime ? Date.parse(iteration.startTime) : Number.NaN;
     const ids: string[] = [];
@@ -737,6 +751,8 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
         // Earlier = has a start strictly before this iteration's start.
         if (!Number.isNaN(thisStart) && !Number.isNaN(start) && start < thisStart) {
           ids.push(it.id);
+          // Kept for baseline selection (R23.5): needs state and end time.
+          summaries?.set(it.id, it);
         }
       }
       if (page.nextCursor === null) break;

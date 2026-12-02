@@ -30,6 +30,8 @@ import {
 import { withDefaults } from '@/lib/validators/diagnostics';
 import { normalize, type MalformedRecord } from '@/lib/diagnostics/core/normalizer';
 import { resolveThresholds } from '@/lib/diagnostics/core/thresholdResolver';
+import { computeContinuity, presentContinuityFlags, type ContinuityResult } from '@/lib/diagnostics/core/continuity';
+import { basisFromBoard, loadPreviousBasis, loadThresholdContext } from '@/lib/services/snapshotBaseline';
 import { classifyHistory } from '@/lib/diagnostics/core/pagination';
 import {
   mapJiraChangelog,
@@ -52,6 +54,7 @@ import type {
   IterationSummary,
   Measure,
   Observation,
+  QualityState,
   ReasonCode,
   ResolvedThreshold,
   TeamConfiguration,
@@ -365,6 +368,30 @@ function isMissingTableError(error: unknown): boolean {
     return meta?.code === '42P01';
   }
   return false;
+}
+
+/**
+ * Annotation counts per Snapshot, for deriving MANUAL on read (R28.8). A
+ * database without the annotation table yields no counts (no MANUAL) rather
+ * than failing the read.
+ */
+export async function countAnnotationsBySnapshot(
+  tenantKey: string,
+  snapshotIds: readonly string[],
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (snapshotIds.length === 0) return counts;
+  try {
+    // Annotations are few per Snapshot, so ids are counted in memory.
+    const rows = await prisma.snapshotAnnotation.findMany({
+      where: { tenantKey, snapshotId: { in: [...snapshotIds] } },
+      select: { snapshotId: true },
+    });
+    for (const row of rows ?? []) counts.set(row.snapshotId, (counts.get(row.snapshotId) ?? 0) + 1);
+  } catch (error) {
+    if (!isMissingTableError(error)) throw error;
+  }
+  return counts;
 }
 
 /** Display name from a stored PersonContext; the reference is deliberately never read. */
@@ -690,6 +717,11 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
         for (const gap of gaps) gapByIteration.set(gap.beforeIterationId, gap.missing);
       }
 
+      const annotationCounts = await countAnnotationsBySnapshot(
+        tenantKey,
+        series.map((s) => s.id),
+      );
+
       return {
         gapsAvailable,
         snapshots: series.map((s) => {
@@ -702,7 +734,7 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
             revision: s.revision,
             asOf: s.asOf.toISOString(),
             qualityState: s.qualityState,
-            continuityFlags: s.continuityFlags,
+            continuityFlags: presentContinuityFlags(s.continuityFlags, annotationCounts.get(s.id) ?? 0),
             publishedAt: s.publishedAt ? s.publishedAt.toISOString() : null,
             gapBefore: gapByIteration.get(s.iterationId) ?? null,
           };
@@ -920,7 +952,17 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
       const normalized = normalize({ items, histories, config });
 
       // --- CALCULATE: compose the pure evidence pipeline (R26.6 strips people)
-      const thresholds: ResolvedThreshold[] = resolveThresholds(config);
+      // Advanced Threshold_Sources read only earlier PUBLISHED Snapshots of the
+      // same Scope (R23.2); no source request is made. The result is frozen on
+      // the Snapshot and never recomputed (R23.10).
+      const thresholdContext = await loadThresholdContext({
+        tenantKey,
+        connectionScopeId: job.connectionScopeId,
+        iteration: cursor.iteration,
+        cursorIterations: cursor.earlierIterations,
+        config,
+      });
+      const thresholds: ResolvedThreshold[] = resolveThresholds(config, thresholdContext);
       const ruleSet = loadRuleSet().descriptor;
       const capabilityReport: CapabilityReport = cursor.capabilityReport ?? { entries: [] };
 
@@ -968,6 +1010,31 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
       });
 
       // --- Stage the Snapshot + children atomically (R27.3) ------------------
+      // --- Continuity_Flags against the Previous_Published_Snapshot (R28) ----
+      const previous = await loadPreviousBasis({
+        tenantKey,
+        connectionScopeId: job.connectionScopeId,
+        iteration: cursor.iteration,
+      });
+      const continuity = computeContinuity(
+        {
+          configVersion: job.configVersion,
+          config: {
+            scopeId: config.scopeId,
+            sets: config.sets,
+            stageRanks: config.stageRanks,
+            thresholds: config.thresholds,
+            percentileMinSampleSize: config.percentileMinSampleSize,
+          },
+          ruleVersions: ruleSet.rules,
+          ...basisFromBoard(cursor.boardConfig ?? null),
+          qualityState: quality.qualityState as QualityState,
+          thresholds,
+        },
+        previous?.basis ?? null,
+        previous?.snapshotId ?? null,
+      );
+
       await stageSnapshot({
         job,
         config,
@@ -980,6 +1047,7 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
         output,
         quality,
         capabilityReport,
+        continuity,
       });
     },
 
@@ -1324,6 +1392,7 @@ interface StoredPhaseCursor {
   capabilityReport?: CapabilityReport | null;
   iteration?: IterationSummary | null;
   earlierIterationIds?: string[];
+  earlierIterations?: IterationSummary[];
   memberIds?: string[];
   supplementaryIds?: string[];
   supplementaryCapReached?: boolean;
@@ -1720,6 +1789,7 @@ async function stageSnapshot(args: {
   output: EvidenceOutput;
   quality: QualityResult;
   capabilityReport: CapabilityReport;
+  continuity: ContinuityResult;
 }): Promise<void> {
   const { job, config, connectorVersion, ruleSet, thresholds, iteration, boardConfig } = args;
   const { normalized, output, quality, capabilityReport } = args;
@@ -1767,11 +1837,10 @@ async function stageSnapshot(args: {
         completeness: jsonSafe(output.completeness),
         qualityState: quality.qualityState,
         capabilityReport: jsonSafe(capabilityReport),
-        // Continuity is computed against the Previous_Published_Snapshot in a
-        // later task (R28.10); staged rows record an empty flag set and a
-        // no-baseline-yet detail so the columns are well-formed.
-        continuityFlags: [],
-        continuityDetail: jsonSafe({ noBaseline: true }),
+        // Computed against the Previous_Published_Snapshot (R28.10) and fixed
+        // here; MANUAL is never stored (derived on read, R28.8).
+        continuityFlags: args.continuity.flags,
+        continuityDetail: jsonSafe(args.continuity.detail),
         measures: jsonSafe(output.measures),
         // Flow experiment support (R13.2, R11.4). The Definition_Hash is taken
         // after defaults so legacy and new configurations hash equal.

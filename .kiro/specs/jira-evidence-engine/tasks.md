@@ -553,44 +553,44 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
 
 ### Milestone 4: Threshold sources, continuity and drift
 
-- [ ] 23. `team_percentile`, `iteration_relative` and continuity flags
-  - [ ] 23.1 Implement nearest-rank percentile and sample selection
+- [x] 23. `team_percentile`, `iteration_relative` and continuity flags
+  - [x] 23.1 Implement nearest-rank percentile and sample selection
     - Samples are completed Stage visits from existing published snapshots only
     - _Requirements: 23.3, 23.4, 23.11, 23.12, 23.13, 30.10_
-  - [ ]* 23.2 Write property test for percentile samples
+  - [x]* 23.2 Write property test for percentile samples
     - **Property 62: Percentile samples are completed visits**
     - **Validates: Requirements 23.3**
-  - [ ]* 23.3 Write property test for percentile range
+  - [x]* 23.3 Write property test for percentile range
     - **Property 65: Percentile lies within the sample range**
     - **Validates: Requirements 23.4, 23.11**
-  - [ ]* 23.4 Write property test for percentile order independence
+  - [x]* 23.4 Write property test for percentile order independence
     - **Property 66: Percentile is order-independent**
     - **Validates: Requirements 23.12**
-  - [ ]* 23.5 Write property test for percentile monotonicity
+  - [x]* 23.5 Write property test for percentile monotonicity
     - **Property 67: Percentile is monotone**
     - **Validates: Requirements 23.13**
-  - [ ] 23.6 Implement `team_percentile` baseline selection and fallback, and `iteration_relative`
+  - [x] 23.6 Implement `team_percentile` baseline selection and fallback, and `iteration_relative`
     - Baseline Iterations of the same Scope, fallback to `fixed` with reason below the minimum sample size, `iteration_relative` per R23.6; wire sample loading into CALCULATE
     - _Requirements: 23.2, 23.5, 23.6, 23.7, 30.10_
-  - [ ]* 23.7 Write property test for baseline selection
+  - [x]* 23.7 Write property test for baseline selection
     - **Property 63: Baseline Iteration selection**
     - **Validates: Requirements 23.2, 23.5**
-  - [ ]* 23.8 Write property test for percentile fallback
+  - [x]* 23.8 Write property test for percentile fallback
     - **Property 64: Percentile fallback**
     - **Validates: Requirements 23.7, 30.10**
-  - [ ] 23.9 Implement Previous_Published_Snapshot selection
+  - [x] 23.9 Implement Previous_Published_Snapshot selection
     - Same Connection_Scope, latest strictly earlier Iteration start, highest published revision
     - _Requirements: 27.13, 28.10, 28.11_
-  - [ ]* 23.10 Write property test for previous snapshot selection
+  - [x]* 23.10 Write property test for previous snapshot selection
     - **Property 89: Previous_Published_Snapshot selection**
     - **Validates: Requirements 27.13, 28.10, 28.11**
-  - [ ] 23.11 Implement `core/continuity.ts` and MANUAL flag derivation
+  - [x] 23.11 Implement `core/continuity.ts` and MANUAL flag derivation
     - Configuration, column (null → not compared), status category, Scope/filter, quality and threshold drift flags with `continuityDetail`; MANUAL derived from annotations; computed in CALCULATE and shown on snapshot detail
     - _Requirements: 28.2, 28.3, 28.4, 28.5, 28.6, 28.8, 28.9, 28.12_
-  - [ ]* 23.12 Write property test for continuity flags
+  - [x]* 23.12 Write property test for continuity flags
     - **Property 86: Continuity flags**
     - **Validates: Requirements 28.2, 28.3, 28.4, 28.5, 28.6, 28.9, 28.12**
-  - [ ]* 23.13 Write property test for MANUAL flag derivation
+  - [x]* 23.13 Write property test for MANUAL flag derivation
     - **Property 88: MANUAL flag derivation**
     - **Validates: Requirements 28.8**
 

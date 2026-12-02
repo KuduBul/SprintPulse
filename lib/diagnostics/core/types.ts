@@ -225,8 +225,12 @@ export interface Threshold {
 export type ThresholdFallbackReason =
   | 'insufficient_samples'
   | 'no_qualifying_iterations'
-  /** `team_percentile` / `iteration_relative` before Milestone 4 (task 7.1). */
-  | 'source_not_yet_supported';
+  /** Resolution was requested without the inputs it needs (legacy callers). */
+  | 'source_not_yet_supported'
+  /** `iteration_relative` without a fraction or without usable Iteration dates. */
+  | 'iteration_relative_unavailable'
+  /** An advanced source configured on a rule that is not a Stage-age rule. */
+  | 'source_not_applicable';
 
 /** Threshold as resolved and frozen with a Snapshot (R23.9). */
 export interface ResolvedThreshold extends Threshold {

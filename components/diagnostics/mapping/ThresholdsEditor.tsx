@@ -7,6 +7,7 @@ import {
   THRESHOLD_RULES,
   sourceSummary,
   type ErrorMap,
+  type ResolvedThresholdView,
   type SettingsDraft,
   type ThresholdRule,
 } from './mappingModel';
@@ -17,11 +18,13 @@ interface Props {
   errors: ErrorMap;
   /** Saved definitions, used to show each rule's configured source and parameters. */
   saved: Partial<Record<string, Partial<ThresholdDefinition>>> | undefined;
+  /** Resolved thresholds frozen with the latest published Snapshot, when one exists. */
+  resolved?: Partial<Record<string, ResolvedThresholdView>>;
   onChange: (rule: ThresholdRule, value: string) => void;
 }
 
 /** Thresholds: current value, unit, source and allowed range per rule (R6.6, R23.8). */
-export function ThresholdsEditor({ draft, errors, saved, onChange }: Props) {
+export function ThresholdsEditor({ draft, errors, saved, resolved, onChange }: Props) {
   return (
     <fieldset className="diag-fieldset" aria-describedby="diag-thresholds-hint">
       <legend className="diag-fieldset__legend">Thresholds</legend>
@@ -34,7 +37,7 @@ export function ThresholdsEditor({ draft, errors, saved, onChange }: Props) {
           const m = THRESHOLD_META[rule];
           const id = `diag-threshold-${rule}`;
           const err = errors[`thresholds.${rule}`];
-          const { configured, note } = sourceSummary(saved?.[rule]);
+          const { configured, note } = sourceSummary(saved?.[rule], resolved?.[rule]);
           return (
             <li key={rule} className="diag-field">
               <label htmlFor={id} className="diag-field__label">
@@ -58,7 +61,7 @@ export function ThresholdsEditor({ draft, errors, saved, onChange }: Props) {
               </p>
               <p id={`${id}-source`} className="diag-field__hint">
                 Source: {SOURCE_LABEL[configured]}
-                {note ? ` (${note})` : ''}
+                {note ? `. ${note}` : ''}
                 {m.sources.length === 1 ? ' Only a fixed value is allowed.' : ''}
               </p>
               <FieldError id={`${id}-error`} message={err} />

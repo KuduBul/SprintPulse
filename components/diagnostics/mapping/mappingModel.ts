@@ -6,7 +6,6 @@
  * saved config while leaving every untouched field exactly as loaded.
  */
 import { isValidTimeZone } from '@/lib/diagnostics/core/workingDays';
-import { isSourceNotYetSupported } from '@/lib/diagnostics/core/thresholdResolver';
 import type {
   BackwardOverride,
   TeamConfiguration,
@@ -271,14 +270,54 @@ export function applyDraft(
   return out;
 }
 
-/** Source text for a rule: configured source plus any fallback note. */
-export function sourceSummary(definition: Partial<ThresholdDefinition> | undefined): {
+/** The resolved threshold of the latest published Snapshot, as frozen with it (R23.9). */
+export interface ResolvedThresholdView {
+  ruleId: string;
+  value: number;
+  unit: string;
+  source: ThresholdSource;
+  configuredSource: ThresholdSource;
+  fallbackReason?: string;
+  sampleSize: number | null;
+}
+
+const FALLBACK_TEXT: Record<string, string> = {
+  insufficient_samples: 'too few samples in the baseline',
+  no_qualifying_iterations: 'no earlier published iterations to use',
+  iteration_relative_unavailable: 'the iteration dates or fraction were not available',
+  source_not_applicable: 'this source does not apply to the rule',
+  source_not_yet_supported: 'the inputs were not available',
+};
+
+const COMPUTED_NOTE: Partial<Record<ThresholdSource, string>> = {
+  team_percentile:
+    'Computed from your earlier published snapshots each time a snapshot is built. The fixed value is used when there is too little history.',
+  iteration_relative:
+    'Computed from the length of the iteration each time a snapshot is built. The fixed value is used when the iteration dates are missing.',
+};
+
+/**
+ * Source text for a rule: configured source, how it is computed, and (when a
+ * published Snapshot exists) the source and value it actually resolved to.
+ */
+export function sourceSummary(
+  definition: Partial<ThresholdDefinition> | undefined,
+  resolved?: ResolvedThresholdView,
+): {
   configured: ThresholdSource;
   note: string | null;
 } {
   const configured = definition?.source ?? 'fixed';
-  const note = isSourceNotYetSupported(configured)
-    ? 'Not yet computed, so the fixed value is applied.'
-    : null;
-  return { configured, note };
+  const parts: string[] = [];
+  const computed = COMPUTED_NOTE[configured];
+  if (computed) parts.push(computed);
+  if (resolved && resolved.configuredSource === configured && configured !== 'fixed') {
+    const reason = resolved.fallbackReason
+      ? ` (fixed value applied: ${FALLBACK_TEXT[resolved.fallbackReason] ?? resolved.fallbackReason})`
+      : '';
+    parts.push(
+      `Latest snapshot used ${SOURCE_LABEL[resolved.source].toLowerCase()}, ${resolved.value} ${resolved.unit.replace('_', ' ')}${reason}.`,
+    );
+  }
+  return { configured, note: parts.length > 0 ? parts.join(' ') : null };
 }

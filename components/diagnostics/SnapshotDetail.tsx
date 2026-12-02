@@ -65,6 +65,7 @@ import { PHRASES } from '@/components/diagnostics/experiments/phrases';
 import { RebuildAction } from '@/components/diagnostics/experiments/RebuildAction';
 import { EXPERIMENTS_NAV_ENABLED } from '@/lib/diagnostics/flag';
 import { describePopulationRule } from '@/lib/diagnostics/core/population';
+import { presentContinuityFlags } from '@/lib/diagnostics/core/continuity';
 import type {
   CompletenessRecord,
   FlowEvent,
@@ -148,6 +149,8 @@ interface SnapshotResponse {
   completeness: CompletenessRecord;
   continuityFlags: string[];
   continuityDetail: unknown;
+  /** Annotation count at load, used to derive MANUAL (R28.8). */
+  annotationCount?: number;
   config: {
     timezone?: string;
     /** Frozen Team_Configuration status display names, keyed by status ID. */
@@ -213,6 +216,38 @@ const CONTINUITY_FLAG_TEXT: Record<string, string> = {
     'Scope changed — the scope or its filter differs from the previous snapshot.',
   MANUAL: 'Manual — this snapshot carries at least one annotation.',
 };
+
+interface ContinuityInfo {
+  noBaseline: boolean;
+  columnsNotCompared: boolean;
+  differences: { item: string; previous: string; current: string }[];
+  drift: { ruleId: string; previous: string; current: string; reason: string | null }[];
+}
+
+const showValue = (v: unknown): string =>
+  v === null || v === undefined ? 'none' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+
+/** Defensive read of the stored `continuityDetail` JSON (older rows hold only `noBaseline`). */
+function readContinuityDetail(detail: unknown): ContinuityInfo {
+  const d = (detail && typeof detail === 'object' ? detail : {}) as Record<string, unknown>;
+  const list = (v: unknown): Record<string, unknown>[] =>
+    Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : [];
+  return {
+    noBaseline: d.noBaseline === true,
+    columnsNotCompared: d.columnsNotCompared === true,
+    differences: [...list(d.configDifferences), ...list(d.scopeDifferences)].map((x) => ({
+      item: String(x.item ?? ''),
+      previous: showValue(x.previous),
+      current: showValue(x.current),
+    })),
+    drift: list(d.thresholdDrift).map((x) => ({
+      ruleId: String(x.ruleId ?? ''),
+      previous: showValue(x.previousValue),
+      current: showValue(x.currentValue),
+      reason: typeof x.currentFallbackReason === 'string' ? x.currentFallbackReason : null,
+    })),
+  };
+}
 
 function continuityFlagText(flag: string): string {
   return CONTINUITY_FLAG_TEXT[flag] ?? flag;
@@ -883,10 +918,14 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
   }
 
   const c = snapshot.completeness;
-  const continuityFlags =
-    annotationCount > 0 && !snapshot.continuityFlags.includes('MANUAL')
-      ? [...snapshot.continuityFlags, 'MANUAL']
-      : snapshot.continuityFlags;
+  // One derivation shared with the API (R28.8): the response already carries
+  // MANUAL when annotations existed at load; the live count covers annotations
+  // added since, without a reload.
+  const continuityFlags = presentContinuityFlags(
+    snapshot.continuityFlags,
+    Math.max(annotationCount, snapshot.annotationCount ?? 0),
+  );
+  const continuityInfo = readContinuityDetail(snapshot.continuityDetail);
   const bannerVisible = snapshot.qualityState !== 'complete';
 
   return (
@@ -1049,6 +1088,37 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
               <li key={flag} className="diag-continuity">
                 <code className="diag-code">{flag}</code>{' '}
                 <span>{continuityFlagText(flag)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {continuityInfo.noBaseline && (
+          <p className="diag-section__body">
+            No comparison baseline: there is no earlier published snapshot for
+            this scope, so configuration and scope were not compared.
+          </p>
+        )}
+        {continuityInfo.columnsNotCompared && (
+          <p className="diag-section__body">
+            Board columns or status categories were not available for one of the
+            two snapshots, so they were not compared.
+          </p>
+        )}
+        {continuityInfo.differences.length > 0 && (
+          <ul className="diag-list diag-list--plain" aria-label="Differences from the previous snapshot">
+            {continuityInfo.differences.map((d) => (
+              <li key={d.item} className="diag-continuity">
+                <code className="diag-code">{d.item}</code>: {d.previous} → {d.current}
+              </li>
+            ))}
+          </ul>
+        )}
+        {continuityInfo.drift.length > 0 && (
+          <ul className="diag-list diag-list--plain" aria-label="Threshold drift">
+            {continuityInfo.drift.map((d) => (
+              <li key={d.ruleId} className="diag-continuity">
+                Threshold drift for <code className="diag-code">{d.ruleId}</code>: {d.previous} → {d.current}
+                {d.reason ? ` (fallback: ${d.reason})` : ''}. The threshold definition is unchanged.
               </li>
             ))}
           </ul>

@@ -1030,7 +1030,13 @@ export function evaluateEvidence(input: EvidenceInput): EvidenceOutput {
   //    fall back to resolving from the configuration only when none were frozen
   //    (R23.9, R23.10, R27.10).
   const thresholds: ResolvedThreshold[] =
-    stripped.thresholds.length > 0 ? stripped.thresholds : resolveThresholds(config);
+    stripped.thresholds.length > 0
+      ? stripped.thresholds
+      : resolveThresholds(config, {
+          iteration: input.iteration,
+          candidateIterations: input.earlierIterations,
+          baselines: [],
+        });
 
   // BLOCKING_HISTORY partial lowers the blocking Measure's Confidence (R18.8).
   const blockingPartial = supportLevel(capabilities, 'BLOCKING_HISTORY') === 'partial';
