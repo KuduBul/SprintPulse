@@ -4,6 +4,7 @@ import { retentionService } from '@/lib/services';
 import { internalError, unauthorizedError } from '@/lib/api/errors';
 import { isAuthorizedCronRequest } from '@/lib/system/cronAuth';
 import { runCronSteps } from '@/lib/system/cronSteps';
+import { runDiagnosticsCronSteps, settle } from '@/lib/diagnostics/cron';
 
 // Force dynamic rendering — the cron GET hits the database and must never be cached.
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,16 @@ export async function GET(request: Request) {
   }
   try {
     const { purge, steps } = await runCronSteps(() => retentionService.purge());
-    return NextResponse.json(steps.length > 0 ? { ...purge, steps } : purge);
+    // Diagnostics steps run after the existing purge and only add a field. They
+    // are skipped without database access while the flag is off, and settle()
+    // keeps any failure from changing the purge result or the status code.
+    const diagnostics = await settle(() => runDiagnosticsCronSteps(new Date()));
+    const base = steps.length > 0 ? { ...purge, steps } : purge;
+    const outcome = diagnostics.ok
+      ? diagnostics.value
+      : { skipped: false as const, failed: true, errorCode: diagnostics.errorCode };
+    // Flag off: the body stays exactly what it was before diagnostics existed.
+    return NextResponse.json('skipped' in outcome && outcome.skipped ? base : { ...base, diagnostics: outcome });
   } catch {
     console.error('cron purge: purge step failed');
     return internalError();

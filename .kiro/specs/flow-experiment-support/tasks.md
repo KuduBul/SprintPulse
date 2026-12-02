@@ -308,7 +308,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Every mutation audited; experiments, assignments and backfill rows covered by retention and removed with their Connection_Scope
     - _Requirements: 21.2, 15.5_
     - Done: every mutation audits in-transaction (tests added for backfill start and cancel). Assignment replacement hard-deletes join rows inside the audited transaction; R21.1 asks for soft deletion only where mutable, so no schema change was needed.
-    - Open dependency: the base Evidence retention service (jira-evidence-engine task 25) is not built, so there is no purge path yet. When it is built, it must delete `FlowExperimentIteration`, `FlowExperiment` and `BackfillRun` rows past the Snapshot window (13 months) and for a permanently removed Connection_Scope (children first: iterations, then experiments).
+    - Retention done in jira-evidence-engine task 25 (`lib/services/evidenceRetentionService.ts`, class FLOW_EXPERIMENTS, run while the experiments flag is on): deletes `FlowExperimentIteration`, `FlowExperiment` and `BackfillRun` rows past the Snapshot window (13 months) and for a permanently removed Connection_Scope (children first: iterations, then experiments).
   - [ ] 24.4 Documentation (partly done)
     - Facilitator guide section for running an experiment (flag-gated, written when the feature is released), plus a short operator note on the SQL file and flags
     - _Requirements: 1.1_

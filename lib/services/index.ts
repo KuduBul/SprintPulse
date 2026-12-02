@@ -151,6 +151,7 @@ export {
   createExtractionJobRunner,
   TERMINAL_JOB_STATES,
   PHASE_ORDER,
+  isSweepEligible,
 } from './extractionJobRunner';
 export type {
   ExtractionJobRunner,

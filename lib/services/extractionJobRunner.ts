@@ -35,7 +35,7 @@ import 'server-only';
  * Requirements: 11.2, 11.4, 11.5, 11.7, 11.11, 11.12, 4.4, 32.1.
  */
 import { randomUUID } from 'node:crypto';
-import { type ExtractionJob } from '@prisma/client';
+import { type ExtractionJob, type Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/client';
 import { NotFoundError } from '@/lib/api/diagnosticsGuard';
 import {
@@ -114,11 +114,16 @@ export interface JobProgressDTO {
   snapshotId: string | null;
 }
 
-/** Result of a cron sweep step (one step per eligible job). Task 25.3. */
+/** Result of a cron sweep (one step per eligible job). Counts only. */
 export interface SweepResult {
+  /** Eligible jobs a step was attempted for. */
   claimed: number;
+  /** Jobs whose phase, page or item progress moved, or that reached a new state. */
   advanced: number;
+  /** Jobs failed as `JOB_TIMEOUT` during this sweep. */
   failedTimeout: number;
+  /** Jobs whose step threw; the sweep continued with the others. */
+  errored: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -177,9 +182,17 @@ export interface ExtractionJobRunner {
    * current progress without processing (R11.4), except a genuinely absent /
    * cross-tenant job which is a {@link NotFoundError} (R11.7).
    */
-  step(tenantKey: string, jobId: string, opts?: { invocationId?: string }): Promise<JobProgressDTO>;
-  /** Cron: advance up to `sweepMaxJobs` eligible jobs by one step each. Task 25.3. */
-  sweep(now: Date): Promise<SweepResult>;
+  step(
+    tenantKey: string,
+    jobId: string,
+    opts?: { invocationId?: string; /** Lowers (never raises) the configured step budget. */ stepBudgetSeconds?: number },
+  ): Promise<JobProgressDTO>;
+  /**
+   * Cron (R11.8): advance up to `sweepMaxJobs` eligible jobs by one step each
+   * within the function limit; abandoned jobs past the maximum duration fail as
+   * `JOB_TIMEOUT` inside `step`. `budgetSeconds` caps the whole sweep.
+   */
+  sweep(now: Date, opts?: { budgetSeconds?: number }): Promise<SweepResult>;
   /** Request cancellation of an owned non-terminal job (R11.12). */
   cancel(userId: string, jobId: string): Promise<JobProgressDTO>;
   /** Tenant-filtered progress read incl. live request counts (R11.7, R12.13). */
@@ -218,7 +231,7 @@ export function createExtractionJobRunner(
     return toProgressDTO(job, await counter.liveCounts(job.id));
   }
 
-  return {
+  const runner: ExtractionJobRunner = {
     async step(tenantKey, jobId, opts): Promise<JobProgressDTO> {
       const jobEnv = getJobEnv();
       const invocationId = opts?.invocationId ?? randomUUID();
@@ -274,7 +287,8 @@ export function createExtractionJobRunner(
       // a cancel/timeout is observed at a safe point. The budget ceiling uses
       // the injected monotonic clock; it caps wall time within this invocation
       // so the lease (> stepBudget) never expires mid-step.
-      const budgetMs = jobEnv.stepBudgetSeconds * 1_000;
+      const budgetMs =
+        Math.min(jobEnv.stepBudgetSeconds, opts?.stepBudgetSeconds ?? Number.POSITIVE_INFINITY) * 1_000;
       const startMs = monotonicNow();
 
       while (monotonicNow() - startMs < budgetMs) {
@@ -320,11 +334,43 @@ export function createExtractionJobRunner(
       return progressFor(released ?? job);
     },
 
-    async sweep(_now: Date): Promise<SweepResult> {
-      // Task 25.3: select up to `sweepMaxJobs` eligible jobs (open, lease
-      // expired/unclaimed, resume due) and run one step each within the function
-      // limit, failing abandoned jobs as JOB_TIMEOUT. Scaffolded here.
-      throw new Error('extractionJobRunner.sweep is not implemented yet (task 25.3)');
+    async sweep(now: Date, opts?: { budgetSeconds?: number }): Promise<SweepResult> {
+      const jobEnv = getJobEnv();
+      const result: SweepResult = { claimed: 0, advanced: 0, failedTimeout: 0, errored: 0 };
+      if (jobEnv.sweepMaxJobs === 0) return result;
+
+      // Total time for the sweep stays inside the function limit with a 10 s
+      // margin (R11.2); each step gets what is left, capped at the step budget.
+      const totalSeconds = Math.min(
+        opts?.budgetSeconds ?? Number.POSITIVE_INFINITY,
+        jobEnv.functionMaxSeconds - 10,
+      );
+      const startMs = monotonicNow();
+
+      const candidates = await prisma.extractionJob.findMany({
+        where: sweepEligibilityWhere(now, apiTokenModeEnabled()),
+        orderBy: { createdAt: 'asc' },
+        take: jobEnv.sweepMaxJobs,
+      });
+
+      for (const candidate of candidates) {
+        const remainingSeconds = totalSeconds - (monotonicNow() - startMs) / 1_000;
+        if (remainingSeconds < 1) break;
+        result.claimed += 1;
+        try {
+          // `step` owns the lease claim, the JOB_TIMEOUT / attempts checks and
+          // the step budget; a lost claim just returns the current progress.
+          const progress = await runner.step(candidate.tenantKey, candidate.id, {
+            stepBudgetSeconds: Math.max(1, Math.floor(remainingSeconds)),
+          });
+          if (progress.failureReason === 'JOB_TIMEOUT') result.failedTimeout += 1;
+          else if (didAdvance(candidate, progress)) result.advanced += 1;
+        } catch {
+          // One job's failure must not stop the others. Counts only, no message.
+          result.errored += 1;
+        }
+      }
+      return result;
     },
 
     async cancel(userId, jobId): Promise<JobProgressDTO> {
@@ -353,6 +399,7 @@ export function createExtractionJobRunner(
       return progressFor(job);
     },
   };
+  return runner;
 }
 
 // ---------------------------------------------------------------------------
@@ -695,6 +742,43 @@ function toProgressDTO(job: ExtractionJob, requestCounts: RequestCountSummary): 
     cancelRequested: job.cancelRequestedAt !== null,
     snapshotId: job.snapshotId ?? null,
   };
+}
+
+/**
+ * Sweep eligibility (R11.8, Property 27): a non-terminal job whose lease has
+ * expired or was never claimed and whose resume time has been reached. Pure
+ * mirror of {@link sweepEligibilityWhere} and of the claim SQL.
+ */
+export function isSweepEligible(
+  job: Pick<ExtractionJob, 'state' | 'leaseExpiresAt' | 'resumeAt'>,
+  now: Date,
+): boolean {
+  if (!(OPEN_JOB_STATES as readonly string[]).includes(job.state)) return false;
+  if (job.leaseExpiresAt !== null && job.leaseExpiresAt.getTime() >= now.getTime()) return false;
+  if (job.resumeAt !== null && job.resumeAt.getTime() > now.getTime()) return false;
+  return true;
+}
+
+function sweepEligibilityWhere(now: Date, allowApiToken: boolean): Prisma.ExtractionJobWhereInput {
+  return {
+    state: { in: [...OPEN_JOB_STATES] },
+    AND: [
+      { OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }] },
+      { OR: [{ resumeAt: null }, { resumeAt: { lte: now } }] },
+    ],
+    // API-token jobs are not run while the mode is off (R4.4); skip them here
+    // so they do not use one of the limited sweep slots.
+    ...(allowApiToken ? {} : { connection: { authType: { not: 'api_token' } } }),
+  };
+}
+
+function didAdvance(before: ExtractionJob, after: JobProgressDTO): boolean {
+  return (
+    after.state !== before.state ||
+    after.phase !== before.phase ||
+    after.pagesCompleted !== before.pagesCompleted ||
+    after.itemsRetrieved !== before.itemsRetrieved
+  );
 }
 
 /** True when a state string is terminal (R11.12). */

@@ -118,9 +118,18 @@ Experiments need both the Diagnostics flag and the experiments flag.
 - With either flag off the experiment routes and pages return not-found, and the
   new tables are not read. Turn the flags on only after the SQL is applied to
   that environment.
-- The base Evidence retention service (`DIAG_RETENTION_RUN`, base spec task 25)
-  must also purge experiment, assignment and backfill rows; see
-  `.kiro/specs/flow-experiment-support/tasks.md`, task 24.3.
+- The Evidence retention service (`DIAG_RETENTION_RUN`) also purges experiment,
+  assignment and backfill rows past 13 months or on a removed scope. That
+  class runs only while `DIAGNOSTICS_EXPERIMENTS_ENABLED` is `true`.
+
+### Operator note: daily diagnostics cron steps
+- `GET /api/system/purge` (the existing 02:00 UTC cron) runs two extra steps
+  after the existing purge, only while `NEXT_PUBLIC_DIAGNOSTICS_ENABLED` is
+  exactly `true`: evidence retention and the extraction job sweep. With the flag
+  off they are skipped without any database access and the response is unchanged.
+- `DIAGNOSTICS_RAW_RETENTION_DAYS` — raw source payload window, whole days from
+  30 to 90 (default 60; anything else uses 60 and is noted in the audit row).
+- `DIAGNOSTICS_SWEEP_MAX_JOBS` — jobs advanced one step per sweep (default 3).
 
 ## Production-safety guarantees in place
 

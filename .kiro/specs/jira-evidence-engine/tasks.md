@@ -601,26 +601,26 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
 
 Dependency: the separate `daily-purge-cron-fix` spec (the `CRON_SECRET`-authorised `GET` handler on `/api/system/purge`) must be merged into `phase-2-retro` before task 25 starts. Until then jobs are driven from the browser only.
 
-- [ ] 25. Evidence retention and job sweep
-  - [ ] 25.1 Implement `lib/services/evidenceRetentionService.ts`
+- [x] 25. Evidence retention and job sweep
+  - [x] 25.1 Implement `lib/services/evidenceRetentionService.ts`
     - Four classes (raw payloads for terminal jobs only, snapshots older than 13 calendar months with children, child counts, op logs older than 30 days plus expired `OAuthState`), each in its own transaction with `set_config('sprintpulse.diag_purge','on',true)`, chunked deletes, per-class rollback and `failedClasses`, raw window 30–90 default 60 with `defaultApplied`, one `DIAG_RETENTION_RUN` audit with counts
     - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.7, 30.8, 30.9, 11.10_
-  - [ ]* 25.2 Write property test for retention cutoffs
+  - [x]* 25.2 Write property test for retention cutoffs
     - **Property 91: Retention cutoffs**
     - **Validates: Requirements 30.1, 30.2, 30.8**
-  - [ ] 25.3 Implement `extractionJobRunner.sweep(now)`
+  - [x] 25.3 Implement `extractionJobRunner.sweep(now)`
     - Eligibility predicate, up to `DIAGNOSTICS_SWEEP_MAX_JOBS`, one step each within the function limit, `JOB_TIMEOUT` for abandoned jobs
     - _Requirements: 11.8, 11.11_
-  - [ ]* 25.4 Write property test for sweep eligibility
+  - [x]* 25.4 Write property test for sweep eligibility
     - **Property 27: Sweep eligibility**
     - **Validates: Requirements 11.8**
-  - [ ] 25.5 Add `lib/diagnostics/cron.ts` and hook it into the purge `GET` handler
+  - [x] 25.5 Add `lib/diagnostics/cron.ts` and hook it into the purge `GET` handler
     - `runDiagnosticsCronSteps(now)` returns `{ skipped: true }` with no DB access when the flag is off; otherwise `settle()`-wrapped retention then sweep; call it after the existing purge in the handler from `daily-purge-cron-fix`, adding a `diagnostics` field without changing authorisation, the existing purge, its result or the `POST` handler
     - _Requirements: 1.4, 11.9, 30.5_
-  - [ ]* 25.6 Write unit tests for cron steps
+  - [x]* 25.6 Write unit tests for cron steps
     - Flag off → skipped with no DB calls; flag on → both steps run; a throw in one step leaves the other and the existing purge result unchanged; an unauthorised call never reaches `runDiagnosticsCronSteps`
     - _Requirements: 1.4, 11.9, 30.5_
-  - [ ]* 25.7 Write smoke tests for retention
+  - [x]* 25.7 Write smoke tests for retention
     - Dev DB: class isolation on injected failure, trigger bypass only inside the retention transaction, snapshots unchanged after raw payload purge
     - _Requirements: 30.7, 30.9, 27.5_
 
