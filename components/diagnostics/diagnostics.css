@@ -568,6 +568,69 @@
   margin-top: var(--space-1);
 }
 
+/* Mapping editor groups (stage ranks, overrides, calendar, thresholds). */
+.diag-fieldset {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  margin: var(--space-6) 0 0;
+  min-width: 0;
+}
+
+.diag-fieldset--inner {
+  margin-top: var(--space-4);
+}
+
+.diag-fieldset__legend {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  padding: 0 var(--space-2);
+}
+
+.diag-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.diag-input--narrow {
+  max-width: 10rem;
+}
+
+.diag-inline-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.diag-checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.diag-checkbox {
+  color: var(--color-text-primary);
+}
+
+.diag-field__error {
+  font-size: var(--font-size-sm);
+  color: var(--color-error-700); /* AA on white; the "Error:" prefix carries the meaning */
+  margin-top: var(--space-1);
+}
+
+.diag-field__error-prefix {
+  font-weight: var(--font-weight-semibold);
+}
+
+.diag-input[aria-invalid='true'],
+.diag-select[aria-invalid='true'] {
+  border-color: var(--color-error-700);
+}
+
 .diag-select {
   width: 100%;
   padding: var(--space-3);

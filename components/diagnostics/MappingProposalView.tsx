@@ -23,6 +23,12 @@
  * version and offers a reload (R6.11). If the proposal cannot be fetched but a
  * configuration exists, the saved configuration stays editable (R6.13).
  *
+ * The rest of the editor (stage ranks, backward overrides, business calendar,
+ * thresholds; R6.6, R6.8, R23.8) lives in `./mapping/`. Those groups are
+ * written into the posted config only when edited, so an untouched group is
+ * posted exactly as loaded. Client-side range checks block the save; API field
+ * errors are shown next to the matching control as well as in the summary.
+ *
  * Accessibility: each select has an accessible label naming the status; the
  * current set is also text in the select; the save outcome is announced in a
  * polite live region; every control is a native, keyboard-operable element.
@@ -39,6 +45,18 @@ import type {
   MappingProposal,
   TeamConfigurationDTO,
 } from '@/lib/services';
+import {
+  applyDraft,
+  buildDraft,
+  fieldKeyForPath,
+  validateDraft,
+  type ErrorMap,
+  type SettingsDraft,
+} from './mapping/mappingModel';
+import { StageRanksEditor } from './mapping/StageRanksEditor';
+import { BackwardOverridesEditor } from './mapping/BackwardOverridesEditor';
+import { CalendarEditor } from './mapping/CalendarEditor';
+import { ThresholdsEditor } from './mapping/ThresholdsEditor';
 
 export interface MappingProposalViewProps {
   scopeId: string;
@@ -147,6 +165,11 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
   /** The loaded current configuration, if one exists. */
   const [current, setCurrent] = useState<TeamConfigurationDTO | null>(null);
   const [rows, setRows] = useState<StatusRow[]>([]);
+  /** Editable non-set settings, and the loaded values they are diffed against. */
+  const [draft, setDraft] = useState<SettingsDraft>(() => buildDraft(null, undefined));
+  const [baseline, setBaseline] = useState<SettingsDraft>(() => buildDraft(null, undefined));
+  /** Errors returned by the API, keyed by control. Cleared on the next save. */
+  const [apiErrors, setApiErrors] = useState<ErrorMap>({});
 
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
@@ -154,6 +177,13 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
   /** Set to the current version when a concurrent save wins (R6.11). */
   const [conflictVersion, setConflictVersion] = useState<number | null>(null);
   const [conflictUnknown, setConflictUnknown] = useState(false);
+
+  const resetDraft = useCallback((config: TeamConfigurationDTO | null, p: MappingProposal | null) => {
+    const fresh = buildDraft(config?.config, p?.stageRanks);
+    setDraft(fresh);
+    setBaseline(fresh);
+    setApiErrors({});
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -178,37 +208,47 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
     setCurrent(config);
     setProposal(loadedProposal);
     setRows(buildRows(config, loadedProposal));
+    resetDraft(config, loadedProposal);
     setLoading(false);
-  }, [get, scopeId]);
+  }, [get, scopeId, resetDraft]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  const clientErrors = validateDraft(draft);
 
   function handleSelect(statusId: string, selection: Selection) {
     setRows((prev) => prev.map((r) => (r.statusId === statusId ? { ...r, selection } : r)));
   }
 
   async function handleSave() {
-    setSaving(true);
     setConflictVersion(null);
     setConflictUnknown(false);
     setFieldErrors([]);
+    setApiErrors({});
+
+    const problems = Object.keys(clientErrors).length;
+    if (problems > 0) {
+      setStatus(`Not saved. ${problems} problem${problems === 1 ? '' : 's'} need${problems === 1 ? 's' : ''} attention.`);
+      return;
+    }
+    setSaving(true);
 
     const sets = groupSets(rows);
     let baseVersion = 0;
     let config: unknown;
     if (current) {
-      // Preserve every other field exactly; only `sets` is replaced.
+      // Preserve every other field exactly; only `sets` and edited groups change.
       baseVersion = current.version;
-      config = { ...current.config, sets };
+      config = applyDraft({ ...current.config, sets }, draft, baseline, false);
       setStatus(`Saving a new version based on version ${current.version}…`);
     } else {
       if (!proposal) {
         setSaving(false);
         return;
       }
-      config = { scopeId: proposal.scopeId, sets, stageRanks: proposal.stageRanks };
+      config = applyDraft({ scopeId: proposal.scopeId, sets, stageRanks: proposal.stageRanks }, draft, baseline, true);
       setStatus('Saving the mapping as version 1…');
     }
 
@@ -232,6 +272,12 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
         ? (res.error.details as ApiFieldError[])
         : [];
       setFieldErrors(details);
+      const mapped: ErrorMap = {};
+      for (const d of details) {
+        const key = fieldKeyForPath(d.path);
+        if (key) mapped[key] = mapped[key] ? `${mapped[key]} ${d.message}` : d.message;
+      }
+      setApiErrors(mapped);
       setStatus(
         details.length > 0
           ? `Not saved. ${details.length} problem${details.length === 1 ? '' : 's'} need${
@@ -242,6 +288,7 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
     } else if (res.data) {
       setCurrent(res.data);
       setRows(buildRows(res.data, proposal));
+      resetDraft(res.data, proposal);
       setStatus(`Saved as version ${res.data.version}.`);
     }
     setSaving(false);
@@ -275,6 +322,8 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
   }
 
   const hasConflict = conflictVersion !== null || conflictUnknown;
+  const shownErrors: ErrorMap = { ...apiErrors, ...clientErrors };
+  const statusOptions = rows.map((r) => ({ statusId: r.statusId, name: r.name }));
 
   return (
     <section className="diag-section" aria-labelledby="diag-mapping-heading">
@@ -389,6 +438,35 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
       ) : (
         <p className="diag-section__body">No source statuses to map.</p>
       )}
+
+      <StageRanksEditor
+        draft={draft}
+        errors={shownErrors}
+        onChange={(stage, value) =>
+          setDraft((d) => ({ ...d, stageRanks: { ...d.stageRanks, [stage]: value } }))
+        }
+      />
+      <BackwardOverridesEditor
+        overrides={draft.backwardOverrides}
+        statuses={statusOptions}
+        errors={shownErrors}
+        onChange={(next) => setDraft((d) => ({ ...d, backwardOverrides: next }))}
+      />
+      <CalendarEditor
+        draft={draft}
+        errors={shownErrors}
+        onTimezone={(timezone) => setDraft((d) => ({ ...d, timezone }))}
+        onHolidays={(holidays) => setDraft((d) => ({ ...d, holidays }))}
+        onWeekdays={(workingWeekdays) => setDraft((d) => ({ ...d, workingWeekdays }))}
+      />
+      <ThresholdsEditor
+        draft={draft}
+        errors={shownErrors}
+        saved={current?.config.thresholds}
+        onChange={(rule, value) =>
+          setDraft((d) => ({ ...d, thresholds: { ...d.thresholds, [rule]: value } }))
+        }
+      />
 
       <div className="diag-card__actions">
         <button
