@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useApi } from '@/lib/hooks/useApi';
 import type { AnnotationDTO } from '@/lib/services';
+import { errorText } from '@/components/diagnostics/errorText';
 
 export interface AnnotationsProps {
   snapshotId: string;
@@ -38,7 +39,7 @@ export function Annotations({ snapshotId, onCountChange }: AnnotationsProps) {
     const res = await get<AnnotationDTO[]>(`/api/diagnostics/snapshots/${snapshotId}/annotations`);
     if (res.error) {
       if (res.error.code === 'ANNOTATIONS_UNAVAILABLE') setUnavailable(true);
-      else setLoadError(res.error.message || 'Failed to load annotations.');
+      else setLoadError(errorText(res.error, 'Failed to load annotations.'));
     } else if (res.data) {
       setItems(res.data);
       onCountChange?.(res.data.length);
@@ -70,7 +71,7 @@ export function Annotations({ snapshotId, onCountChange }: AnnotationsProps) {
     setSaving(false);
     if (res.error) {
       if (res.error.code === 'ANNOTATIONS_UNAVAILABLE') setUnavailable(true);
-      setStatus(`Annotation not saved: ${res.error.message}`);
+      setStatus(`Annotation not saved: ${errorText(res.error, 'unknown error')}`);
       return;
     }
     if (res.data) {

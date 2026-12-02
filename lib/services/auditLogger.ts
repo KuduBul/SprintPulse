@@ -31,6 +31,7 @@ export type AuditAction =
   | 'DIAG_CONNECTION_REVOKED'
   | 'DIAG_CONNECTION_DELETED'
   | 'DIAG_CONNECTION_CREDENTIALS_UNREADABLE'
+  | 'DIAG_CONNECTION_REAUTH_REQUIRED'
   | 'DIAG_OAUTH_CALLBACK_REJECTED'
   | 'DIAG_OAUTH_CALLBACK_FAILED'
   | 'DIAG_SCOPE_LINKED'
@@ -78,6 +79,22 @@ export interface AuditLogger {
 }
 
 /**
+ * A Delivery Diagnostics audit row could not be written (R32.7). Thrown from
+ * inside the mutation's transaction so the whole mutation rolls back; routes
+ * answer "The operation was not saved". Carries the action name only, never
+ * the underlying driver error (which may quote row values).
+ */
+export class AuditWriteError extends Error {
+  readonly code = 'OPERATION_NOT_SAVED' as const;
+  readonly action: string;
+  constructor(action: string) {
+    super('The operation was not saved');
+    this.name = 'AuditWriteError';
+    this.action = action;
+  }
+}
+
+/**
  * Creates an audit logger instance that records immutable audit log entries.
  * Entries are stored with a `createdAt` timestamp only (no `updatedAt`).
  * Supports logging within a Prisma transaction for atomicity.
@@ -87,14 +104,24 @@ export function createAuditLogger(): AuditLogger {
     async log(entry: AuditEntry, tx?: PrismaTransactionClient): Promise<void> {
       const client = tx ?? prisma;
 
-      await client.auditLog.create({
-        data: {
-          pollId: entry.pollId ?? null,
-          action: entry.action,
-          actor: entry.actor,
-          metadata: entry.metadata as Prisma.InputJsonValue ?? Prisma.JsonNull,
-        },
-      });
+      try {
+        await client.auditLog.create({
+          data: {
+            pollId: entry.pollId ?? null,
+            action: entry.action,
+            actor: entry.actor,
+            metadata: entry.metadata as Prisma.InputJsonValue ?? Prisma.JsonNull,
+          },
+        });
+      } catch (error) {
+        // Diagnostics mutations surface a typed, secret-free error so the whole
+        // transaction rolls back and the route says "not saved" (R32.7).
+        // Poll and retro actions keep their original behaviour.
+        if (entry.action.startsWith('DIAG_') || entry.action === 'EVIDENCE_SNAPSHOT_PUBLISHED') {
+          throw new AuditWriteError(entry.action);
+        }
+        throw error;
+      }
     },
   };
 }

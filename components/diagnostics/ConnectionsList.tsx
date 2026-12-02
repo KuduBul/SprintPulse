@@ -30,12 +30,13 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
 import type { ConnectionDTO, HealthDTO } from '@/lib/services';
-import { ConnectionStatusLabel, HealthStatusLabel } from './connectionLabels';
+import { ConnectionStatusLabel, HealthStatusLabel, PrototypeBadge } from './connectionLabels';
 import {
   OAUTH_RESULT_MESSAGES,
   OAUTH_START_PATH,
   type OAuthResultCode,
 } from './oauthResults';
+import { errorText } from '@/components/diagnostics/errorText';
 
 export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthResultCode | null }) {
   const { get, post, del } = useApi();
@@ -57,7 +58,7 @@ export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthRes
     setError(null);
     const res = await get<ConnectionDTO[]>('/api/diagnostics/connections');
     if (res.error) {
-      setError(res.error.message || 'Failed to load connections');
+      setError(errorText(res.error, 'Failed to load connections'));
     } else if (res.data) {
       setConnections(res.data);
     }
@@ -89,7 +90,7 @@ export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthRes
       authType: 'api_token',
     });
     if (res.error) {
-      setCreateError(res.error.message || 'Failed to create connection');
+      setCreateError(errorText(res.error, 'Failed to create connection'));
       setStatus('Creating the connection failed.');
     } else {
       setStatus('Prototype connection created.');
@@ -103,7 +104,7 @@ export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthRes
     setStatus('Running health check…');
     const res = await post<HealthDTO>(`/api/diagnostics/connections/${id}/health`);
     if (res.error) {
-      setStatus(`Health check failed: ${res.error.message}`);
+      setStatus(`Health check failed: ${errorText(res.error, 'unknown error')}`);
     } else if (res.data) {
       setStatus(`Health check complete: ${res.data.status}. ${res.data.remediation}`);
       await fetchConnections();
@@ -127,7 +128,7 @@ export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthRes
       setStatus('Connection revoked.');
       setConnections((prev) => prev.filter((c) => c.id !== id));
     } else {
-      setStatus(`Revoke failed: ${res.error?.message ?? 'unknown error'}`);
+      setStatus(`Revoke failed: ${errorText(res.error, 'unknown error')}`);
     }
     setBusyId(null);
   }
@@ -217,12 +218,7 @@ export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthRes
                     is part of the accessible name and conveyed by text, never
                     colour alone (R4.3, R29.1).
                   */
-                  <span
-                    className="diag-badge diag-badge--prototype"
-                    aria-label="Prototype connection — not a released feature"
-                  >
-                    prototype
-                  </span>
+                  <PrototypeBadge />
                 )}
               </div>
 

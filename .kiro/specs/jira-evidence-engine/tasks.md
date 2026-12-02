@@ -648,23 +648,23 @@ Dependency: the separate `daily-purge-cron-fix` spec (the `CRON_SECRET`-authoris
 
 ### Milestone 7: Hardening
 
-- [ ] 29. Accessibility, error states and audit coverage
-  - [ ] 29.1 Accessibility pass across all diagnostics screens
+- [x] 29. Accessibility, error states and audit coverage
+  - [x] 29.1 Accessibility pass across all diagnostics screens
     - Tab reachability, Enter/Space operation, visible focus, polite live regions, text labels (never colour alone), token-based colours meeting AA contrast, accessible `prototype` label
     - _Requirements: 29.9, 29.6, 4.3_
-  - [ ] 29.2 Complete error states in routes and UI
+  - [x] 29.2 Complete error states in routes and UI
     - Map every row of the design's Error Handling table to its status, code and UI message (`CONNECTION_NOT_READY`, `DISCOVERY_FAILED`, `REAUTHORIZATION_REQUIRED`, `SNAPSHOT_FROZEN`, `RULESET_REJECTED`, job failure reasons); unexpected errors → generic `internalError()` with class name and IDs only in the op log
     - _Requirements: 5.7, 6.13, 7.9, 7.11, 29.12, 30.6_
-  - [ ] 29.3 Verify audit action coverage
+  - [x] 29.3 Verify audit action coverage
     - Every R32.1 mutation writes exactly one distinct action in its transaction; audit failure rolls the mutation back with "The operation was not saved"
     - _Requirements: 32.1, 32.7_
-  - [ ]* 29.4 Write the secret sentinel test
+  - [x]* 29.4 Write the secret sentinel test
     - Inject known sentinel values through env and routes; scan responses, audit rows, op log rows and captured `console` output for them
     - _Requirements: 3.7, 4.5, 30.6_
-  - [ ]* 29.5 Write the tenant isolation sweep test
+  - [x]* 29.5 Write the tenant isolation sweep test
     - Every diagnostics route with a foreign tenant's resource returns the same 404 as a missing one, with no writes and no audit entry
     - _Requirements: 29.2, 32.6_
-  - [ ]* 29.6 Write accessibility component tests
+  - [x]* 29.6 Write accessibility component tests
     - Keyboard expand/collapse, focus visibility class, live region announcements, labels present as text
     - _Requirements: 29.9_
 

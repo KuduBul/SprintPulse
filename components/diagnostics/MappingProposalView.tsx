@@ -58,6 +58,7 @@ import { BackwardOverridesEditor } from './mapping/BackwardOverridesEditor';
 import { CalendarEditor } from './mapping/CalendarEditor';
 import { ThresholdsEditor } from './mapping/ThresholdsEditor';
 import type { ResolvedThresholdView } from './mapping/mappingModel';
+import { errorText } from '@/components/diagnostics/errorText';
 
 export interface MappingProposalViewProps {
   scopeId: string;
@@ -206,7 +207,7 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
       `/api/diagnostics/connection-scopes/${scopeId}/mapping-proposal`,
     );
     const loadedProposal = res.data ?? null;
-    if (res.error) setError(res.error.message || 'Failed to load the mapping proposal');
+    if (res.error) setError(errorText(res.error, 'Failed to load the mapping proposal'));
 
     // Best effort: what the latest published Snapshot actually applied. Only
     // asked for when an advanced source is configured; failures are ignored.
@@ -300,7 +301,7 @@ export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
           ? `Not saved. ${details.length} problem${details.length === 1 ? '' : 's'} need${
               details.length === 1 ? 's' : ''
             } attention.`
-          : `Save failed: ${res.error.message}`,
+          : `Save failed: ${errorText(res.error, 'unknown error')}`,
       );
     } else if (res.data) {
       setCurrent(res.data);

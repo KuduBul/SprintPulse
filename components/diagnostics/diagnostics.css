@@ -221,7 +221,8 @@
   padding: var(--space-2) var(--space-4);
   background-color: var(--color-bg-tertiary);
   color: var(--color-text-primary);
-  border: 1px solid var(--color-border-default);
+  /* neutral-500 on white is above 3:1, so the control boundary is visible (R29.9) */
+  border: 1px solid var(--color-neutral-500);
   border-radius: var(--radius-md);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -248,8 +249,8 @@
 .diag-btn--primary {
   background: linear-gradient(
     135deg,
-    var(--color-primary-600),
-    var(--color-primary-700)
+    var(--color-primary-700),
+    var(--color-primary-800)
   );
   color: var(--color-text-on-primary);
   border-color: transparent;
@@ -259,15 +260,15 @@
 .diag-btn--primary:hover:not(:disabled) {
   background: linear-gradient(
     135deg,
-    var(--color-primary-700),
-    var(--color-primary-800)
+    var(--color-primary-800),
+    var(--color-primary-900)
   );
 }
 
 .diag-btn--danger {
   background-color: var(--color-error-50);
   color: var(--color-error-700); /* AA on error-50 */
-  border-color: var(--color-error-300);
+  border-color: var(--color-error-700); /* 3:1 control boundary */
 }
 
 .diag-btn--danger:hover:not(:disabled) {
@@ -302,7 +303,8 @@
    Visually-hidden-but-announced live region. It stays in the accessibility
    tree (so polite updates are read) without taking visual space.
    -------------------------------------------------------------------------- */
-.diag-sr-live {
+.diag-sr-live,
+.diag-visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -634,7 +636,7 @@
 .diag-select {
   width: 100%;
   padding: var(--space-3);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-neutral-500);
   border-radius: var(--radius-md);
   font-size: var(--font-size-base);
   background-color: var(--color-bg-primary);
@@ -721,7 +723,7 @@
   width: 100%;
   max-width: 24rem;
   padding: var(--space-3);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-neutral-500);
   border-radius: var(--radius-md);
   font-size: var(--font-size-base);
   font-family: inherit;
@@ -729,7 +731,8 @@
   color: var(--color-text-primary);
 }
 
-.diag-input:focus-visible {
+.diag-input:focus-visible,
+.diag-textarea:focus-visible {
   outline: 2px solid var(--color-border-focus);
   outline-offset: 1px;
 }
@@ -1330,7 +1333,7 @@
   max-width: 40rem;
   min-height: 6rem;
   padding: var(--space-3);
-  border: 1px solid var(--color-border-strong);
+  border: 1px solid var(--color-neutral-500);
   border-radius: var(--radius-md);
   font-size: var(--font-size-base);
   font-family: inherit;

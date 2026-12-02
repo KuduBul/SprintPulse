@@ -32,6 +32,7 @@ import { useApi } from '@/lib/hooks/useApi';
 import { TeamSelector } from '@/components/admin/TeamSelector';
 import type { ConnectionScopeDTO } from '@/lib/services';
 import type { ScopeSummary } from '@/lib/diagnostics/connectors/port';
+import { errorText } from '@/components/diagnostics/errorText';
 
 export interface ScopeLinkFormProps {
   connectionId: string;
@@ -62,7 +63,7 @@ export function ScopeLinkForm({ connectionId, canDiscover }: ScopeLinkFormProps)
       `/api/diagnostics/connections/${connectionId}/scopes`,
     );
     if (res.error) {
-      setScopesError(res.error.message || 'Failed to load scopes');
+      setScopesError(errorText(res.error, 'Failed to load scopes'));
     } else if (res.data) {
       setScopes(res.data);
     }
@@ -100,7 +101,7 @@ export function ScopeLinkForm({ connectionId, canDiscover }: ScopeLinkFormProps)
       teamId,
     });
     if (res.error) {
-      setStatus(`Link failed: ${res.error.message}`);
+      setStatus(`Link failed: ${errorText(res.error, 'unknown error')}`);
       if (res.error.code?.startsWith('SCOPE_LINK_TEAM')) {
         setTeamError(res.error.message);
       }

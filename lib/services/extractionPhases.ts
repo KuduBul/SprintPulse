@@ -86,6 +86,7 @@ import {
 import { getJobEnv, type JobEnv } from '@/lib/diagnostics/env';
 import { pseudonymService } from '@/lib/services/pseudonymService';
 import type { PhaseStepFn, PhaseStepOutcome } from '@/lib/services/extractionJobRunner';
+import { RulesetRejectedError } from '@/lib/diagnostics/core/ruleSet';
 import { createJiraAdapter } from '@/lib/diagnostics/connectors/jira/jiraAdapter';
 import type {
   ConnectorContext,
@@ -1392,7 +1393,7 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
         await snapshots.publish(job.id);
       } catch (error) {
         if (error instanceof PublishPreconditionError) {
-          return { kind: 'failed', progressed: false };
+          return { kind: 'failed', progressed: false, failureReason: error.code };
         }
         throw error;
       }
@@ -1401,7 +1402,16 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
     }
 
     // NORMALIZE or CALCULATE: stage from stored payloads, then advance to PUBLISH.
-    await snapshots.buildAndStage(job.id);
+    try {
+      await snapshots.buildAndStage(job.id);
+    } catch (error) {
+      // A rule set holding a prohibited term fails the job; nothing is staged
+      // and no Observation is rendered (R25.8, R25.9).
+      if (error instanceof RulesetRejectedError) {
+        return { kind: 'failed', progressed: false, failureReason: 'RULESET_REJECTED' };
+      }
+      throw error;
+    }
     await advancePhase(job.id, 'PUBLISH');
     return { kind: 'continue', progressed: true };
   }

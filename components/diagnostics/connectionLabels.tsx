@@ -101,3 +101,23 @@ export function SupportLevelLabel({ level }: SupportLevelLabelProps) {
     <span className={`diag-support diag-support--${level}`}>{SUPPORT_LEVEL_TEXT[level]}</span>
   );
 }
+
+export interface PrototypeBadgeProps {
+  /** What is the prototype, spoken after the word. Defaults to the feature. */
+  suffix?: string;
+}
+
+/**
+ * The `prototype` marker (R4.3, R29.6). The word is visible text; the rest of
+ * the phrase is visually hidden text, so assistive technologies read the
+ * whole label. A bare `<span aria-label>` is not reliably exposed, so the
+ * accessible name comes from content, not from an attribute.
+ */
+export function PrototypeBadge({ suffix = 'not a released feature' }: PrototypeBadgeProps) {
+  return (
+    <span className="diag-badge diag-badge--prototype">
+      prototype
+      <span className="diag-visually-hidden">{` — ${suffix}`}</span>
+    </span>
+  );
+}

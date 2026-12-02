@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isNotFoundError, tenantNotFound } from '@/lib/api/diagnosticsGuard';
 import {
-  conflictError,
   internalError,
   validationError,
   type ApiError,
@@ -18,6 +17,10 @@ import {
   OAuthPendingNotFoundError,
   OAuthSiteNotAllowedError,
 } from '@/lib/services/oauthService';
+import { AuditWriteError } from '@/lib/services/auditLogger';
+import { DiagnosticsConfigError } from '@/lib/diagnostics/env';
+import { VaultConfigError } from '@/lib/services/tokenVault';
+import { redactSecrets } from '@/lib/diagnostics/redact';
 import { ConfigConflictError, ScopeLinkError } from '@/lib/services/configurationService';
 import {
   ConnectionNotReadyError,
@@ -77,6 +80,11 @@ function conflictWithDetail(
   details: Record<string, unknown>,
 ): NextResponse<ApiError> {
   return NextResponse.json({ error: { code, message, details } }, { status: 409 });
+}
+
+/** 500 — a server misconfiguration; names the variable at most, never a value. */
+function configError(message: string): NextResponse<ApiError> {
+  return NextResponse.json({ error: { code: 'CONFIG_ERROR', message } }, { status: 500 });
 }
 
 /** 400 — a bad-request with an explicit code (distinct from Zod validation). */
@@ -213,7 +221,7 @@ export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
   if (error instanceof ScopeLinkError) {
     // A live duplicate link is a conflict; an un-owned or deleted Team is a
     // bad request naming the field so the Facilitator can correct it (R7.10).
-    if (error.reason === 'DUPLICATE') return conflictError(error.message);
+    if (error.reason === 'DUPLICATE') return conflictWithDetail(error.code, error.message, {});
     return badRequestError(error.code, `teamId: ${error.message}`);
   }
 
@@ -235,24 +243,43 @@ export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
   }
 
   if (error instanceof ReauthorizationRequiredError) {
-    return conflictError(error.message);
-  }
-
-  if (error instanceof ApiTokenModeDisabledError) {
     return conflictWithDetail(error.code, error.message, {});
   }
 
-  if (error instanceof ConnectionConfigError) {
+  if (error instanceof ApiTokenModeDisabledError) {
+    return badRequestError(error.code, error.message);
+  }
+
+  if (error instanceof ConnectionConfigError || error instanceof DiagnosticsConfigError) {
     // Names only the variable, never its value (R4.6).
-    return internalError(error.message);
+    return configError(error.message);
+  }
+
+  if (error instanceof VaultConfigError) {
+    // The key ring is missing or malformed (R3.2). Logged by variable name only.
+    console.error(`[diagnostics] VAULT_CONFIG_ERROR variable=${error.variable}`);
+    return configError('Credential encryption is not configured');
+  }
+
+  if (error instanceof AuditWriteError) {
+    // The audit row could not be written, so the mutation's transaction rolled
+    // back and nothing was saved (R32.7). Logged by action name only.
+    console.error(`[diagnostics] AUDIT_WRITE_FAILED action=${error.action}`);
+    return NextResponse.json(
+      { error: { code: error.code, message: error.message } },
+      { status: 500 },
+    );
   }
 
   // Unexpected failure: log the error class, message and top stack frames so it
-  // is diagnosable from the server log. Engine errors carry no source data or
-  // credentials; the client still receives only the generic 500 body.
+  // is diagnosable from the server log. A third-party error could quote a
+  // credential in its message, so known secret values and credential-shaped
+  // strings are redacted first (R3.7, R30.6). The client still receives only
+  // the generic 500 body.
   if (error instanceof Error) {
     const frames = (error.stack ?? '').split('\n').slice(1, 6).join('\n');
-    console.error(`[diagnostics] ${error.name}: ${error.message}\n${frames}`);
+    const name = error.name.replace(/[^A-Za-z0-9_.]/g, '').slice(0, 64);
+    console.error(redactSecrets(`[diagnostics] ${name}: ${error.message}\n${frames}`));
   } else {
     console.error('[diagnostics] non-Error thrown');
   }

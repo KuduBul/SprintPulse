@@ -14,6 +14,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
 import type { ItemDetailDTO } from '@/lib/services';
+import { errorText } from '@/components/diagnostics/errorText';
 
 interface PrepareWorkItem {
   sourceId: string;
@@ -62,7 +63,7 @@ export function PreparationItem({ snapshotId, item }: { snapshotId: string; item
     );
     setLoading(false);
     if (res.error || !res.data) {
-      setError(res.error?.message || 'Could not load this work item.');
+      setError(errorText(res.error, 'Could not load this work item.'));
       return;
     }
     setDetail(res.data);
@@ -131,7 +132,7 @@ export function PreparationView({ snapshotId }: PreparationViewProps) {
     setLoading(true);
     setError(null);
     const res = await get<PrepareSnapshot>(`/api/diagnostics/snapshots/${snapshotId}`);
-    if (res.error) setError(res.error.message || 'Failed to load the snapshot.');
+    if (res.error) setError(errorText(res.error, 'Failed to load the snapshot.'));
     else if (res.data) setSnapshot(res.data);
     setLoading(false);
   }, [get, snapshotId]);

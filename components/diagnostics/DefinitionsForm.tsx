@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { PHRASES } from '@/components/diagnostics/experiments/phrases';
 import { useApi } from '@/lib/hooks/useApi';
 import { DEFINITION_KEYS, type DefinitionStatus, type Definitions } from '@/lib/diagnostics/definitions';
+import { errorText } from '@/components/diagnostics/errorText';
 
 export interface DefinitionsFormProps {
   scopeId: string;
@@ -187,7 +188,7 @@ export function DefinitionsForm({ scopeId }: DefinitionsFormProps) {
       setLoadError(
         res.status === 404
           ? 'No saved mapping was found for this scope. Save the status mapping first, then come back here.'
-          : res.error.message || 'Failed to load the definitions.',
+          : errorText(res.error, 'Failed to load the definitions.'),
       );
     } else if (res.data) {
       setLoaded(res.data);
@@ -236,7 +237,7 @@ export function DefinitionsForm({ scopeId }: DefinitionsFormProps) {
       setStatus(
         details.length > 0
           ? `Not saved. ${details.length} field${details.length === 1 ? '' : 's'} need attention.`
-          : `Save failed: ${res.error.message}`,
+          : `Save failed: ${errorText(res.error, 'unknown error')}`,
       );
     } else if (res.data) {
       setLoaded(res.data);

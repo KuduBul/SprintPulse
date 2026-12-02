@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { isDiagnosticsEnabled } from '@/lib/diagnostics/flag';
 import '@/components/diagnostics/diagnostics.css';
+import { PrototypeBadge } from '@/components/diagnostics/connectionLabels';
 
 /**
  * Admin shell for Delivery Diagnostics (the Jira Evidence Engine).
@@ -44,12 +45,7 @@ export default function DiagnosticsLayout({
           phrase so the "prototype" status is part of the accessible name and
           is conveyed by text, not colour alone (Requirement 29.6).
         */}
-        <span
-          className="diag-badge diag-badge--prototype"
-          aria-label="Prototype — not a released feature"
-        >
-          prototype
-        </span>
+        <PrototypeBadge />
       </header>
       {children}
     </div>

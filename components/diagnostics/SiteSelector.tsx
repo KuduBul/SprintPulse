@@ -87,13 +87,16 @@ export function SiteSelector({ pendingId }: { pendingId: string | null }) {
         Choose a Jira site
       </h2>
 
+      {/* A failure is announced once, by its own alert; progress text is polite. */}
       <p className="diag-sr-live" role="status" aria-live="polite">
-        {message}
+        {failed ? '' : message}
       </p>
-
-      {message && !loading && (
-        <p className={failed ? 'diag-alert diag-alert--error' : 'diag-section__body'}>{message}</p>
+      {message && !loading && failed && (
+        <p role="alert" className="diag-alert diag-alert--error">
+          {message}
+        </p>
       )}
+      {message && !loading && !failed && <p className="diag-section__body">{message}</p>}
 
       {failed && (
         <a href={OAUTH_START_PATH} className="diag-btn diag-btn--primary">

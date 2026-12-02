@@ -77,6 +77,7 @@ import type {
   Threshold,
   Tri,
 } from '@/lib/diagnostics/core/types';
+import { errorText } from '@/components/diagnostics/errorText';
 
 // ---------------------------------------------------------------------------
 // Response shape — the GET route returns the raw Prisma row (people omitted).
@@ -758,7 +759,7 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
       `/api/diagnostics/snapshots/${snapshotId}`,
     );
     if (res.error) {
-      setError(res.error.message || 'Failed to load the snapshot.');
+      setError(errorText(res.error, 'Failed to load the snapshot.'));
     } else if (res.data) {
       setSnapshot(res.data);
     }

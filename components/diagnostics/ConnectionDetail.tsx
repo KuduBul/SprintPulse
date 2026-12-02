@@ -30,10 +30,11 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
 import type { CapabilityReportDTO, ConnectionDTO, HealthDTO } from '@/lib/services';
-import { ConnectionStatusLabel } from './connectionLabels';
+import { ConnectionStatusLabel, PrototypeBadge } from './connectionLabels';
 import { CapabilityTable } from './CapabilityTable';
 import { HealthPanel } from './HealthPanel';
 import { ScopeLinkForm } from './ScopeLinkForm';
+import { errorText } from '@/components/diagnostics/errorText';
 
 export interface ConnectionDetailProps {
   connectionId: string;
@@ -63,7 +64,7 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
     setError(null);
     const res = await get<ConnectionDTO>(`/api/diagnostics/connections/${connectionId}`);
     if (res.error) {
-      setError(res.error.message || 'Failed to load connection');
+      setError(errorText(res.error, 'Failed to load connection'));
     } else if (res.data) {
       setConnection(res.data);
       setHealth({
@@ -85,7 +86,7 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
     setStatus('Running health check…');
     const res = await post<HealthDTO>(`/api/diagnostics/connections/${connectionId}/health`);
     if (res.error) {
-      setStatus(`Health check failed: ${res.error.message}`);
+      setStatus(`Health check failed: ${errorText(res.error, 'unknown error')}`);
     } else if (res.data) {
       setHealth({
         status: res.data.status,
@@ -117,7 +118,7 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
       setStatus('Connection revoked.');
       router.push('/admin/diagnostics/connections');
     } else {
-      setStatus(`Revoke failed: ${res.error?.message ?? 'unknown error'}`);
+      setStatus(`Revoke failed: ${errorText(res.error, 'unknown error')}`);
       setBusy(false);
     }
   }
@@ -158,12 +159,7 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
               "prototype", so the prototype status is part of the accessible
               name and conveyed by text, not colour (R4.3, R29.1).
             */
-            <span
-              className="diag-badge diag-badge--prototype"
-              aria-label="Prototype connection — not a released feature"
-            >
-              prototype
-            </span>
+            <PrototypeBadge />
           )}
         </div>
 

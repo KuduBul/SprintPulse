@@ -83,6 +83,16 @@ export type Phase = (typeof PHASE_ORDER)[number];
 /** Terminal failure reason codes the runner itself sets (R11.11). */
 export type RunnerFailureReason = 'JOB_TIMEOUT' | 'JOB_ATTEMPTS_EXHAUSTED';
 
+/**
+ * Failure codes a phase body may hand back with a `failed` outcome (R27.11,
+ * R25.8). Stored as the job's `failureReason` and shown to the Facilitator.
+ */
+export type PhaseFailureReason =
+  | 'PUBLISH_PRECONDITION_LEDGER'
+  | 'PUBLISH_PRECONDITION_COMPLETENESS'
+  | 'PUBLISH_PRECONDITION_REFERENCES'
+  | 'RULESET_REJECTED';
+
 // ---------------------------------------------------------------------------
 // DTOs
 // ---------------------------------------------------------------------------
@@ -142,6 +152,11 @@ export interface PhaseStepOutcome {
    *               config error); the loop ends.
    */
   kind: 'continue' | 'waiting' | 'done' | 'failed';
+  /**
+   * With `kind: 'failed'`: the code the runner records as the job's terminal
+   * failure reason (finalising request counts and auditing in one transaction).
+   */
+  failureReason?: PhaseFailureReason;
   /** True when this step advanced the persisted position (resets stepAttempts semantics live in SQL). */
   progressed: boolean;
 }
@@ -314,6 +329,13 @@ export function createExtractionJobRunner(
         if (!refreshed) throw new NotFoundError();
         job = refreshed;
 
+        if (outcome.kind === 'failed' && outcome.failureReason !== undefined && !isTerminal(job.state)) {
+          // The phase body reported a terminal failure but cannot set it itself
+          // (publish precondition, rejected rule set). Fail the job here so it
+          // never loops until the timeout (design Error Handling table).
+          const failed = await failJob(job, outcome.failureReason, counter, audit);
+          return progressFor(failed);
+        }
         if (outcome.kind === 'done' || outcome.kind === 'failed') {
           // The phase body reached a terminal state in its own transaction and
           // finalized request counts there. Nothing more to do this invocation.
@@ -566,7 +588,7 @@ async function failIfTimedOut(
  */
 async function failJob(
   job: ExtractionJob,
-  reason: RunnerFailureReason,
+  reason: RunnerFailureReason | PhaseFailureReason,
   counter: RequestCounter,
   audit: AuditLogger,
 ): Promise<ExtractionJob> {
@@ -707,7 +729,7 @@ async function auditTerminal(
   audit: AuditLogger,
   tx: PrismaTransactionClient,
   job: ExtractionJob,
-  reason: 'CANCELLED' | RunnerFailureReason,
+  reason: 'CANCELLED' | RunnerFailureReason | PhaseFailureReason,
 ): Promise<void> {
   await audit.log(
     {

@@ -59,6 +59,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
 import type { JobProgressDTO } from '@/lib/services';
+import { errorText, jobFailureText } from '@/components/diagnostics/errorText';
 
 export interface JobProgressProps {
   jobId: string;
@@ -199,7 +200,7 @@ export function JobProgress({ jobId }: JobProgressProps) {
         setAnnouncement('The refresh completed successfully.');
       } else if (dto.state === 'failed') {
         setAnnouncement(
-          `The refresh failed${dto.failureReason ? ` (${dto.failureReason})` : ''}.`,
+          `The refresh failed. ${jobFailureText(dto.failureReason)}`,
         );
       } else {
         setAnnouncement('The refresh was cancelled.');
@@ -290,7 +291,7 @@ export function JobProgress({ jobId }: JobProgressProps) {
       const res = await get<JobProgressView>(`/api/diagnostics/jobs/${jobId}`);
       if (!aliveRef.current) return;
       if (res.error) {
-        setLoadError(res.error.message || 'Failed to load job progress');
+        setLoadError(errorText(res.error, 'Failed to load job progress'));
         return;
       }
       if (res.data) {
@@ -309,7 +310,7 @@ export function JobProgress({ jobId }: JobProgressProps) {
         const res = await get<JobProgressView>(`/api/diagnostics/jobs/${jobId}`);
         if (!aliveRef.current) return;
         if (res.error) {
-          setLoadError(res.error.message || 'Failed to load job progress');
+          setLoadError(errorText(res.error, 'Failed to load job progress'));
           return;
         }
         if (res.data) {
@@ -382,7 +383,7 @@ export function JobProgress({ jobId }: JobProgressProps) {
     );
     if (!aliveRef.current) return;
     if (res.error) {
-      setAnnouncement(`Cancel failed: ${res.error.message}`);
+      setAnnouncement(`Cancel failed: ${errorText(res.error, 'unknown error')}`);
     } else if (res.data) {
       applyProgress(res.data);
     }
@@ -520,7 +521,7 @@ export function JobProgress({ jobId }: JobProgressProps) {
             <div className="diag-job-stats__row">
               <dt className="diag-job-stats__key">Reason</dt>
               <dd className="diag-job-stats__val">
-                {progress.failureReason ?? 'Unknown'}
+                {jobFailureText(progress.failureReason)}
               </dd>
             </div>
             <div className="diag-job-stats__row">

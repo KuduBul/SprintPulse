@@ -16,6 +16,7 @@ import { useApi } from '@/lib/hooks/useApi';
 import { QualityStateLabel } from '@/components/diagnostics/labels';
 import type { SnapshotListDTO, SnapshotSummaryDTO } from '@/lib/services';
 import type { QualityState } from '@/lib/diagnostics/core/types';
+import { errorText } from '@/components/diagnostics/errorText';
 
 export interface SnapshotListProps {
   scopeId: string;
@@ -55,7 +56,7 @@ export function SnapshotList({ scopeId }: SnapshotListProps) {
     const res = await get<SnapshotListDTO>(
       `/api/diagnostics/connection-scopes/${scopeId}/snapshots`,
     );
-    if (res.error) setError(res.error.message || 'Failed to load snapshots.');
+    if (res.error) setError(errorText(res.error, 'Failed to load snapshots.'));
     else if (res.data) setData(res.data);
     setLoading(false);
   }, [get, scopeId]);

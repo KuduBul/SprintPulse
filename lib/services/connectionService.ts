@@ -677,8 +677,11 @@ export function createConnectionService(deps: ConnectionServiceDeps = {}): Conne
         });
 
         if (nextStatus === 'reauthorization_required' && row.status !== 'reauthorization_required') {
+          // A health check that finds the source rejecting the credentials flags
+          // the Connection; that is not a re-authorisation, so it gets its own
+          // distinct action (R32.1).
           await logAudit(audit, tx, {
-            action: 'DIAG_CONNECTION_REAUTHORIZED',
+            action: 'DIAG_CONNECTION_REAUTH_REQUIRED',
             actor: userId,
             metadata: buildAuditMetadata({
               tenantKey,

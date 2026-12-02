@@ -50,6 +50,7 @@ import { EXPERIMENTS_NAV_ENABLED } from '@/lib/diagnostics/flag';
 import { useApi } from '@/lib/hooks/useApi';
 import type { IterationSummary } from '@/lib/diagnostics/core/types';
 import type { RefreshResult } from '@/lib/services';
+import { errorText } from '@/components/diagnostics/errorText';
 
 export interface ScopeIterationsProps {
   scopeId: string;
@@ -104,7 +105,7 @@ export function ScopeIterations({ scopeId }: ScopeIterationsProps) {
       `/api/diagnostics/connection-scopes/${scopeId}/iterations`,
     );
     if (res.error) {
-      setError(res.error.message || 'Failed to load iterations');
+      setError(errorText(res.error, 'Failed to load iterations'));
     } else if (res.data) {
       setIterations(res.data);
     }
@@ -141,7 +142,7 @@ export function ScopeIterations({ scopeId }: ScopeIterationsProps) {
           }. No refresh was started. Clear or adjust the As_Of override and try again.`,
         );
       } else {
-        setStatus(`Refresh failed: ${res.error.message}`);
+        setStatus(`Refresh failed: ${errorText(res.error, 'unknown error')}`);
       }
       setBusyKey(null);
       return;
