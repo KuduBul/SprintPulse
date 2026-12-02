@@ -47,7 +47,9 @@
  * _Requirements: 9.10, 14.8, 25.4, 25.5, 29.4, 29.5, 29.6, 29.7, 29.11, 29.13_
  */
 import { useCallback, useEffect, useId, useState } from 'react';
+import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
+import { Annotations } from '@/components/diagnostics/Annotations';
 import {
   ConfidenceLabel,
   QualityStateLabel,
@@ -711,6 +713,8 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
   const [snapshot, setSnapshot] = useState<SnapshotResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // MANUAL is derived on read: present iff at least one Annotation exists (R28.8).
+  const [annotationCount, setAnnotationCount] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -879,6 +883,10 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
   }
 
   const c = snapshot.completeness;
+  const continuityFlags =
+    annotationCount > 0 && !snapshot.continuityFlags.includes('MANUAL')
+      ? [...snapshot.continuityFlags, 'MANUAL']
+      : snapshot.continuityFlags;
   const bannerVisible = snapshot.qualityState !== 'complete';
 
   return (
@@ -904,6 +912,12 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
 
         {/* Closed-Iteration timing at the snapshot level (R9.10). */}
         {closedTiming()}
+
+        <p className="diag-section__body">
+          <Link href={`/admin/diagnostics/snapshots/${snapshot.id}/prepare`} className="diag-btn">
+            Open preparation view
+          </Link>
+        </p>
 
         {/* Rebuild under the current definitions (flow-experiment-support R14.4). */}
         {EXPERIMENTS_NAV_ENABLED && snapshot.connectionScopeId && (
@@ -1021,7 +1035,7 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
         <h2 id="diag-continuity-heading" className="diag-section__heading">
           Continuity flags
         </h2>
-        {snapshot.continuityFlags.length === 0 ? (
+        {continuityFlags.length === 0 ? (
           <p className="diag-section__body">
             No continuity flags. This snapshot is comparable with the previous
             one where a baseline exists.
@@ -1031,7 +1045,7 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
             className="diag-list diag-list--plain"
             aria-label="Continuity flags"
           >
-            {snapshot.continuityFlags.map((flag) => (
+            {continuityFlags.map((flag) => (
               <li key={flag} className="diag-continuity">
                 <code className="diag-code">{flag}</code>{' '}
                 <span>{continuityFlagText(flag)}</span>
@@ -1193,6 +1207,9 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
           </ul>
         )}
       </section>
+
+      {/* ---- Annotations (append-only, R28.8) -------------------------- */}
+      <Annotations snapshotId={snapshot.id} onCountChange={setAnnotationCount} />
     </>
   );
 }

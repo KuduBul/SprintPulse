@@ -16,6 +16,8 @@ export interface CapabilityTableProps {
   report: CapabilityReportDTO | null;
   /** Used for the caption's accessible name so multiple tables stay distinct. */
   captionId?: string;
+  /** UTC time the report was last produced (R5.7); shown so a kept report is dated. */
+  checkedAt?: string | null;
 }
 
 /**
@@ -24,7 +26,7 @@ export interface CapabilityTableProps {
  * R5.8). The request-cost note sits in an associated `<p>` so a screen reader
  * reaches it after the table.
  */
-export function CapabilityTable({ report, captionId = 'diag-capability-caption' }: CapabilityTableProps) {
+export function CapabilityTable({ report, captionId = 'diag-capability-caption', checkedAt = null }: CapabilityTableProps) {
   if (!report || report.entries.length === 0) {
     return (
       <p className="diag-section__body">
@@ -62,6 +64,11 @@ export function CapabilityTable({ report, captionId = 'diag-capability-caption' 
           ))}
         </tbody>
       </table>
+      {checkedAt && (
+        <p className="diag-table__note">
+          <span className="diag-table__note-key">Report from:</span> {checkedAt}
+        </p>
+      )}
       {report.requestCostNote && (
         <p id={`${captionId}-cost`} className="diag-table__note">
           <span className="diag-table__note-key">Request cost:</span> {report.requestCostNote}

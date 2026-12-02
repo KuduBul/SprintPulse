@@ -24,6 +24,7 @@ import {
   DiscoveryFailedError,
 } from '@/lib/services/discoveryService';
 import {
+  AnnotationsUnavailableError,
   AsOfOutOfRangeError,
   IterationRequiredError,
   PublishPreconditionError,
@@ -149,6 +150,10 @@ export function mapDiagnosticsError(error: unknown): NextResponse<ApiError> {
     );
   }
 
+  if (error instanceof AnnotationsUnavailableError) {
+    // The annotation table has not been created in this database yet.
+    return serviceUnavailableError(error.code, error.message);
+  }
   if (error instanceof ExperimentRuleError) {
     // A period assignment broke a rule of R15.3; the body names the rule and,
     // when there is one, the Iteration (a source ID, never a title).

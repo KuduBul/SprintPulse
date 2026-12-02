@@ -525,26 +525,26 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
 
 ### Milestone 3: Remaining Evidence_View screens
 
-- [ ] 21. Mapping editor, capabilities, snapshot list, annotations and Preparation_View
+- [x] 21. Mapping editor, capabilities, snapshot list, annotations and Preparation_View
   - [x] 21.1 Build the full mapping editor
     - Status table keyed by ID with names as context, set selectors, Stage ranks, backward overrides, timezone, holidays, working weekdays, thresholds with sources and ranges, field-level errors, conflict error showing current version, source-unreachable banner with retry
     - _Requirements: 6.1, 6.2, 6.4, 6.5, 6.6, 6.8, 6.11, 6.13, 23.8_
-  - [ ] 21.2 Extend the capabilities view
+  - [x] 21.2 Extend the capabilities view
     - Per-capability text support levels with reasons and the request-cost note on the connection detail page
     - _Requirements: 5.4, 5.8_
-  - [ ] 21.3 Add the snapshot list with derived iteration gaps
+  - [x] 21.3 Add the snapshot list with derived iteration gaps
     - `GET /connection-scopes/[id]/snapshots` and list UI with gap markers; failed jobs leave earlier snapshots listed
     - _Requirements: 28.7, 29.12_
-  - [ ]* 21.4 Write property test for iteration gaps
+  - [x]* 21.4 Write property test for iteration gaps
     - **Property 87: Iteration gaps**
     - **Validates: Requirements 28.7**
-  - [ ] 21.5 Implement annotations
+  - [x] 21.5 Implement annotations
     - `snapshotService.annotate` (append-only, audit without text), `POST /snapshots/[snapshotId]/annotations`, annotation list and form on snapshot detail
     - _Requirements: 28.8, 32.1, 32.8_
-  - [ ] 21.6 Build the Preparation_View with assignee reveal
+  - [x] 21.6 Build the Preparation_View with assignee reveal
     - `snapshotService.itemDetail` and `GET /snapshots/[snapshotId]/items/[sourceId]?prepare=true` returning people only to the owner; `prepare/page.tsx` with a per-item "Show assignee" button whose revealed state is component state only
     - _Requirements: 26.4, 26.5, 26.7, 29.7_
-  - [ ]* 21.7 Write component and route tests for Milestone 3 screens
+  - [x]* 21.7 Write component and route tests for Milestone 3 screens
     - Mapping errors and conflict, people absent from non-prepare DTOs, reveal lost on remount, annotation text absent from audit metadata
     - _Requirements: 6.5, 6.11, 26.5, 26.7, 32.8_
 

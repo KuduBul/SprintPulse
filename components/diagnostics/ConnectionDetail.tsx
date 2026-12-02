@@ -218,7 +218,11 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
         <h2 id="diag-capability-heading" className="diag-section__heading">
           Capabilities
         </h2>
-        <CapabilityTable report={report} captionId="diag-detail-capability" />
+        <CapabilityTable
+          report={report}
+          captionId="diag-detail-capability"
+          checkedAt={connection.capabilityCheckedAt}
+        />
       </section>
 
       <ScopeLinkForm connectionId={connection.id} canDiscover={canDiscover} />

@@ -136,6 +136,7 @@ export {
   createSnapshotService,
   IterationRequiredError,
   AsOfOutOfRangeError,
+  AnnotationsUnavailableError,
   OPEN_JOB_STATES,
 } from './snapshotService';
 export type {
@@ -144,6 +145,10 @@ export type {
   RefreshInput,
   RefreshResult,
   AsOfBound,
+  SnapshotListDTO,
+  SnapshotSummaryDTO,
+  ItemDetailDTO,
+  AnnotationDTO,
 } from './snapshotService';
 
 export {

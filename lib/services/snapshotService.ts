@@ -40,6 +40,8 @@ import {
 } from '@/lib/diagnostics/connectors/jira/mapJiraPayload';
 import { createJiraAdapter } from '@/lib/diagnostics/connectors/jira/jiraAdapter';
 import { pseudonymService } from '@/lib/services/pseudonymService';
+import { deriveIterationGaps } from '@/lib/diagnostics/core/iterationGaps';
+import { buildSourceLink } from '@/lib/diagnostics/sourceLink';
 import { toSnapshotWorkItemData } from '@/lib/services/snapshotRows';
 import type {
   CapabilityReport,
@@ -271,6 +273,105 @@ export interface SnapshotService {
    * when a re-pull is required instead.
    */
   restage(userId: string, snapshotId: string): Promise<{ jobId: string }>;
+  /**
+   * Published Snapshots of a Connection_Scope, the latest revision per
+   * Iteration, ascending by Iteration start, with iteration gaps derived on read
+   * (R28.7). `closedIterations` is the scope's closed Iterations when the caller
+   * could load them, or `null` when it could not (gaps are then not derived).
+   * Reads stored data only; a failed job never removes an earlier Snapshot.
+   */
+  list(
+    userId: string,
+    connectionScopeId: string,
+    closedIterations?: readonly IterationSummary[] | null,
+  ): Promise<SnapshotListDTO>;
+  /**
+   * One Work_Item of a published Snapshot. Assignee and actor display names are
+   * included ONLY when `prepare` is true and the caller owns the Snapshot
+   * (R26.7); the Pseudonymous_Account_Reference is never returned.
+   */
+  itemDetail(
+    userId: string,
+    snapshotId: string,
+    sourceId: string,
+    options?: { prepare?: boolean },
+  ): Promise<ItemDetailDTO>;
+  /**
+   * Appends an Annotation to a published Snapshot (R28.8). Append-only: the
+   * Snapshot row is untouched. Audit metadata carries identifiers only, never
+   * the text (R32.8).
+   */
+  annotate(userId: string, snapshotId: string, text: string): Promise<AnnotationDTO>;
+  /** Annotations of a published Snapshot, oldest first. */
+  listAnnotations(userId: string, snapshotId: string): Promise<AnnotationDTO[]>;
+}
+
+/** One entry of the Snapshot series. No people, no payload. */
+export interface SnapshotSummaryDTO {
+  id: string;
+  iterationId: string;
+  iterationName: string;
+  iterationStart: string | null;
+  revision: number | null;
+  asOf: string;
+  qualityState: string;
+  continuityFlags: string[];
+  publishedAt: string | null;
+  /** Closed Iterations with no published Snapshot between the previous entry and this one. */
+  gapBefore: { id: string; name: string }[] | null;
+}
+
+export interface SnapshotListDTO {
+  snapshots: SnapshotSummaryDTO[];
+  /** False when the closed Iterations could not be loaded; gaps are then unknown. */
+  gapsAvailable: boolean;
+}
+
+export interface ItemDetailDTO {
+  sourceId: string;
+  /** WorkItem without assignee. */
+  data: Record<string, unknown>;
+  results: unknown;
+  sourceLink: string | null;
+  events: { eventId: string; seq: number; data: Record<string, unknown> }[];
+  /** Present only for the owner with `prepare=true`. Display names only. */
+  people?: {
+    assignee: { displayName: string } | null;
+    actors: { eventId: string; displayName: string }[];
+  };
+}
+
+export interface AnnotationDTO {
+  id: string;
+  snapshotId: string;
+  text: string;
+  createdAt: string;
+}
+
+/** The annotation table is not available yet (schema change not applied). */
+export class AnnotationsUnavailableError extends Error {
+  readonly code = 'ANNOTATIONS_UNAVAILABLE' as const;
+  constructor() {
+    super('Annotations are not available yet. The database update for annotations has not been applied.');
+    this.name = 'AnnotationsUnavailableError';
+  }
+}
+
+/** Prisma "table does not exist" (P2021) or Postgres undefined_table (42P01). */
+function isMissingTableError(error: unknown): boolean {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2021') return true;
+    const meta = error.meta as { code?: unknown } | undefined;
+    return meta?.code === '42P01';
+  }
+  return false;
+}
+
+/** Display name from a stored PersonContext; the reference is deliberately never read. */
+function personDisplayName(value: unknown): string | null {
+  if (!value || typeof value !== 'object') return null;
+  const name = (value as { displayName?: unknown }).displayName;
+  return typeof name === 'string' && name.trim() ? name : null;
 }
 
 /** Why a restage cannot run and a re-pull is required (R13.5). */
@@ -531,6 +632,211 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
         return open;
       });
       return { jobId: job.id };
+    },
+
+    async list(userId, connectionScopeId, closedIterations = null): Promise<SnapshotListDTO> {
+      const tenantKey = userId;
+      const scope = await prisma.connectionScope.findFirst({
+        where: { id: connectionScopeId, tenantKey, isDeleted: false },
+        select: { id: true },
+      });
+      if (!scope) throw new NotFoundError();
+
+      // Published only: staged rows and failed jobs never appear, and earlier
+      // published Snapshots stay listed whatever later jobs did (R29.12).
+      const rows = await prisma.evidenceSnapshot.findMany({
+        where: { connectionScopeId: scope.id, tenantKey, status: 'published' },
+        orderBy: [{ iterationStart: 'asc' }, { revision: 'desc' }],
+        select: {
+          id: true,
+          iterationId: true,
+          iterationStart: true,
+          iteration: true,
+          revision: true,
+          asOf: true,
+          qualityState: true,
+          continuityFlags: true,
+          publishedAt: true,
+        },
+      });
+
+      // Latest revision per Iteration.
+      const latest = new Map<string, (typeof rows)[number]>();
+      for (const row of rows) {
+        const current = latest.get(row.iterationId);
+        if (!current || (row.revision ?? 0) > (current.revision ?? 0)) latest.set(row.iterationId, row);
+      }
+      const series = [...latest.values()].sort(
+        (a, b) =>
+          (a.iterationStart?.getTime() ?? Number.NEGATIVE_INFINITY) -
+            (b.iterationStart?.getTime() ?? Number.NEGATIVE_INFINITY) ||
+          a.iterationId.localeCompare(b.iterationId),
+      );
+
+      const gapsAvailable = closedIterations !== null;
+      const gapByIteration = new Map<string, { id: string; name: string }[]>();
+      if (closedIterations) {
+        const gaps = deriveIterationGaps(
+          series.map((s) => ({ iterationId: s.iterationId, startMs: s.iterationStart?.getTime() ?? null })),
+          closedIterations
+            .filter((it) => it.state === 'closed')
+            .map((it) => ({
+              id: it.id,
+              name: it.name,
+              startMs: it.startTime ? Date.parse(it.startTime) : null,
+            }))
+            .map((it) => ({ ...it, startMs: Number.isNaN(it.startMs) ? null : it.startMs })),
+        );
+        for (const gap of gaps) gapByIteration.set(gap.beforeIterationId, gap.missing);
+      }
+
+      return {
+        gapsAvailable,
+        snapshots: series.map((s) => {
+          const iteration = (s.iteration ?? {}) as { name?: unknown };
+          return {
+            id: s.id,
+            iterationId: s.iterationId,
+            iterationName: typeof iteration.name === 'string' ? iteration.name : s.iterationId,
+            iterationStart: s.iterationStart ? s.iterationStart.toISOString() : null,
+            revision: s.revision,
+            asOf: s.asOf.toISOString(),
+            qualityState: s.qualityState,
+            continuityFlags: s.continuityFlags,
+            publishedAt: s.publishedAt ? s.publishedAt.toISOString() : null,
+            gapBefore: gapByIteration.get(s.iterationId) ?? null,
+          };
+        }),
+      };
+    },
+
+    async itemDetail(userId, snapshotId, sourceId, options = {}): Promise<ItemDetailDTO> {
+      const tenantKey = userId;
+      // Ownership is part of the WHERE: a foreign Snapshot is the same not-found
+      // as a missing one, so another caller can never reach the people branch
+      // (R26.7, R32.6).
+      const snapshot = await prisma.evidenceSnapshot.findFirst({
+        where: { id: snapshotId, tenantKey, status: 'published' },
+        select: {
+          id: true,
+          connectionScope: { select: { connection: { select: { siteUrl: true } } } },
+        },
+      });
+      if (!snapshot) throw new NotFoundError();
+
+      // The people columns are NOT in these selects; they are read below only
+      // for the owner's Preparation_View request.
+      const item = await prisma.snapshotWorkItem.findFirst({
+        where: { snapshotId: snapshot.id, tenantKey, sourceId },
+        select: { sourceId: true, data: true, results: true },
+      });
+      if (!item) throw new NotFoundError();
+
+      const events = await prisma.snapshotFlowEvent.findMany({
+        where: { snapshotId: snapshot.id, tenantKey, workItemSourceId: sourceId },
+        orderBy: { seq: 'asc' },
+        select: { eventId: true, seq: true, data: true },
+      });
+
+      const data = (item.data ?? {}) as Record<string, unknown>;
+      const storedLink = typeof data.sourceLink === 'string' && data.sourceLink.length > 0 ? data.sourceLink : null;
+      const dto: ItemDetailDTO = {
+        sourceId: item.sourceId,
+        data,
+        results: item.results,
+        sourceLink: storedLink ?? buildSourceLink(snapshot.connectionScope?.connection?.siteUrl ?? null, data.key),
+        events: events.map((e) => ({
+          eventId: e.eventId,
+          seq: e.seq,
+          data: (e.data ?? {}) as Record<string, unknown>,
+        })),
+      };
+
+      if (options.prepare !== true) return dto;
+
+      const [assigneeRow, actorRows] = await Promise.all([
+        prisma.snapshotWorkItem.findFirst({
+          where: { snapshotId: snapshot.id, tenantKey, sourceId },
+          select: { assignee: true },
+        }),
+        prisma.snapshotFlowEvent.findMany({
+          where: { snapshotId: snapshot.id, tenantKey, workItemSourceId: sourceId },
+          orderBy: { seq: 'asc' },
+          select: { eventId: true, actor: true },
+        }),
+      ]);
+      const assigneeName = personDisplayName(assigneeRow?.assignee);
+      dto.people = {
+        assignee: assigneeName ? { displayName: assigneeName } : null,
+        actors: actorRows.flatMap((row) => {
+          const name = personDisplayName(row.actor);
+          return name ? [{ eventId: row.eventId, displayName: name }] : [];
+        }),
+      };
+      return dto;
+    },
+
+    async annotate(userId, snapshotId, text): Promise<AnnotationDTO> {
+      const tenantKey = userId;
+      const snapshot = await prisma.evidenceSnapshot.findFirst({
+        where: { id: snapshotId, tenantKey, status: 'published' },
+        select: { id: true, connectionScopeId: true, iterationId: true },
+      });
+      if (!snapshot) throw new NotFoundError();
+
+      try {
+        return await prisma.$transaction(async (tx) => {
+          // Append-only: a new row in its own table; the frozen Snapshot is not touched.
+          const row = await tx.snapshotAnnotation.create({
+            data: { snapshotId: snapshot.id, tenantKey, authorId: userId, text },
+            select: { id: true, snapshotId: true, text: true, createdAt: true },
+          });
+          // Identifiers only; the text never reaches the audit log (R32.8).
+          await audit.log(
+            {
+              action: 'DIAG_ANNOTATION_CREATED',
+              actor: userId,
+              metadata: buildAuditMetadata({
+                tenantKey,
+                connectionScopeId: snapshot.connectionScopeId,
+                evidenceSnapshotId: snapshot.id,
+                iterationId: snapshot.iterationId,
+                annotationId: row.id,
+              }),
+            },
+            tx,
+          );
+          return { id: row.id, snapshotId: row.snapshotId, text: row.text, createdAt: row.createdAt.toISOString() };
+        });
+      } catch (error) {
+        if (isMissingTableError(error)) throw new AnnotationsUnavailableError();
+        throw error;
+      }
+    },
+
+    async listAnnotations(userId, snapshotId): Promise<AnnotationDTO[]> {
+      const tenantKey = userId;
+      const snapshot = await prisma.evidenceSnapshot.findFirst({
+        where: { id: snapshotId, tenantKey, status: 'published' },
+        select: { id: true },
+      });
+      if (!snapshot) throw new NotFoundError();
+      try {
+        const rows = await prisma.snapshotAnnotation.findMany({
+          where: { snapshotId: snapshot.id, tenantKey },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, snapshotId: true, text: true, createdAt: true },
+        });
+        return rows.map((r) => ({
+          id: r.id,
+          snapshotId: r.snapshotId,
+          text: r.text,
+          createdAt: r.createdAt.toISOString(),
+        }));
+      } catch (error) {
+        if (isMissingTableError(error)) throw new AnnotationsUnavailableError();
+        throw error;
+      }
     },
 
     // ---- Scaffolded members (later tasks) ---------------------------------

@@ -11,6 +11,7 @@
  */
 import { notFound } from 'next/navigation';
 import { ScopeIterations } from '@/components/diagnostics/ScopeIterations';
+import { SnapshotList } from '@/components/diagnostics/SnapshotList';
 import { isUuid } from '@/lib/utils/isUuid';
 
 export const dynamic = 'force-dynamic';
@@ -22,5 +23,10 @@ export default async function DiagnosticsScopePage({
 }) {
   const { scopeId } = await params;
   if (!isUuid(scopeId)) notFound();
-  return <ScopeIterations scopeId={scopeId} />;
+  return (
+    <>
+      <ScopeIterations scopeId={scopeId} />
+      <SnapshotList scopeId={scopeId} />
+    </>
+  );
 }

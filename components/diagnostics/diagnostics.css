@@ -1312,3 +1312,48 @@
   margin-top: var(--space-1);
   font-size: var(--font-size-sm);
 }
+
+/* ==========================================================================
+   Snapshot list, gap markers, annotations and Preparation_View (tasks 21.3-21.6)
+   ========================================================================== */
+.diag-gap {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-warning-300);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-50);
+  color: var(--color-warning-800);
+}
+
+.diag-textarea {
+  width: 100%;
+  max-width: 40rem;
+  min-height: 6rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-base);
+  font-family: inherit;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
+}
+
+.diag-annotation {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.diag-annotation__text {
+  margin: var(--space-1) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diag-prepare-item {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-border-default);
+}
+
+.diag-prepare-item__people {
+  margin-top: var(--space-2);
+}
