@@ -1858,7 +1858,11 @@ async function stageSnapshot(args: {
     const resultBySourceId = new Map(output.items.map((r) => [r.sourceId, r]));
 
     // --- SnapshotWorkItem rows (R14.5: excluded items carry only a reason) ---
-    const workItemRows = normalized.workItems.map((item) => {
+    // Stage only the Work_Items the engine evaluated (R8.11): supplementary
+    // candidates that were never Iteration_Members are not part of the Snapshot,
+    // so the staged count equals Completeness `items_total` (R27.1b).
+    const stagedItems = normalized.workItems.filter((item) => resultBySourceId.has(item.sourceId));
+    const workItemRows = stagedItems.map((item) => {
       const result = resultBySourceId.get(item.sourceId);
       const reasonCode = result?.reasonCode ?? null;
       // People are stripped from staged evidence (R26.6): persist the WorkItem
@@ -1880,7 +1884,7 @@ async function stageSnapshot(args: {
 
     // --- SnapshotFlowEvent rows (R26.6: actor stripped, column left null) ----
     const seqByItem = new Map<string, number>();
-    const flowEventRows = normalized.flowEvents.map((event) => {
+    const flowEventRows = normalized.flowEvents.filter((event) => resultBySourceId.has(event.workItemId)).map((event) => {
       const seq = seqByItem.get(event.workItemId) ?? 0;
       seqByItem.set(event.workItemId, seq + 1);
       const { actor: _actor, ...eventWithoutActor } = event;
