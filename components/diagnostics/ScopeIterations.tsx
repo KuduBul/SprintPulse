@@ -51,6 +51,8 @@ import { useApi } from '@/lib/hooks/useApi';
 import type { IterationSummary } from '@/lib/diagnostics/core/types';
 import type { RefreshResult } from '@/lib/services';
 import { errorText } from '@/components/diagnostics/errorText';
+import { Breadcrumbs, boardCrumbs } from '@/components/diagnostics/Breadcrumbs';
+import { useBoardContext } from '@/components/diagnostics/useBoardContext';
 
 export interface ScopeIterationsProps {
   scopeId: string;
@@ -87,6 +89,7 @@ function asOfToIso(local: string): string | undefined {
 export function ScopeIterations({ scopeId }: ScopeIterationsProps) {
   const router = useRouter();
   const { get, post } = useApi();
+  const board = useBoardContext(scopeId);
 
   const [iterations, setIterations] = useState<IterationSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -166,8 +169,12 @@ export function ScopeIterations({ scopeId }: ScopeIterationsProps) {
     setBusyKey(null);
   }
 
+  const trail = boardCrumbs(scopeId, board).map((c, i, all) =>
+    i === all.length - 1 ? { label: c.label } : c,
+  );
   return (
     <>
+      <Breadcrumbs items={trail} />
       <section className="diag-section" aria-labelledby="diag-scope-page-heading">
         <div className="diag-section__header-row">
           <h2 id="diag-scope-page-heading" className="diag-section__heading">
@@ -245,9 +252,21 @@ export function ScopeIterations({ scopeId }: ScopeIterationsProps) {
             <p role="alert" className="diag-alert diag-alert--error">
               {error}
             </p>
-            <button type="button" className="diag-btn" onClick={fetchIterations}>
-              Retry
-            </button>
+            <div className="diag-next-steps">
+              <button type="button" className="diag-btn" onClick={fetchIterations}>
+                Retry
+              </button>
+              <Link
+                href={
+                  board.connectionId
+                    ? `/admin/diagnostics/connections/${board.connectionId}`
+                    : '/admin/diagnostics/connections'
+                }
+                className="diag-btn"
+              >
+                {board.connectionId ? 'Back to connection' : 'Back to connections'}
+              </Link>
+            </div>
           </div>
         ) : iterations.length === 0 ? (
           <p className="diag-section__body">

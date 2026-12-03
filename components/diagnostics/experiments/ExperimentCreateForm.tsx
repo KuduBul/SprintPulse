@@ -84,9 +84,16 @@ export function ExperimentCreateForm() {
       {loading ? (
         <p className="diag-section__body">Loading boards…</p>
       ) : loadError ? (
-        <p role="alert" className="diag-alert diag-alert--error">
-          {loadError}
-        </p>
+        <>
+          <p role="alert" className="diag-alert diag-alert--error">
+            {loadError}
+          </p>
+          <div className="diag-next-steps">
+            <Link href="/admin/diagnostics/experiments" className="diag-btn">
+              Back to experiments
+            </Link>
+          </div>
+        </>
       ) : (
         <form className="diag-form" onSubmit={onSubmit} noValidate>
           <div className="diag-field">

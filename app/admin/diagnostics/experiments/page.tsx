@@ -8,10 +8,16 @@
 import { notFound } from 'next/navigation';
 import { ExperimentList } from '@/components/diagnostics/experiments/ExperimentList';
 import { isExperimentsEnabled } from '@/lib/diagnostics/flag';
+import { Breadcrumbs, DIAGNOSTICS_HOME } from '@/components/diagnostics/Breadcrumbs';
 
 export const dynamic = 'force-dynamic';
 
 export default function DiagnosticsExperimentsPage() {
   if (!isExperimentsEnabled()) notFound();
-  return <ExperimentList />;
+  return (
+    <>
+      <Breadcrumbs items={[DIAGNOSTICS_HOME, { label: 'Experiments' }]} />
+      <ExperimentList />
+    </>
+  );
 }

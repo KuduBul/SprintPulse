@@ -91,9 +91,14 @@ export function CoveragePanel({ experimentId }: CoveragePanelProps) {
         <p role="alert" className="diag-alert diag-alert--error">
           {error ?? 'The coverage could not be loaded.'}
         </p>
-        <button type="button" className="diag-btn" onClick={() => void load()}>
-          Retry
-        </button>
+        <div className="diag-next-steps">
+          <button type="button" className="diag-btn" onClick={() => void load()}>
+            Retry
+          </button>
+          <Link href={`/admin/diagnostics/experiments/${experimentId}`} className="diag-btn">
+            Back to experiment
+          </Link>
+        </div>
       </section>
     );
   }

@@ -59,6 +59,8 @@ import { CalendarEditor } from './mapping/CalendarEditor';
 import { ThresholdsEditor } from './mapping/ThresholdsEditor';
 import type { ResolvedThresholdView } from './mapping/mappingModel';
 import { errorText } from '@/components/diagnostics/errorText';
+import { Breadcrumbs, boardCrumbs, withCurrent } from '@/components/diagnostics/Breadcrumbs';
+import { useBoardContext } from '@/components/diagnostics/useBoardContext';
 
 export interface MappingProposalViewProps {
   scopeId: string;
@@ -156,7 +158,18 @@ function pathText(path: (string | number)[]): string {
   return trimmed.join('.');
 }
 
+/** Adds the breadcrumb trail above the mapping editor. */
 export function MappingProposalView({ scopeId }: MappingProposalViewProps) {
+  const board = useBoardContext(scopeId);
+  return (
+    <>
+      <Breadcrumbs items={withCurrent(boardCrumbs(scopeId, board), 'Mapping')} />
+      <MappingEditorBody scopeId={scopeId} />
+    </>
+  );
+}
+
+function MappingEditorBody({ scopeId }: MappingProposalViewProps) {
   const { get, post } = useApi();
 
   const [proposal, setProposal] = useState<MappingProposal | null>(null);

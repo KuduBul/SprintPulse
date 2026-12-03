@@ -122,6 +122,10 @@ export interface JobProgressDTO {
   cancelRequested: boolean;
   /** Published Snapshot id once the job completed; null before then. */
   snapshotId: string | null;
+  /** Board (Connection_Scope) the job belongs to; lets the UI link back and re-pull. */
+  connectionScopeId: string;
+  /** Sprint (iteration) the job extracts; lets the UI re-pull the same Sprint. */
+  iterationId: string;
 }
 
 /** Result of a cron sweep (one step per eligible job). Counts only. */
@@ -763,6 +767,8 @@ function toProgressDTO(job: ExtractionJob, requestCounts: RequestCountSummary): 
     requestCounts,
     cancelRequested: job.cancelRequestedAt !== null,
     snapshotId: job.snapshotId ?? null,
+    connectionScopeId: job.connectionScopeId,
+    iterationId: job.iterationId,
   };
 }
 

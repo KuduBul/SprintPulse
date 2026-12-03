@@ -37,6 +37,7 @@ import {
   type OAuthResultCode,
 } from './oauthResults';
 import { errorText } from '@/components/diagnostics/errorText';
+import { Breadcrumbs, DIAGNOSTICS_HOME } from '@/components/diagnostics/Breadcrumbs';
 
 export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthResultCode | null }) {
   const { get, post, del } = useApi();
@@ -134,6 +135,8 @@ export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthRes
   }
 
   return (
+    <>
+    <Breadcrumbs items={[DIAGNOSTICS_HOME, { label: 'Connections' }]} />
     <section className="diag-section" aria-labelledby="diag-connections-heading">
       <div className="diag-section__header-row">
         <h2 id="diag-connections-heading" className="diag-section__heading">
@@ -193,9 +196,14 @@ export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthRes
           <p role="alert" className="diag-alert diag-alert--error">
             {error}
           </p>
-          <button type="button" className="diag-btn" onClick={fetchConnections}>
-            Retry
-          </button>
+          <div className="diag-next-steps">
+            <button type="button" className="diag-btn" onClick={fetchConnections}>
+              Retry
+            </button>
+            <Link href="/admin/diagnostics" className="diag-btn">
+              Back to Diagnostics home
+            </Link>
+          </div>
         </div>
       ) : connections.length === 0 ? (
         <p className="diag-section__body">
@@ -267,5 +275,6 @@ export function ConnectionsList({ oauthResult = null }: { oauthResult?: OAuthRes
         </ul>
       )}
     </section>
+    </>
   );
 }

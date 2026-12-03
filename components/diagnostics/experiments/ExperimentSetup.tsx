@@ -283,7 +283,7 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
       setBackfillError(describeApiError(res.error, 'The backfill could not be started.'));
       return;
     }
-    router.push(`/admin/diagnostics/backfills/${res.data.id}`);
+    router.push(`/admin/diagnostics/backfills/${res.data.id}?experimentId=${experimentId}`);
   }
 
   // --- Delete -------------------------------------------------------------
@@ -328,12 +328,14 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
         <p role="alert" className="diag-alert diag-alert--error">
           {loadError ?? 'This experiment could not be found.'}
         </p>
-        <button type="button" className="diag-btn" onClick={() => void load()}>
-          Retry
-        </button>{' '}
-        <Link href="/admin/diagnostics/experiments" className="diag-btn">
-          Back to experiments
-        </Link>
+        <div className="diag-next-steps">
+          <button type="button" className="diag-btn" onClick={() => void load()}>
+            Retry
+          </button>
+          <Link href="/admin/diagnostics/experiments" className="diag-btn">
+            Back to experiments
+          </Link>
+        </div>
       </section>
     );
   }
@@ -603,7 +605,7 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
             {activeRunId && (
               <>
                 {' '}
-                <Link href={`/admin/diagnostics/backfills/${activeRunId}`}>
+                <Link href={`/admin/diagnostics/backfills/${activeRunId}?experimentId=${experimentId}`}>
                   Open the running backfill
                 </Link>
               </>

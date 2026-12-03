@@ -169,10 +169,10 @@ describe('ExperimentSetup', () => {
     fireEvent.click(screen.getByLabelText(/Iteration 1 \(starts/));
     fireEvent.click(screen.getByRole('button', { name: 'Start backfill' }));
     const link = await screen.findByRole('link', { name: 'Open the running backfill' });
-    expect(link).toHaveAttribute('href', '/admin/diagnostics/backfills/run-9');
+    expect(link).toHaveAttribute('href', '/admin/diagnostics/backfills/run-9?experimentId=exp-1');
 
     api.post.mockResolvedValueOnce({ status: 201, data: { id: 'run-10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Start backfill' }));
-    await waitFor(() => expect(api.push).toHaveBeenCalledWith('/admin/diagnostics/backfills/run-10'));
+    await waitFor(() => expect(api.push).toHaveBeenCalledWith('/admin/diagnostics/backfills/run-10?experimentId=exp-1'));
   });
 });

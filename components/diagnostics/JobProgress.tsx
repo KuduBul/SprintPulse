@@ -57,23 +57,32 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useApi } from '@/lib/hooks/useApi';
-import type { JobProgressDTO } from '@/lib/services';
+import type { JobProgressDTO, RefreshResult } from '@/lib/services';
 import { errorText, jobFailureText } from '@/components/diagnostics/errorText';
+import {
+  Breadcrumbs,
+  boardCrumbs,
+  DIAGNOSTICS_HOME,
+  CONNECTIONS_CRUMB,
+} from '@/components/diagnostics/Breadcrumbs';
+import type { Crumb } from '@/components/diagnostics/Breadcrumbs';
+import { useBoardContext } from '@/components/diagnostics/useBoardContext';
 
 export interface JobProgressProps {
   jobId: string;
 }
 
 /**
- * The view model the UI reads. The service's `JobProgressDTO` does not type a
- * `snapshotId`, but the `ExtractionJob` row carries one once PUBLISH
- * `completed` the job, so we widen the DTO with an optional `snapshotId` read
- * defensively from the response body to build the snapshot link (design: on
- * completion link to `/admin/diagnostics/snapshots/{snapshotId}`). When it is
- * absent the completion panel still renders without the link.
+ * The view model the UI reads: the service DTO. `snapshotId` is set once the
+ * job published a snapshot; `connectionScopeId` and `iterationId` identify the
+ * board and Sprint so the page can link back and re-pull the same Sprint. The
+ * last two are read defensively (an older response may omit them), and the
+ * page then falls back to generic links.
  */
-type JobProgressView = JobProgressDTO & { snapshotId?: string | null };
+type JobProgressView = Omit<JobProgressDTO, 'connectionScopeId' | 'iterationId'> &
+  Partial<Pick<JobProgressDTO, 'connectionScopeId' | 'iterationId'>>;
 
 /** 250 ms between steps while queued/running (design "Browser step loop"). */
 const STEP_DELAY_MS = 250;
@@ -143,6 +152,7 @@ function secondsUntil(resumeAtIso: string | null, nowMs: number): number {
 }
 
 export function JobProgress({ jobId }: JobProgressProps) {
+  const router = useRouter();
   const { get, post } = useApi();
 
   const [progress, setProgress] = useState<JobProgressView | null>(null);
@@ -152,7 +162,11 @@ export function JobProgress({ jobId }: JobProgressProps) {
   /** Visible rate-wait countdown in whole seconds (R12.6). */
   const [waitSeconds, setWaitSeconds] = useState(0);
   const [cancelling, setCancelling] = useState(false);
-
+  /** Try again (re-pull) state: in flight flag and an error to show as text. */
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const scopeId = progress?.connectionScopeId ?? null;
+  const board = useBoardContext(scopeId);
   // --- Timer / lifecycle refs ---------------------------------------------
   /** Flipped false on unmount so late responses schedule / set nothing. */
   const aliveRef = useRef(true);
@@ -390,32 +404,93 @@ export function JobProgress({ jobId }: JobProgressProps) {
     setCancelling(false);
   }
 
+  /** Re-read the job after a failed load (the 3 s poll also keeps trying). */
+  async function onReload() {
+    const res = await get<JobProgressView>(`/api/diagnostics/jobs/${jobId}`);
+    if (!aliveRef.current) return;
+    if (res.error) {
+      setLoadError(errorText(res.error, 'Failed to load job progress'));
+      return;
+    }
+    if (res.data) {
+      applyProgress(res.data);
+      if (!isTerminal(res.data.state)) void runStepRef.current();
+    }
+  }
+  /**
+   * Try again after a failed or cancelled refresh: re-pull the same Sprint with
+   * the existing refresh endpoint, then open the new job (or the snapshot the
+   * server says already satisfies the request).
+   */
+  async function onTryAgain() {
+    if (!progress?.connectionScopeId || !progress.iterationId || retrying) return;
+    setRetrying(true);
+    setRetryError(null);
+    const res = await post<RefreshResult>(
+      `/api/diagnostics/connection-scopes/${progress.connectionScopeId}/refresh`,
+      { iterationId: progress.iterationId, repull: true },
+    );
+    if (!aliveRef.current) return;
+    if (res.error) {
+      setRetryError(`Could not start a new refresh: ${errorText(res.error, 'unknown error')}`);
+      setRetrying(false);
+      return;
+    }
+    const result = res.data;
+    if (result && 'jobId' in result) {
+      router.push(`/admin/diagnostics/jobs/${result.jobId}`);
+      return;
+    }
+    if (result && 'snapshotId' in result) {
+      router.push(`/admin/diagnostics/snapshots/${result.snapshotId}`);
+      return;
+    }
+    setRetryError('Could not start a new refresh: the server returned no job.');
+    setRetrying(false);
+  }
   // --- Render --------------------------------------------------------------
+  const trail: Crumb[] = [
+    ...(scopeId ? boardCrumbs(scopeId, board) : [DIAGNOSTICS_HOME, CONNECTIONS_CRUMB]),
+    { label: 'Refresh progress' },
+  ];
   if (loadError && !progress) {
     return (
-      <section className="diag-section" aria-labelledby="diag-job-heading">
-        <h2 id="diag-job-heading" className="diag-section__heading">
-          Refresh progress
-        </h2>
-        <p role="alert" className="diag-alert diag-alert--error">
-          {loadError}
-        </p>
-      </section>
+      <>
+        <Breadcrumbs items={trail} />
+        <section className="diag-section" aria-labelledby="diag-job-heading">
+          <h2 id="diag-job-heading" className="diag-section__heading">
+            Refresh progress
+          </h2>
+          <p role="alert" className="diag-alert diag-alert--error">
+            {loadError}
+          </p>
+          <div className="diag-next-steps">
+            <button type="button" className="diag-btn" onClick={() => void onReload()}>
+              Retry
+            </button>
+            <Link href="/admin/diagnostics/connections" className="diag-btn">
+              Back to connections
+            </Link>
+          </div>
+        </section>
+      </>
     );
   }
-
   if (!progress) {
     return (
-      <section className="diag-section" aria-labelledby="diag-job-heading">
-        <h2 id="diag-job-heading" className="diag-section__heading">
-          Refresh progress
-        </h2>
-        <p className="diag-section__body">Loading job progress…</p>
-        {/* Polite live region present from first paint so updates are read. */}
-        <p className="diag-sr-live" role="status" aria-live="polite">
-          {announcement}
-        </p>
-      </section>
+      <>
+        <Breadcrumbs items={trail} />
+        <section className="diag-section" aria-labelledby="diag-job-heading">
+          <h2 id="diag-job-heading" className="diag-section__heading">
+            Refresh progress
+          </h2>
+          <p className="diag-section__body">Loading job progress…</p>
+          {/* Polite live region present from first paint so updates are read. */}
+          <p className="diag-sr-live" role="status" aria-live="polite">
+            {announcement}
+          </p>
+        </section>
+      </>
     );
   }
 
@@ -423,13 +498,50 @@ export function JobProgress({ jobId }: JobProgressProps) {
   const waiting = isWaiting(progress.state);
   const failed = progress.state === 'failed';
   const completed = progress.state === 'completed';
+  const cancelled = progress.state === 'cancelled';
+  const boardHref = progress.connectionScopeId
+    ? (`/admin/diagnostics/scopes/${progress.connectionScopeId}` as const)
+    : null;
+  const canTryAgain = Boolean(progress.connectionScopeId && progress.iterationId);
   const counts = progress.requestCounts;
   const endpointRows = counts
     ? Object.entries(counts.byEndpoint).sort(([a], [b]) => a.localeCompare(b))
     : [];
 
+  /** Shared next steps for a failed or cancelled job. */
+  const nextSteps = (
+    <>
+      <div className="diag-next-steps">
+        {canTryAgain && (
+          <button
+            type="button"
+            className="diag-btn diag-btn--primary"
+            onClick={() => void onTryAgain()}
+            disabled={retrying}
+          >
+            {retrying ? 'Starting a new refresh…' : 'Try again'}
+          </button>
+        )}
+        {boardHref ? (
+          <Link href={boardHref} className="diag-btn">
+            Back to board
+          </Link>
+        ) : (
+          <Link href="/admin/diagnostics/connections" className="diag-btn">
+            Back to connections
+          </Link>
+        )}
+      </div>
+      {retryError && (
+        <p role="alert" className="diag-alert diag-alert--error">
+          {retryError}
+        </p>
+      )}
+    </>
+  );
   return (
     <>
+      <Breadcrumbs items={trail} />
       {/* Polite live region: phase changes + final state (R29.9). */}
       <p className="diag-sr-live" role="status" aria-live="polite">
         {announcement}
@@ -494,6 +606,12 @@ export function JobProgress({ jobId }: JobProgressProps) {
           </div>
         </dl>
 
+        {loadError && !terminal && (
+          <p role="status" className="diag-alert diag-alert--warning">
+            The latest update could not be loaded. This page keeps trying
+            automatically.
+          </p>
+        )}
         {/* Rate-wait countdown (R12.6). role="status" so it is announced. */}
         {waiting && (
           <p
@@ -539,6 +657,20 @@ export function JobProgress({ jobId }: JobProgressProps) {
           <p className="diag-section__body">
             Previously published snapshots for this scope stay available.
           </p>
+          {nextSteps}
+        </section>
+      )}
+      {/* Cancelled: nothing was published; offer the same next steps. */}
+      {cancelled && (
+        <section className="diag-section" aria-labelledby="diag-job-cancelled-heading">
+          <h2 id="diag-job-cancelled-heading" className="diag-section__heading">
+            This refresh was cancelled
+          </h2>
+          <p className="diag-section__body">
+            No snapshot was published. Previously published snapshots for this
+            scope stay available.
+          </p>
+          {nextSteps}
         </section>
       )}
 
@@ -556,12 +688,29 @@ export function JobProgress({ jobId }: JobProgressProps) {
               >
                 View snapshot
               </Link>
+              {boardHref && (
+                <>
+                  {' '}
+                  <Link href={boardHref} className="diag-btn">
+                    Back to board
+                  </Link>
+                </>
+              )}
             </p>
           ) : (
-            <p className="diag-section__body">
-              The snapshot is being finalised. Refresh the page in a moment to
-              open it.
-            </p>
+            <>
+              <p className="diag-section__body">
+                The snapshot is being finalised. Refresh the page in a moment to
+                open it.
+              </p>
+              {boardHref && (
+                <p className="diag-section__cta">
+                  <Link href={boardHref} className="diag-btn">
+                    Back to board
+                  </Link>
+                </p>
+              )}
+            </>
           )}
         </section>
       )}

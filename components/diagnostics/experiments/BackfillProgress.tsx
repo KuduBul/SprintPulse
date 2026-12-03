@@ -24,12 +24,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
+import { Breadcrumbs, DIAGNOSTICS_HOME, EXPERIMENTS_CRUMB } from '@/components/diagnostics/Breadcrumbs';
+import type { Crumb } from '@/components/diagnostics/Breadcrumbs';
 import type { IterationSummary } from '@/lib/diagnostics/core/types';
 import type { BackfillDTO } from '@/lib/services';
 import type { BackfillEntry } from '@/lib/diagnostics/core/backfillPlan';
 
 export interface BackfillProgressProps {
   backfillId: string;
+  /** Experiment the run was started from (query string); null when unknown. */
+  experimentId?: string | null;
 }
 
 /** 250 ms between steps, matching the single-job step loop. */
@@ -76,7 +80,43 @@ function secondsUntil(iso: string | null, nowMs: number): number {
   return Number.isNaN(ms) ? 0 : Math.max(0, Math.ceil((ms - nowMs) / 1000));
 }
 
-export function BackfillProgress({ backfillId }: BackfillProgressProps) {
+/** Links offered once a run has stopped, or when it cannot be loaded. */
+function BackfillNextSteps({
+  experimentId,
+  scopeId,
+}: {
+  experimentId: string | null;
+  scopeId: string | null;
+}) {
+  return (
+    <div className="diag-next-steps">
+      {experimentId ? (
+        <Link href={`/admin/diagnostics/experiments/${experimentId}`} className="diag-btn diag-btn--primary">
+          Back to experiment
+        </Link>
+      ) : (
+        <Link href="/admin/diagnostics/experiments" className="diag-btn diag-btn--primary">
+          Back to experiments
+        </Link>
+      )}
+      {scopeId && (
+        <Link href={`/admin/diagnostics/scopes/${scopeId}`} className="diag-btn">
+          Back to board
+        </Link>
+      )}
+    </div>
+  );
+}
+
+export function BackfillProgress({ backfillId, experimentId = null }: BackfillProgressProps) {
+  const trail: Crumb[] = [
+    DIAGNOSTICS_HOME,
+    EXPERIMENTS_CRUMB,
+    ...(experimentId
+      ? [{ label: 'Experiment', href: `/admin/diagnostics/experiments/${experimentId}` } as Crumb]
+      : []),
+    { label: 'Backfill' },
+  ];
   const { get, post } = useApi();
 
   const [run, setRun] = useState<BackfillDTO | null>(null);
@@ -255,27 +295,34 @@ export function BackfillProgress({ backfillId }: BackfillProgressProps) {
   // --- Render --------------------------------------------------------------
   if (loadError && !run) {
     return (
-      <section className="diag-section" aria-labelledby="diag-backfill-heading">
-        <h2 id="diag-backfill-heading" className="diag-section__heading">
-          Backfill
-        </h2>
-        <p role="alert" className="diag-alert diag-alert--error">
-          {loadError}
-        </p>
-      </section>
+      <>
+        <Breadcrumbs items={trail} />
+        <section className="diag-section" aria-labelledby="diag-backfill-heading">
+          <h2 id="diag-backfill-heading" className="diag-section__heading">
+            Backfill
+          </h2>
+          <p role="alert" className="diag-alert diag-alert--error">
+            {loadError}
+          </p>
+          <BackfillNextSteps experimentId={experimentId} scopeId={null} />
+        </section>
+      </>
     );
   }
   if (!run) {
     return (
-      <section className="diag-section" aria-labelledby="diag-backfill-heading">
-        <h2 id="diag-backfill-heading" className="diag-section__heading">
-          Backfill
-        </h2>
-        <p className="diag-section__body">Loading the backfill…</p>
-        <p className="diag-sr-live" role="status" aria-live="polite">
-          {announcement}
-        </p>
-      </section>
+      <>
+        <Breadcrumbs items={trail} />
+        <section className="diag-section" aria-labelledby="diag-backfill-heading">
+          <h2 id="diag-backfill-heading" className="diag-section__heading">
+            Backfill
+          </h2>
+          <p className="diag-section__body">Loading the backfill…</p>
+          <p className="diag-sr-live" role="status" aria-live="polite">
+            {announcement}
+          </p>
+        </section>
+      </>
     );
   }
 
@@ -286,6 +333,7 @@ export function BackfillProgress({ backfillId }: BackfillProgressProps) {
 
   return (
     <>
+      <Breadcrumbs items={trail} />
       <p className="diag-sr-live" role="status" aria-live="polite">
         {announcement}
       </p>
@@ -372,6 +420,9 @@ export function BackfillProgress({ backfillId }: BackfillProgressProps) {
           <p role="alert" className="diag-alert diag-alert--warning">
             {stepError}
           </p>
+        )}
+        {!active && (
+          <BackfillNextSteps experimentId={experimentId} scopeId={run.connectionScopeId} />
         )}
       </section>
 

@@ -59,9 +59,14 @@ export function ExperimentList() {
           <p role="alert" className="diag-alert diag-alert--error">
             {error}
           </p>
-          <button type="button" className="diag-btn" onClick={() => void load()}>
-            Retry
-          </button>
+          <div className="diag-next-steps">
+            <button type="button" className="diag-btn" onClick={() => void load()}>
+              Retry
+            </button>
+            <Link href="/admin/diagnostics" className="diag-btn">
+              Back to Diagnostics home
+            </Link>
+          </div>
         </div>
       ) : experiments.length === 0 ? (
         <p className="diag-section__body">

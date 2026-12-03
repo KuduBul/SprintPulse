@@ -78,6 +78,9 @@ import type {
   Tri,
 } from '@/lib/diagnostics/core/types';
 import { errorText } from '@/components/diagnostics/errorText';
+import { Breadcrumbs, boardCrumbs, DIAGNOSTICS_HOME, CONNECTIONS_CRUMB } from '@/components/diagnostics/Breadcrumbs';
+import type { Crumb } from '@/components/diagnostics/Breadcrumbs';
+import { useBoardContext } from '@/components/diagnostics/useBoardContext';
 
 // ---------------------------------------------------------------------------
 // Response shape — the GET route returns the raw Prisma row (people omitted).
@@ -770,30 +773,47 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
     load();
   }, [load]);
 
+  const scopeId = snapshot?.connectionScopeId ?? null;
+  const board = useBoardContext(scopeId);
+  const trail: Crumb[] = scopeId
+    ? [...boardCrumbs(scopeId, board), { label: snapshot?.iteration?.name || 'Snapshot' }]
+    : [DIAGNOSTICS_HOME, CONNECTIONS_CRUMB, { label: 'Snapshot' }];
+
   if (loading) {
     return (
-      <section className="diag-section" aria-labelledby="diag-snap-heading">
-        <h2 id="diag-snap-heading" className="diag-section__heading">
-          Snapshot
-        </h2>
-        <p className="diag-section__body">Loading the snapshot…</p>
-      </section>
+      <>
+        <Breadcrumbs items={trail} />
+        <section className="diag-section" aria-labelledby="diag-snap-heading">
+          <h2 id="diag-snap-heading" className="diag-section__heading">
+            Snapshot
+          </h2>
+          <p className="diag-section__body">Loading the snapshot…</p>
+        </section>
+      </>
     );
   }
 
   if (error || !snapshot) {
     return (
-      <section className="diag-section" aria-labelledby="diag-snap-heading">
-        <h2 id="diag-snap-heading" className="diag-section__heading">
-          Snapshot
-        </h2>
-        <p role="alert" className="diag-alert diag-alert--error">
-          {error || 'This snapshot could not be found.'}
-        </p>
-        <button type="button" className="diag-btn" onClick={load}>
-          Retry
-        </button>
-      </section>
+      <>
+        <Breadcrumbs items={trail} />
+        <section className="diag-section" aria-labelledby="diag-snap-heading">
+          <h2 id="diag-snap-heading" className="diag-section__heading">
+            Snapshot
+          </h2>
+          <p role="alert" className="diag-alert diag-alert--error">
+            {error || 'This snapshot could not be found.'}
+          </p>
+          <div className="diag-next-steps">
+            <button type="button" className="diag-btn" onClick={load}>
+              Retry
+            </button>
+            <Link href="/admin/diagnostics/connections" className="diag-btn">
+              Back to connections
+            </Link>
+          </div>
+        </section>
+      </>
     );
   }
 
@@ -931,6 +951,7 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
 
   return (
     <>
+      <Breadcrumbs items={trail} />
       {/* ---- Snapshot header ------------------------------------------- */}
       <section className="diag-section" aria-labelledby="diag-snap-heading">
         <div className="diag-section__header-row">
@@ -957,6 +978,17 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
           <Link href={`/admin/diagnostics/snapshots/${snapshot.id}/prepare`} className="diag-btn">
             Open preparation view
           </Link>
+          {snapshot.connectionScopeId && (
+            <>
+              {' '}
+              <Link
+                href={`/admin/diagnostics/scopes/${snapshot.connectionScopeId}`}
+                className="diag-btn"
+              >
+                Back to board
+              </Link>
+            </>
+          )}
         </p>
 
         {/* Rebuild under the current definitions (flow-experiment-support R14.4). */}

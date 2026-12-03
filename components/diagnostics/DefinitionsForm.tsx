@@ -23,6 +23,8 @@ import { PHRASES } from '@/components/diagnostics/experiments/phrases';
 import { useApi } from '@/lib/hooks/useApi';
 import { DEFINITION_KEYS, type DefinitionStatus, type Definitions } from '@/lib/diagnostics/definitions';
 import { errorText } from '@/components/diagnostics/errorText';
+import { Breadcrumbs, boardCrumbs, withCurrent } from '@/components/diagnostics/Breadcrumbs';
+import { useBoardContext } from '@/components/diagnostics/useBoardContext';
 
 export interface DefinitionsFormProps {
   scopeId: string;
@@ -165,7 +167,18 @@ function toDefinitions(d: Draft): Record<string, unknown> {
 
 const pathKey = (path: readonly (string | number)[]): string => path.join('.');
 
+/** Adds the breadcrumb trail above the definitions form. */
 export function DefinitionsForm({ scopeId }: DefinitionsFormProps) {
+  const board = useBoardContext(scopeId);
+  return (
+    <>
+      <Breadcrumbs items={withCurrent(boardCrumbs(scopeId, board), 'Definitions')} />
+      <DefinitionsFormBody scopeId={scopeId} />
+    </>
+  );
+}
+
+function DefinitionsFormBody({ scopeId }: DefinitionsFormProps) {
   const { get, request } = useApi();
   const [loaded, setLoaded] = useState<DefinitionsResponse | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -268,6 +281,9 @@ export function DefinitionsForm({ scopeId }: DefinitionsFormProps) {
           </button>
           <Link href={`/admin/diagnostics/scopes/${scopeId}/mapping`} className="diag-btn">
             Go to mapping
+          </Link>
+          <Link href={`/admin/diagnostics/scopes/${scopeId}`} className="diag-btn">
+            Back to board
           </Link>
         </div>
       </section>

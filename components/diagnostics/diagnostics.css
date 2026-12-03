@@ -1360,3 +1360,38 @@
 .diag-prepare-item__people {
   margin-top: var(--space-2);
 }
+
+/* Breadcrumbs and "next step" links (navigation never dead-ends). */
+.diag-breadcrumbs {
+  margin-bottom: var(--space-4);
+  font-size: 0.875rem;
+}
+.diag-breadcrumbs__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diag-breadcrumbs__item + .diag-breadcrumbs__item::before {
+  content: '›';
+  content: '›' / '';
+  margin-right: var(--space-2);
+  color: var(--color-text-secondary);
+}
+.diag-breadcrumbs__item [aria-current='page'] {
+  font-weight: 600;
+}
+.diag-breadcrumbs__link:focus-visible {
+  outline: 2px solid var(--color-primary-700);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.diag-next-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}

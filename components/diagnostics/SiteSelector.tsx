@@ -13,7 +13,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApi } from '@/lib/hooks/useApi';
 import type { ConnectionDTO } from '@/lib/services';
+import Link from 'next/link';
 import { OAUTH_START_PATH } from './oauthResults';
+import { Breadcrumbs, DIAGNOSTICS_HOME, CONNECTIONS_CRUMB } from './Breadcrumbs';
 
 interface PendingSite {
   id: string;
@@ -82,6 +84,8 @@ export function SiteSelector({ pendingId }: { pendingId: string | null }) {
   }
 
   return (
+    <>
+    <Breadcrumbs items={[DIAGNOSTICS_HOME, CONNECTIONS_CRUMB, { label: 'Choose a site' }]} />
     <section className="diag-section" aria-labelledby="diag-select-site-heading">
       <h2 id="diag-select-site-heading" className="diag-section__heading">
         Choose a Jira site
@@ -99,9 +103,14 @@ export function SiteSelector({ pendingId }: { pendingId: string | null }) {
       {message && !loading && !failed && <p className="diag-section__body">{message}</p>}
 
       {failed && (
-        <a href={OAUTH_START_PATH} className="diag-btn diag-btn--primary">
-          Start again
-        </a>
+        <div className="diag-next-steps">
+          <a href={OAUTH_START_PATH} className="diag-btn diag-btn--primary">
+            Start again
+          </a>
+          <Link href="/admin/diagnostics/connections" className="diag-btn">
+            Back to connections
+          </Link>
+        </div>
       )}
 
       {!loading && !failed && sites.length > 0 && (
@@ -139,6 +148,14 @@ export function SiteSelector({ pendingId }: { pendingId: string | null }) {
           </button>
         </form>
       )}
+      {!failed && (
+        <p className="diag-section__cta">
+          <Link href="/admin/diagnostics/connections" className="diag-btn">
+            Cancel and go back to connections
+          </Link>
+        </p>
+      )}
     </section>
+    </>
   );
 }

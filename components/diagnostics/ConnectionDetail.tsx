@@ -35,6 +35,7 @@ import { CapabilityTable } from './CapabilityTable';
 import { HealthPanel } from './HealthPanel';
 import { ScopeLinkForm } from './ScopeLinkForm';
 import { errorText } from '@/components/diagnostics/errorText';
+import { Breadcrumbs, DIAGNOSTICS_HOME, CONNECTIONS_CRUMB } from '@/components/diagnostics/Breadcrumbs';
 
 export interface ConnectionDetailProps {
   connectionId: string;
@@ -123,24 +124,39 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
     }
   }
 
+  const trail = [
+    DIAGNOSTICS_HOME,
+    CONNECTIONS_CRUMB,
+    { label: connection ? connection.siteName || connection.siteUrl : 'Connection' },
+  ];
   if (loading) {
     return (
-      <section className="diag-section" aria-label="Loading connection">
-        <p className="diag-section__body">Loading connection…</p>
-      </section>
+      <>
+        <Breadcrumbs items={trail} />
+        <section className="diag-section" aria-label="Loading connection">
+          <p className="diag-section__body">Loading connection…</p>
+        </section>
+      </>
     );
   }
-
   if (error || !connection) {
     return (
-      <section className="diag-section" aria-label="Connection error">
-        <p role="alert" className="diag-alert diag-alert--error">
-          {error ?? 'Connection not found.'}
-        </p>
-        <Link href="/admin/diagnostics/connections" className="diag-btn">
-          Back to connections
-        </Link>
-      </section>
+      <>
+        <Breadcrumbs items={trail} />
+        <section className="diag-section" aria-label="Connection error">
+          <p role="alert" className="diag-alert diag-alert--error">
+            {error ?? 'Connection not found.'}
+          </p>
+          <div className="diag-next-steps">
+            <button type="button" className="diag-btn" onClick={fetchConnection}>
+              Retry
+            </button>
+            <Link href="/admin/diagnostics/connections" className="diag-btn">
+              Back to connections
+            </Link>
+          </div>
+        </section>
+      </>
     );
   }
 
@@ -148,6 +164,7 @@ export function ConnectionDetail({ connectionId }: ConnectionDetailProps) {
 
   return (
     <>
+      <Breadcrumbs items={trail} />
       <section className="diag-section" aria-labelledby="diag-detail-heading">
         <div className="diag-section__header-row">
           <h2 id="diag-detail-heading" className="diag-section__heading">

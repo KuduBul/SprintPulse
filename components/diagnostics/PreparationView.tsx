@@ -15,6 +15,9 @@ import Link from 'next/link';
 import { useApi } from '@/lib/hooks/useApi';
 import type { ItemDetailDTO } from '@/lib/services';
 import { errorText } from '@/components/diagnostics/errorText';
+import { Breadcrumbs, boardCrumbs, DIAGNOSTICS_HOME, CONNECTIONS_CRUMB } from '@/components/diagnostics/Breadcrumbs';
+import type { Crumb } from '@/components/diagnostics/Breadcrumbs';
+import { useBoardContext } from '@/components/diagnostics/useBoardContext';
 
 interface PrepareWorkItem {
   sourceId: string;
@@ -23,6 +26,7 @@ interface PrepareWorkItem {
 
 interface PrepareSnapshot {
   id: string;
+  connectionScopeId?: string;
   iteration?: { name?: string };
   workItems: PrepareWorkItem[];
 }
@@ -141,7 +145,20 @@ export function PreparationView({ snapshotId }: PreparationViewProps) {
     load();
   }, [load]);
 
+  const scopeId = snapshot?.connectionScopeId ?? null;
+  const board = useBoardContext(scopeId);
+  const snapshotCrumb = {
+    label: snapshot?.iteration?.name || 'Snapshot',
+    href: `/admin/diagnostics/snapshots/${snapshotId}`,
+  } as const;
+  const trail: Crumb[] = [
+    ...(scopeId ? boardCrumbs(scopeId, board) : [DIAGNOSTICS_HOME, CONNECTIONS_CRUMB]),
+    snapshotCrumb,
+    { label: 'Preparation view' },
+  ];
   return (
+    <>
+    <Breadcrumbs items={trail} />
     <section className="diag-section" aria-labelledby="diag-prepare-heading">
       <div className="diag-section__header-row">
         <h2 id="diag-prepare-heading" className="diag-section__heading">
@@ -162,9 +179,14 @@ export function PreparationView({ snapshotId }: PreparationViewProps) {
           <p role="alert" className="diag-alert diag-alert--error">
             {error ?? 'This snapshot could not be found.'}
           </p>
-          <button type="button" className="diag-btn" onClick={load}>
-            Retry
-          </button>
+          <div className="diag-next-steps">
+            <button type="button" className="diag-btn" onClick={load}>
+              Retry
+            </button>
+            <Link href={`/admin/diagnostics/snapshots/${snapshotId}`} className="diag-btn">
+              Back to snapshot
+            </Link>
+          </div>
         </div>
       ) : snapshot.workItems.length === 0 ? (
         <p className="diag-section__body">This snapshot has no work items.</p>
@@ -176,5 +198,6 @@ export function PreparationView({ snapshotId }: PreparationViewProps) {
         </ul>
       )}
     </section>
+    </>
   );
 }
