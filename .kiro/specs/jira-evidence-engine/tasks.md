@@ -668,7 +668,7 @@ Dependency: the separate `daily-purge-cron-fix` spec (the `CRON_SECRET`-authoris
     - Keyboard expand/collapse, focus visibility class, live region announcements, labels present as text
     - _Requirements: 29.9_
 
-- [ ] 30. Final checkpoint
+- [x] 30. Final checkpoint
   - Run `npx tsc --noEmit`, `npm test`, `npm run build` and `npm run test:smoke` (dev DB via `.env.local`); confirm the existing suite passes with the flag off. Ensure all tests pass, ask the user if questions arise. Manual WCAG review with assistive technologies is still needed; automated tests cannot fully validate it.
 
 ## Notes
