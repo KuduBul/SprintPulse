@@ -228,8 +228,10 @@ function TicketCell({ row, snapshot }: { row: SignalRow; snapshot: SnapshotState
             <Link
               href={`${snapshotBase}#item-${encodeURIComponent(ref.sourceId)}` as Route}
               className="diag-cmp__link"
+              target="_blank"
+              rel="noopener noreferrer"
             >
-              Timeline<span className="sr-only"> for {key}</span>
+              Timeline<span className="sr-only"> for {key} (opens in a new tab)</span>
             </Link>
           </li>
           {measureId !== null && summary.measures.has(measureId) && (
@@ -237,14 +239,21 @@ function TicketCell({ row, snapshot }: { row: SignalRow; snapshot: SnapshotState
               <Link
                 href={`${snapshotBase}#measure-${encodeURIComponent(measureId)}` as Route}
                 className="diag-cmp__link"
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                Measure<span className="sr-only"> for {key}</span>
+                Measure<span className="sr-only"> for {key} (opens in a new tab)</span>
               </Link>
             </li>
           )}
           <li>
-            <Link href={`${snapshotBase}/prepare` as Route} className="diag-cmp__link">
-              Prepare<span className="sr-only"> for {key}</span>
+            <Link
+              href={`${snapshotBase}/prepare` as Route}
+              className="diag-cmp__link"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Prepare<span className="sr-only"> for {key} (opens in a new tab)</span>
             </Link>
           </li>
         </ul>

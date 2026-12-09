@@ -374,15 +374,21 @@ describe('drill-down links', () => {
     expect(jira).toHaveAttribute('href', 'https://example.atlassian.net/browse/TST-1');
     expect(jira).toHaveAttribute('target', '_blank');
     expect(jira).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(within(table).getByRole('link', { name: 'Timeline for TST-1' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: 'Timeline for TST-1 (opens in a new tab)' })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b#item-10001',
     );
-    expect(within(table).getByRole('link', { name: 'Measure for TST-1' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: 'Measure for TST-1 (opens in a new tab)' })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b#measure-carry_over_rate',
     );
-    expect(within(table).getByRole('link', { name: 'Prepare for TST-1' })).toHaveAttribute(
+    // drill-down links open in a new tab so the signals tab (and its file) stays put
+    for (const name of ['Timeline', 'Measure', 'Prepare']) {
+      const link = within(table).getByRole('link', { name: `${name} for TST-1 (opens in a new tab)` });
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+    expect(within(table).getByRole('link', { name: 'Prepare for TST-1 (opens in a new tab)' })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b/prepare',
     );
@@ -397,13 +403,13 @@ describe('drill-down links', () => {
       signalRow('TST-1', 'Work split or cloning'), // no mapped measure
     ]);
     const stalled = await screen.findByRole('table', { name: /Stalled in status/ });
-    expect(within(stalled).getByRole('link', { name: 'Measure for TST-1' })).toHaveAttribute(
+    expect(within(stalled).getByRole('link', { name: 'Measure for TST-1 (opens in a new tab)' })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b#measure-status_age',
     );
     const unstarted = screen.getByRole('table', { name: /Unstarted work/ });
     expect(within(unstarted).queryByRole('link', { name: /Measure for/ })).toBeNull();
-    expect(within(unstarted).getByRole('link', { name: 'Timeline for TST-2' })).toBeInTheDocument();
+    expect(within(unstarted).getByRole('link', { name: 'Timeline for TST-2 (opens in a new tab)' })).toBeInTheDocument();
     const split = screen.getByRole('table', { name: /Work split or cloning/ });
     expect(within(split).queryByRole('link', { name: /Measure for/ })).toBeNull();
   });
