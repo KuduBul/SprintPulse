@@ -34,7 +34,7 @@ describe('DefinitionsForm', () => {
     const boxes = within(group).getAllByRole('checkbox');
     expect(boxes).toHaveLength(3);
     for (const box of boxes) expect(box).not.toBeChecked();
-    expect(within(group).getByText(/ID s-todo, mapped as not_started/)).toBeInTheDocument();
+    expect(within(group).getByText(/not started, Jira ID s-todo/)).toBeInTheDocument();
     expect(screen.getByText(PHRASES.backlogSetHelp)).toBeInTheDocument();
   });
 

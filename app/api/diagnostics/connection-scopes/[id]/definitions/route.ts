@@ -15,6 +15,7 @@ import {
   type Definitions,
 } from '@/lib/diagnostics/definitions';
 import { validationError, formatZodError } from '@/lib/api/errors';
+import { prisma } from '@/lib/db/client';
 import { mapDiagnosticsError, readJsonBody, requireJsonContentType } from '../../../_shared';
 
 export const dynamic = 'force-dynamic';
@@ -32,10 +33,50 @@ interface DefinitionsDTO {
   timezone: string;
 }
 
-function toDto(dto: Awaited<ReturnType<typeof configurationService.current>>): DefinitionsDTO {
+/**
+ * Status names for display. The saved configuration may hold IDs only (the
+ * mapping editor stores sets of IDs), so names also come from the latest
+ * published Snapshot's frozen board statuses. Read-only, tenant-filtered, no
+ * source request. Workflow metadata only, never personal data.
+ */
+async function loadStatusNames(tenantKey: string, connectionScopeId: string): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  try {
+    const latest = await prisma.evidenceSnapshot.findFirst({
+      where: { tenantKey, connectionScopeId, status: 'published' },
+      orderBy: { publishedAt: 'desc' },
+      select: { configurationSnapshot: { select: { statuses: true } } },
+    });
+    const raw = latest?.configurationSnapshot?.statuses as unknown;
+    const list: unknown[] = Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === 'object'
+        ? Object.entries(raw as Record<string, unknown>).map(([id, v]) => ({ id, ...(v as object) }))
+        : [];
+    for (const entry of list) {
+      const e = entry as { id?: unknown; name?: unknown };
+      if (typeof e.id === 'string' && typeof e.name === 'string' && e.name.trim()) names.set(e.id, e.name.trim());
+    }
+  } catch {
+    // Names are a display nicety; fall back to IDs.
+  }
+  return names;
+}
+
+function toDto(
+  dto: Awaited<ReturnType<typeof configurationService.current>>,
+  snapshotNames: Map<string, string> = new Map(),
+): DefinitionsDTO {
   const { config } = dto;
-  const statuses = Object.entries(config.statuses)
-    .map(([id, { name }]) => ({ id, name, stage: stageForStatus(id, config.sets) as string }))
+  // Every status the configuration knows about: named ones plus every ID in a set.
+  const ids = new Set<string>(Object.keys(config.statuses));
+  for (const list of Object.values(config.sets)) for (const id of list as string[]) ids.add(id);
+  const statuses = [...ids]
+    .map((id) => ({
+      id,
+      name: config.statuses[id]?.name?.trim() || snapshotNames.get(id) || id,
+      stage: (config.sets.cancelled ?? []).includes(id) ? 'cancelled' : (stageForStatus(id, config.sets) as string),
+    }))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   return {
     connectionScopeId: dto.connectionScopeId,
@@ -60,7 +101,8 @@ export const GET = withDiagnosticsFlag(
       if (!parsedParams.success) return validationError(formatZodError(parsedParams.error));
       try {
         const dto = await configurationService.current(context.userId, parsedParams.data.id);
-        return NextResponse.json(toDto(dto));
+        const names = await loadStatusNames(context.userId, parsedParams.data.id);
+        return NextResponse.json(toDto(dto, names));
       } catch (error) {
         return mapDiagnosticsError(error);
       }
@@ -100,7 +142,8 @@ export const PUT = withDiagnosticsFlag(
           parsed.data.baseVersion,
           merged.data,
         );
-        return NextResponse.json(toDto(saved));
+        const names = await loadStatusNames(context.userId, parsedParams.data.id);
+        return NextResponse.json(toDto(saved, names));
       } catch (error) {
         return mapDiagnosticsError(error);
       }

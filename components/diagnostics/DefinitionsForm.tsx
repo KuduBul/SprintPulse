@@ -748,6 +748,21 @@ function TextArea({ id, label, help, value, onChange, errors }: FieldProps) {
   );
 }
 
+/** Plain-words label for the mapping set a status is in. */
+export function stageLabel(stage: string): string {
+  const labels: Record<string, string> = {
+    not_started: 'not started',
+    active: 'in progress',
+    testing: 'testing',
+    blocked: 'blocked',
+    terminal: 'done',
+    cancelled: 'cancelled',
+    unmapped: 'not mapped yet',
+    no_longer_on_board: 'no longer on the board',
+  };
+  return labels[stage] ?? stage.replace(/_/g, ' ');
+}
+
 /** A native checkbox group of the board's statuses; nothing is ticked unless saved. */
 function StatusChecklist({
   idPrefix,
@@ -778,7 +793,7 @@ function StatusChecklist({
         {help}
       </p>
       <ul className="diag-list diag-list--plain">
-        {[...statuses.map((s) => ({ ...s, missing: false })), ...orphans.map((id) => ({ id, name: id, stage: 'not on the board', missing: true }))].map((s) => {
+        {[...statuses.map((s) => ({ ...s, missing: false })), ...orphans.map((id) => ({ id, name: id, stage: 'no_longer_on_board', missing: true }))].map((s) => {
           const inputId = `${idPrefix}-${s.id}`;
           return (
             <li key={s.id}>
@@ -789,7 +804,11 @@ function StatusChecklist({
                   checked={selected.includes(s.id)}
                   onChange={(e) => toggle(s.id, e.target.checked)}
                 />{' '}
-                {s.name} <span className="diag-muted">(ID {s.id}, mapped as {s.stage})</span>
+                {s.name}{' '}
+                <span className="diag-muted">
+                  ({stageLabel(s.stage)}
+                  {s.name !== s.id ? `, Jira ID ${s.id}` : ''})
+                </span>
               </label>
             </li>
           );
