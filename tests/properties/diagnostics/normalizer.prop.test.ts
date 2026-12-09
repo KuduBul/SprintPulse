@@ -327,7 +327,11 @@ describe('Property 33: Unmapped statuses produce one finding each', () => {
 
         // Each finding's affected count matches, and each names its status ID.
         for (const q of out.unmappedStatuses) {
-          const statusId = [...expected.keys()].find((id) => q.remediation.includes(id));
+          // Read the status ID the finding names exactly. A substring search is
+          // wrong: a finding for status "12" also "contains" status "1".
+          const m = q.remediation.match(/\(([^()]+)\) to a Flow Stage|^Map status (\S+) to a Flow Stage/);
+          const named = m?.[1] ?? m?.[2];
+          const statusId = named !== undefined && expected.has(named) ? named : undefined;
           expect(statusId).toBeDefined();
           expect(q.affectedItemCount).toBe(expected.get(statusId!));
         }
