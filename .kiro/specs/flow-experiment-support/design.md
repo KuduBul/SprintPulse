@@ -429,6 +429,27 @@ The Measure link is offered only when the Snapshot contains that Measure.
 
 Parser unit and property tests (round-trip against the writer, arbitrary Unicode, embedded quotes and newlines, limits). Component tests with synthetic data only: groups and counts, missing column, ignored column absent from the DOM, limits, unknown key, drill-down hrefs, prompt filling, and a no-network, no-Storage test with a sentinel string. Navigation tests updated for the new primary page.
 
+### Mid-Sprint prompt and Copy as email (R22 criteria 34 to 41)
+
+`rovoPrompt.ts` exports `ROVO_PROMPT_TEMPLATE` (retrospective) and `ROVO_MID_SPRINT_PROMPT_TEMPLATE`; `buildRovoPrompt(values, variant)` fills both placeholders in one pass. The page defaults the variant from the selected Iteration's `state` (`active` → mid-Sprint; `closed`, `future` or unknown → retrospective); a manual choice lasts until the Sprint changes.
+
+**Email builder.** `lib/diagnostics/signals/emailBody.ts` exports `buildEmail({ rows, sprintName, date, resolveHref })` returning `{ subject, html, text }`, plus `escapeHtml`, `safeHttpsHref` and `buildEmailSubject`. It is pure: no I/O, no state. The page passes the rows after the category filter and search, and a `resolveHref` that applies the same rule as the table (valid key → the Work_Item `sourceLink`, else `<origin>/browse/<KEY>`); the builder additionally accepts only parseable `https:` URLs and ignores the rest. Rows are grouped in the fixed category order; empty categories are omitted. Only the five displayed fields of a row are read, so an ignored column cannot reach the output.
+
+**Outlook and inline styles.** Outlook (Word rendering engine) ignores `<style>` blocks and classes on pasted HTML, so every element carries inline `style`: a `border-collapse` table with 1px borders and 6px padding, `'Segoe UI', Arial` text, no images, no scripts, no external CSS. Values are escaped (`& < > " '`) before they are placed in the markup; newlines in values are kept by `white-space: pre-wrap` instead of `<br>`.
+
+**Clipboard formats.**
+
+| Condition | Action | Announcement |
+|-----------|--------|--------------|
+| `ClipboardItem` and `clipboard.write` available | `write([ClipboardItem({ 'text/html', 'text/plain' })])` | "Email copied with formatting…" |
+| `ClipboardItem` unavailable | `writeText(text)` | "Email copied as plain text…" |
+| Rich write rejects | `writeText(text)` | "…Formatting could not be copied." |
+| No clipboard, or `writeText` rejects | Plain text in a read-only `<textarea>` with select-and-copy instructions | "Copying failed…" |
+
+The announcement uses the existing polite live region. The HTML is never rendered; "Preview email" shows the plain-text version in a read-only textarea.
+
+**Data flow:** file → parsed rows in React state → `buildEmail` (browser) → `navigator.clipboard` → the user's mail client. No request, storage or log is involved; the sentinel tests cover the new actions.
+
 ## Correctness Properties
 
 - **FX-P1 Population partition**: size plus excluded-by-type plus excluded-as-clones equals the member count.

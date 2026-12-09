@@ -12,6 +12,10 @@
  * Storage, cookies, database or audit record) or logged. Reloading clears it.
  * Every parsed value is rendered as plain React text.
  *
+ * "Copy as email" builds the message in the browser from the visible rows and
+ * writes it ONLY to the user's clipboard (navigator.clipboard). No request, no
+ * storage, no log. The HTML version is never rendered into the page.
+ *
  * API routes called (GET only; none carries file data):
  * - /api/diagnostics/experiments/{id}
  * - /api/diagnostics/connection-scopes/{scopeId}/iterations
@@ -42,7 +46,8 @@ import {
   parseSignalsCsv,
   type SignalRow,
 } from '@/lib/diagnostics/signals/parseSignalsCsv';
-import { buildRovoPrompt } from '@/lib/diagnostics/signals/rovoPrompt';
+import { buildRovoPrompt, type RovoPromptVariant } from '@/lib/diagnostics/signals/rovoPrompt';
+import { buildEmail, buildEmailSubject } from '@/lib/diagnostics/signals/emailBody';
 import { describeApiError, formatUtcDate } from './format';
 import { StartRetroFromSignals } from './StartRetroFromSignals';
 
@@ -188,14 +193,20 @@ function matchesQuery(row: SignalRow, query: string): boolean {
 // Rows
 // ---------------------------------------------------------------------------
 
+/** Jira link for a ticket key from data the API already returned (page and email share this rule). */
+function jiraHrefFor(key: string, snapshot: SnapshotState): string | null {
+  if (!TICKET_KEY_PATTERN.test(key)) return null;
+  const summary = snapshot.status === 'ready' ? snapshot.summary : null;
+  const ref = summary ? (summary.tickets.get(key) ?? null) : null;
+  return ref?.sourceLink ?? (summary?.jiraOrigin ? `${summary.jiraOrigin}/browse/${key}` : null);
+}
+
 function TicketCell({ row, snapshot }: { row: SignalRow; snapshot: SnapshotState }) {
   const key = row.ticketKey;
   const validKey = TICKET_KEY_PATTERN.test(key);
   const summary = snapshot.status === 'ready' ? snapshot.summary : null;
   const ref = validKey && summary ? (summary.tickets.get(key) ?? null) : null;
-  const jiraHref = !validKey
-    ? null
-    : (ref?.sourceLink ?? (summary?.jiraOrigin ? `${summary.jiraOrigin}/browse/${key}` : null));
+  const jiraHref = jiraHrefFor(key, snapshot);
 
   const keyNode = jiraHref ? (
     <a href={jiraHref} target="_blank" rel="noopener noreferrer">
@@ -343,6 +354,13 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | SignalCategory>('all');
   const [query, setQuery] = useState('');
   const [promptNote, setPromptNote] = useState('');
+  const [pickedVariant, setPickedVariant] = useState<RovoPromptVariant | null>(null);
+  const [showEmailPreview, setShowEmailPreview] = useState(false);
+  const [emailFallback, setEmailFallback] = useState<string | null>(null);
+  const variantName = useId();
+  const emailSubjectId = useId();
+  const emailPreviewId = useId();
+  const emailFallbackId = useId();
 
   const statusRef = useRef<HTMLParagraphElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -446,6 +464,8 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
     input.value = '';
     if (!file) return;
     setSignals(null);
+    setEmailFallback(null);
+    setShowEmailPreview(false);
     setFileError(null);
     setCategoryFilter('all');
     setQuery('');
@@ -474,6 +494,8 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
 
   function clearSignals() {
     setSignals(null);
+    setEmailFallback(null);
+    setShowEmailPreview(false);
     setFileError(null);
     setCategoryFilter('all');
     setQuery('');
@@ -481,13 +503,20 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
     fileInputRef.current?.focus();
   }
 
+  // Default: an active Sprint gets the mid-Sprint prompt; closed or unknown gets the retrospective one.
+  const iterationState = iterations.find((it) => it.id === selectedId)?.state;
+  const promptVariant: RovoPromptVariant =
+    pickedVariant ?? (iterationState === 'active' ? 'mid-sprint' : 'retrospective');
   const promptText = useMemo(
     () =>
-      buildRovoPrompt({
-        sprintName: selected?.name ?? '[Sprint name]',
-        teamName: board.boardName ?? '[team name]',
-      }),
-    [selected, board.boardName],
+      buildRovoPrompt(
+        {
+          sprintName: selected?.name ?? '[Sprint name]',
+          teamName: board.boardName ?? '[team name]',
+        },
+        promptVariant,
+      ),
+    [selected, board.boardName, promptVariant],
   );
 
   async function copyPrompt() {
@@ -517,6 +546,69 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
       ),
     [rows, categoryFilter, normalisedQuery],
   );
+  const sprintLabel = selected?.name ?? 'Sprint';
+  const emailSubject = useMemo(
+    () => buildEmailSubject(sprintLabel, new Date().toISOString().slice(0, 10)),
+    [sprintLabel],
+  );
+  const buildCurrentEmail = useCallback(
+    () =>
+      buildEmail({
+        rows: visibleRows,
+        sprintName: sprintLabel,
+        date: new Date().toISOString().slice(0, 10),
+        resolveHref: (key) => jiraHrefFor(key, snapshot),
+      }),
+    [visibleRows, sprintLabel, snapshot],
+  );
+  const emailPreviewText = useMemo(
+    () => (showEmailPreview ? buildCurrentEmail().text : ''),
+    [showEmailPreview, buildCurrentEmail],
+  );
+
+  // The email goes to the clipboard only. See the data policy at the top of the file.
+  async function copyEmail() {
+    const email = buildCurrentEmail();
+    setEmailFallback(null);
+    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+    if (!clipboard) {
+      setEmailFallback(email.text);
+      setPromptNote('Copying is not available here. Select the text in the box below and copy it.');
+      return;
+    }
+    try {
+      if (typeof ClipboardItem !== 'undefined' && typeof clipboard.write === 'function') {
+        await clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([email.html], { type: 'text/html' }),
+            'text/plain': new Blob([email.text], { type: 'text/plain' }),
+          }),
+        ]);
+        setPromptNote('Email copied with formatting. Paste it into a new message.');
+        return;
+      }
+      await clipboard.writeText(email.text);
+      setPromptNote('Email copied as plain text. Formatting is not available in this browser.');
+    } catch {
+      try {
+        await clipboard.writeText(email.text);
+        setPromptNote('Email copied as plain text. Formatting could not be copied.');
+      } catch {
+        setEmailFallback(email.text);
+        setPromptNote('Copying failed. Select the text in the box below and copy it.');
+      }
+    }
+  }
+
+  async function copySubject() {
+    try {
+      await navigator.clipboard.writeText(emailSubject);
+      setPromptNote('Subject copied.');
+    } catch {
+      setPromptNote('Copying is not available here. Select the subject and copy it.');
+    }
+  }
+
   const groups = useMemo(
     () =>
       SIGNAL_CATEGORIES.map((category) => ({
@@ -613,7 +705,10 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
             id={sprintId}
             className="diag-select"
             value={selectedId ?? ''}
-            onChange={(e) => setPickedIteration(e.target.value)}
+            onChange={(e) => {
+              setPickedIteration(e.target.value);
+              setPickedVariant(null);
+            }}
           >
             {experimentOptions.length > 0 && (
               <optgroup label="Experiment period">
@@ -705,6 +800,26 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
           Prepare the CSV in Atlassian Rovo with the prompt below, then open it here. SprintPulse never receives
           the file.
         </p>
+        <fieldset className="diag-field">
+          <legend className="diag-field__label">Prompt for Rovo</legend>
+          {(
+            [
+              ['mid-sprint', 'Mid-Sprint check'],
+              ['retrospective', 'Retrospective (after the Sprint)'],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="diag-field__label">
+              <input
+                type="radio"
+                name={variantName}
+                value={value}
+                checked={promptVariant === value}
+                onChange={() => setPickedVariant(value)}
+              />{' '}
+              {label}
+            </label>
+          ))}
+        </fieldset>
         <div className="diag-next-steps">
           <button type="button" className="diag-btn" onClick={() => void copyPrompt()}>
             Copy prompt
@@ -769,6 +884,73 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
           sprintName={selected.name}
           rows={rows}
         />
+      )}
+
+      {/* ---- Copy as email (clipboard only) -------------------------------- */}
+      {signals && (
+        <section className="diag-section" aria-labelledby="diag-signals-email-heading">
+          <h3 id="diag-signals-email-heading" className="diag-section__heading">
+            Email
+          </h3>
+          <p className="diag-section__body">
+            The email uses the signals currently shown (the category filter and search below). It is built in
+            this tab and copied to your clipboard only; nothing is sent or saved.
+          </p>
+          <div className="diag-field">
+            <label htmlFor={emailSubjectId} className="diag-field__label">
+              Email subject
+            </label>
+            <input id={emailSubjectId} type="text" readOnly className="diag-input" value={emailSubject} />
+          </div>
+          <div className="diag-next-steps">
+            <button type="button" className="diag-btn" onClick={() => void copySubject()}>
+              Copy subject
+            </button>
+            <button type="button" className="diag-btn" onClick={() => void copyEmail()}>
+              Copy as email
+            </button>
+            <button
+              type="button"
+              className="diag-btn"
+              aria-pressed={showEmailPreview}
+              onClick={() => setShowEmailPreview((v) => !v)}
+            >
+              Preview email
+            </button>
+          </div>
+          {showEmailPreview && (
+            <div className="diag-field">
+              <label htmlFor={emailPreviewId} className="diag-field__label">
+                Email preview (plain text version)
+              </label>
+              <textarea
+                id={emailPreviewId}
+                readOnly
+                rows={12}
+                className="diag-input"
+                value={emailPreviewText}
+              />
+            </div>
+          )}
+          {emailFallback !== null && (
+            <div className="diag-field">
+              <label htmlFor={emailFallbackId} className="diag-field__label">
+                Email text to copy by hand
+              </label>
+              <p className="diag-section__body">
+                Click in the box, select all the text (Ctrl+A or Cmd+A), copy it, then paste it into a new
+                message.
+              </p>
+              <textarea
+                id={emailFallbackId}
+                readOnly
+                rows={12}
+                className="diag-input"
+                value={emailFallback}
+              />
+            </div>
+          )}
+        </section>
       )}
 
       {/* ---- Signals ----------------------------------------------------- */}

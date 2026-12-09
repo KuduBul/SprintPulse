@@ -480,6 +480,188 @@ describe('Rovo prompt', () => {
   });
 });
 
+const ACTIVE_ITERATIONS = ITERATIONS.map((it) => (it.id === 'it-3' ? { ...it, state: 'active' } : it));
+
+describe('prompt variants (R22.34, R22.35)', () => {
+  it('defaults to Mid-Sprint check for an active Sprint and to Retrospective for a closed one', async () => {
+    installApi({ '/api/diagnostics/connection-scopes/scope-1/iterations': { status: 200, data: ACTIVE_ITERATIONS } });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    // Sprint C is active
+    expect(screen.getByRole('radio', { name: 'Mid-Sprint check' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Retrospective (after the Sprint)' })).not.toBeChecked();
+    expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent('mid-Sprint check for Sprint C');
+    fireEvent.change(screen.getByLabelText('Sprint'), { target: { value: 'it-2' } });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Retrospective (after the Sprint)' })).toBeChecked());
+    expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent('Delivery Diagnostic session for Sprint B');
+  });
+
+  it('falls back to Retrospective when the Iteration state is unknown', async () => {
+    installApi({ '/api/diagnostics/connection-scopes/scope-1/iterations': { status: 500, error: { code: 'X', message: 'no' } } });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    expect(screen.getByRole('radio', { name: 'Retrospective (after the Sprint)' })).toBeChecked();
+  });
+
+  it('copies the chosen template filled in and the details follow the choice', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    await waitFor(() => expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent(BOARD_NAME));
+    fireEvent.click(screen.getByRole('radio', { name: 'Mid-Sprint check' }));
+    expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent('Do not predict whether a ticket will reach Done.');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const text = writeText.mock.calls[0]?.[0] as string;
+    expect(text).toContain('Sprint C with the Synthetic Board team');
+    expect(text).toContain('part-way through the Sprint');
+    expect(text).toContain('have not yet reached');
+    expect(text).not.toMatch(/\{(sprintName|teamName)\}/);
+  });
+});
+
+type ClipboardCall = { types: string[]; html: string; plain: string };
+
+function readBlob(blob: Blob): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsText(blob);
+  });
+}
+
+function stubClipboardItem() {
+  class FakeClipboardItem {
+    constructor(public readonly data: Record<string, Blob>) {}
+  }
+  vi.stubGlobal('ClipboardItem', FakeClipboardItem);
+}
+
+async function readCall(item: unknown): Promise<ClipboardCall> {
+  const data = (item as { data: Record<string, Blob> }).data;
+  const html = data['text/html'];
+  const plain = data['text/plain'];
+  return {
+    types: Object.keys(data),
+    html: html ? await readBlob(html) : '',
+    plain: plain ? await readBlob(plain) : '',
+  };
+}
+
+const EMAIL_ROWS = [
+  [...HEADER, 'Assignee'],
+  [...signalRow('TST-1', 'Carryover', { obs: '<script>x</script> & more' }), 'Person Sentinel Delta'],
+  [...signalRow('TST-2', 'Cancellation'), 'Person Sentinel Delta'],
+];
+
+describe('Copy as email (R22.36 to R22.41)', () => {
+  it('is offered only after a file is loaded and says it uses the current selection', async () => {
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    expect(screen.queryByRole('button', { name: 'Copy as email' })).toBeNull();
+    fireEvent.change(await screen.findByLabelText('Open CSV file'), { target: { files: [csvFile([HEADER, signalRow('TST-1', 'Carryover')])] } });
+    expect(await screen.findByRole('button', { name: 'Copy as email' })).toBeInTheDocument();
+    expect(screen.getByText(/uses the signals currently shown/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Email subject')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Email subject')).toHaveValue(
+      `Discussion signals — Sprint C — ${new Date().toISOString().slice(0, 10)}`,
+    );
+  });
+
+  it('writes text/html and text/plain with clipboard.write, from the filtered rows', async () => {
+    stubClipboardItem();
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { write, writeText: vi.fn() }, configurable: true });
+    await open(EMAIL_ROWS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Carryover' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    const items = write.mock.calls[0]?.[0] as unknown[];
+    expect(items).toHaveLength(1);
+    const call = await readCall(items[0]);
+    expect(call.types.sort()).toEqual(['text/html', 'text/plain']);
+    expect(call.html).toContain('&lt;script&gt;x&lt;/script&gt; &amp; more');
+    expect(call.html).not.toContain('<script');
+    expect(call.html).toContain('<a href="https://example.atlassian.net/browse/TST-1"');
+    expect(call.plain).toContain('Carryover (1)');
+    expect(call.plain).not.toContain('TST-2');
+    expect(call.html).not.toContain('TST-2');
+    for (const out of [call.html, call.plain]) expect(out).not.toContain('Person Sentinel Delta');
+    expect(await screen.findByText(/Email copied with formatting/)).toBeInTheDocument();
+  });
+
+  it('falls back to writeText(plain) when ClipboardItem is unavailable', async () => {
+    vi.stubGlobal('ClipboardItem', undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText, write: vi.fn() }, configurable: true });
+    await open(EMAIL_ROWS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toContain('Carryover (1)');
+    expect(await screen.findByText(/Email copied as plain text/)).toBeInTheDocument();
+  });
+
+  it('falls back to plain text when the rich write is rejected', async () => {
+    stubClipboardItem();
+    const write = vi.fn().mockRejectedValue(new Error('denied'));
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { write, writeText }, configurable: true });
+    await open(EMAIL_ROWS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Formatting could not be copied/)).toBeInTheDocument();
+  });
+
+  it('shows the plain text in a read-only textarea when the clipboard is unavailable', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    await open(EMAIL_ROWS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    const box = (await screen.findByLabelText('Email text to copy by hand')) as HTMLTextAreaElement;
+    expect(box).toHaveAttribute('readonly');
+    expect(box.value).toContain('Carryover (1)');
+    expect(screen.getByText(/select all the text/)).toBeInTheDocument();
+    expect(await screen.findByText(/Copying is not available here/)).toBeInTheDocument();
+  });
+
+  it('shows the textarea when every clipboard write fails', async () => {
+    stubClipboardItem();
+    const fail = vi.fn().mockRejectedValue(new Error('denied'));
+    Object.defineProperty(navigator, 'clipboard', { value: { write: fail, writeText: fail }, configurable: true });
+    await open(EMAIL_ROWS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    expect(await screen.findByLabelText('Email text to copy by hand')).toBeInTheDocument();
+    expect(await screen.findByText(/Copying failed/)).toBeInTheDocument();
+  });
+
+  it('copies the subject with its own button', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await open(EMAIL_ROWS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy subject' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toMatch(/^Discussion signals — Sprint B — \d{4}-\d{2}-\d{2}$/);
+    expect(await screen.findByText('Subject copied.')).toBeInTheDocument();
+  });
+
+  it('previews the PLAIN-TEXT version in a read-only textarea', async () => {
+    await open(EMAIL_ROWS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview email' }));
+    const box = screen.getByLabelText('Email preview (plain text version)') as HTMLTextAreaElement;
+    expect(box).toHaveAttribute('readonly');
+    expect(box.value).toContain('Factual observation: <script>x</script> & more');
+    expect(box.value).not.toContain('&lt;');
+    expect(document.body.innerHTML).not.toContain('<script>x');
+  });
+});
+
 describe('the file never leaves the browser (R22.1 to R22.3)', () => {
   const SENTINEL = 'SENTINEL-COMMENT-TEXT-7731';
   const FILE_NAME = 'SENTINEL-FILE-NAME-5520.csv';
@@ -530,6 +712,49 @@ describe('the file never leaves the browser (R22.1 to R22.3)', () => {
     expect(document.cookie).toBe('');
     expect(idbOpen).not.toHaveBeenCalled();
     // Logs.
+    for (const spy of consoleSpies) expect(JSON.stringify(spy.mock.calls)).not.toContain(SENTINEL);
+  });
+
+  it('Copy as email, Copy subject and Preview email make no request and write no storage or log', async () => {
+    stubClipboardItem();
+    const write = vi.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { write, writeText }, configurable: true });
+    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchSpy);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const storeWrites = vi.fn();
+    const fakeStore = { setItem: storeWrites, getItem: vi.fn(() => null), removeItem: vi.fn(), clear: vi.fn() };
+    vi.stubGlobal('localStorage', fakeStore);
+    vi.stubGlobal('sessionStorage', fakeStore);
+    const beacon = vi.fn();
+    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true });
+    const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => undefined),
+    );
+    const idbOpen = vi.fn();
+    vi.stubGlobal('indexedDB', { open: idbOpen });
+
+    await open([HEADER, signalRow('TST-1', 'Carryover', { obs: SENTINEL })], FILE_NAME);
+    await screen.findByText(SENTINEL);
+    const getCallsBefore = api.get.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Preview email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy subject' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+
+    // Only the clipboard received the text; no further API call was made.
+    expect(api.get.mock.calls.length).toBe(getCallsBefore);
+    const calls = [api.get, api.post, api.patch, api.request, api.del].flatMap((fn) => fn.mock.calls);
+    expect(JSON.stringify(calls)).not.toContain(SENTINEL);
+    for (const fn of [api.post, api.patch, api.request, api.del]) expect(fn).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(beacon).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(storeWrites).not.toHaveBeenCalled();
+    expect(document.cookie).toBe('');
+    expect(idbOpen).not.toHaveBeenCalled();
     for (const spy of consoleSpies) expect(JSON.stringify(spy.mock.calls)).not.toContain(SENTINEL);
   });
 

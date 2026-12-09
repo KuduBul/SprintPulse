@@ -355,5 +355,16 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Validator (extra text fields rejected, limits, de-duplication), route (flag-off 404, 400 without echo, 401, 403, 404), service (lanes and cards as specified, audit in the transaction, ownership), payload builder, component (visibility with flag and file, body holds none of the sentinel text, new-tab navigation)
     - **Property FX-P19: the retro request carries no signal text**
     - _Requirements: 22.25 to 22.33_
+  - [x] 26.14 Spec: Requirement 22 criteria 34 to 41 and the design subsection "Mid-Sprint prompt and Copy as email"
+    - _Requirements: 22.34 to 22.41_
+  - [x] 26.15 Mid-Sprint prompt variant and the prompt choice on the page
+    - `ROVO_MID_SPRINT_PROMPT_TEMPLATE`, `buildRovoPrompt(values, variant)`; radio group defaulting from the Iteration state
+    - _Requirements: 22.34, 22.35_
+  - [x] 26.16 `emailBody.ts` and Copy as email, Copy subject and Preview email on the page
+    - Pure builder with inline-style HTML and plain text, `ClipboardItem` write with plain-text and textarea fallbacks, polite announcements
+    - _Requirements: 22.36 to 22.41_
+  - [x]* 26.17 Write tests for the prompt variants and the email
+    - Builder unit tests, property test (escaped in HTML, unchanged in text), component tests for defaults, Copy prompt, clipboard formats and fallbacks, extended no-network and no-storage sentinel test
+    - _Requirements: 22.34 to 22.41_
   - [ ] 26.8 Checkpoint: Discussion signals
     - `npx tsc --noEmit` and `npx vitest run tests/unit tests/components tests/integration tests/properties` pass. Owner-assisted: open the real CSV from Rovo on a real Sprint and check the drill-down links.
