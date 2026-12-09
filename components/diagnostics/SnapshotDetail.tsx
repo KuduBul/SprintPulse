@@ -636,7 +636,8 @@ function MeasureRow({
   const accessibleName = `Measure ${position}: ${measure.id}`;
 
   return (
-    <li className="diag-obs">
+    // Stable anchor for drill-down links from Discussion signals (R22.21).
+    <li className="diag-obs" id={`measure-${measure.id}`}>
       <h3 className="diag-obs__heading">
         <button
           type="button"
@@ -740,6 +741,70 @@ function MeasureRow({
 }
 
 // ---------------------------------------------------------------------------
+// Work item timeline (anchor target for Discussion signals, R22.21)
+// ---------------------------------------------------------------------------
+
+/** The URL fragment without `#`, decoded; empty when absent or malformed. */
+function currentHashId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return decodeURIComponent(window.location.hash.replace(/^#/, ''));
+  } catch {
+    return '';
+  }
+}
+
+interface WorkItemTimelineProps {
+  sourceId: string;
+  label: string;
+  link: string | null;
+  events: FlowEvent[];
+  statusName?: StatusNameLookup;
+}
+
+function WorkItemTimeline({ sourceId, label, link, events, statusName }: WorkItemTimelineProps) {
+  const anchorId = `item-${sourceId}`;
+  // Opens when the page was reached through this item's anchor.
+  const [open, setOpen] = useState(() => currentHashId() === anchorId);
+  const ordered = open ? [...events].sort((a, b) => a.at.utcMs - b.at.utcMs) : [];
+  return (
+    <li className="diag-evidence__item">
+      <details
+        id={anchorId}
+        open={open}
+        onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
+      >
+        <summary>
+          {label} ({events.length} {events.length === 1 ? 'event' : 'events'})
+        </summary>
+        {link && (
+          <p className="diag-section__body">
+            <a className="diag-evidence__link" href={link} target="_blank" rel="noopener noreferrer">
+              Open {label} in Jira
+              <span className="sr-only"> (opens Jira in a new tab)</span>
+            </a>
+          </p>
+        )}
+        {open && ordered.length === 0 && (
+          <p className="diag-section__body">No flow events are recorded for this work item.</p>
+        )}
+        {open && ordered.length > 0 && (
+          <ol className="diag-timeline">
+            {ordered.map((ev) => (
+              <li key={ev.id} className="diag-timeline__item">
+                <span className="diag-timeline__type">{flowEventTypeText(ev.type)}</span>
+                <span className="diag-timeline__time">{formatUtc(ev.at.utcMs)} UTC</span>
+                <span className="diag-timeline__change">{flowEventChange(ev, statusName)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </details>
+    </li>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Root component
 // ---------------------------------------------------------------------------
 
@@ -775,6 +840,15 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
 
   const scopeId = snapshot?.connectionScopeId ?? null;
   const board = useBoardContext(scopeId);
+
+  // Scroll to an anchor (`#item-…` or `#measure-…`) once the content exists.
+  useEffect(() => {
+    if (!snapshot) return;
+    const id = currentHashId();
+    if (id === '') return;
+    document.getElementById(id)?.scrollIntoView?.();
+  }, [snapshot]);
+
   const trail: Crumb[] = scopeId
     ? [...boardCrumbs(scopeId, board), { label: snapshot?.iteration?.name || 'Snapshot' }]
     : [DIAGNOSTICS_HOME, CONNECTIONS_CRUMB, { label: 'Snapshot' }];
@@ -1304,6 +1378,29 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
                 asOfMs={asOfMs}
                 aboveThreshold={aboveThreshold(row.data)}
                 closedTiming={closedTiming()}
+                statusName={statusName}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* ---- Work item timelines (anchors `item-<sourceId>`, R22.21) ---- */}
+      <section className="diag-section" aria-labelledby="diag-item-timelines-heading">
+        <h2 id="diag-item-timelines-heading" className="diag-section__heading">
+          Work item timelines
+        </h2>
+        {snapshot.workItems.length === 0 ? (
+          <p className="diag-section__body">No work items are recorded in this snapshot.</p>
+        ) : (
+          <ul className="diag-evidence" aria-label="Work item timelines">
+            {snapshot.workItems.map((wi) => (
+              <WorkItemTimeline
+                key={wi.sourceId}
+                sourceId={wi.sourceId}
+                label={wi.data?.key || wi.sourceId}
+                link={wi.data?.sourceLink ?? null}
+                events={eventsBySourceId.get(wi.sourceId) ?? []}
                 statusName={statusName}
               />
             ))}

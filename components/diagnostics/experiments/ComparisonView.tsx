@@ -507,7 +507,7 @@ export function ComparisonView({ experimentId }: ComparisonViewProps) {
           <button type="button" className="diag-btn" onClick={() => void load(includeInProgress)}>
             Retry
           </button>
-          <Link href={`/admin/diagnostics/experiments/${experimentId}`} className="diag-btn">
+          <Link href={`/admin/diagnostics/experiments/${experimentId}/signals`} className="diag-btn">
             Back to experiment
           </Link>
         </div>

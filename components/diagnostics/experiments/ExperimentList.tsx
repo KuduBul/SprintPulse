@@ -4,7 +4,8 @@
  * Experiment list (flow-experiment-support task 14.5; R1.3, R15.1).
  *
  * Lists the Facilitator's experiments with their status as text and links to
- * the setup screen. "New experiment" opens the create step.
+ * the experiment's primary page, Discussion signals (R22.14). "New experiment"
+ * opens the create step.
  *
  * API route called: GET /api/diagnostics/experiments
  */
@@ -88,7 +89,7 @@ export function ExperimentList() {
               {experiments.map((exp) => (
                 <tr key={exp.id}>
                   <th scope="row" className="diag-table__rowhead">
-                    <Link href={`/admin/diagnostics/experiments/${exp.id}`}>{exp.name}</Link>
+                    <Link href={`/admin/diagnostics/experiments/${exp.id}/signals`}>{exp.name}</Link>
                   </th>
                   <td>{EXPERIMENT_STATUS_LABEL[exp.status]}</td>
                   <td>{exp.plannedIterationCount}</td>

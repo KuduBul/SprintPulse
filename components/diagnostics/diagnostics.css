@@ -1395,3 +1395,88 @@
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
+
+/* --------------------------------------------------------------------------
+   Experiment navigation and Discussion signals (flow-experiment-support R22)
+   -------------------------------------------------------------------------- */
+.diag-expnav {
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.diag-expnav__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diag-expnav__link,
+.diag-expnav__current {
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+/* The current page is told apart by weight and an underline, not by colour alone. */
+.diag-expnav__current {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.diag-expnav__link:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.diag-signals__status {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+.diag-signals__status:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.diag-signals__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  margin: var(--space-3) 0;
+}
+
+.diag-signals__table {
+  table-layout: auto;
+}
+
+.diag-signals__table td,
+.diag-signals__table th {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.diag-signals__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diag-signals__prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24rem;
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}

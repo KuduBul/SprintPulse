@@ -1,0 +1,586 @@
+/**
+ * Component tests for the Discussion signals page (flow-experiment-support R22).
+ * Synthetic data only: example hosts, keys such as TST-1, "Person Sentinel".
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+const api = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+  request: vi.fn(),
+  del: vi.fn(),
+  notFound: vi.fn(() => {
+    throw new Error('NEXT_NOT_FOUND');
+  }),
+  experimentsEnabled: vi.fn(() => true),
+}));
+
+vi.mock('@/lib/hooks/useApi', () => ({
+  useApi: () => ({ get: api.get, post: api.post, patch: api.patch, request: api.request, del: api.del }),
+}));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  notFound: api.notFound,
+}));
+vi.mock('@/lib/diagnostics/flag', () => ({
+  isExperimentsEnabled: api.experimentsEnabled,
+  isDiagnosticsEnabled: () => true,
+}));
+
+import { DiscussionSignals } from '@/components/diagnostics/experiments/DiscussionSignals';
+import { ExperimentNav } from '@/components/diagnostics/experiments/ExperimentNav';
+import { REQUIRED_COLUMNS, writeCsvRecords } from '@/lib/diagnostics/signals/parseSignalsCsv';
+
+const BOARD_NAME = 'Synthetic Board';
+const EXPERIMENT = {
+  id: 'exp-1',
+  connectionScopeId: 'scope-1',
+  name: 'Synthetic trial',
+  description: null,
+  status: 'running',
+  plannedIterationCount: 2,
+  startedAt: null,
+  createdAt: '2030-01-01T00:00:00.000Z',
+  updatedAt: '2030-01-01T00:00:00.000Z',
+  iterations: [
+    { iterationId: 'it-1', period: 'baseline', ordinal: 1 },
+    { iterationId: 'it-2', period: 'experiment', ordinal: 1 },
+    { iterationId: 'it-3', period: 'experiment', ordinal: 2 },
+  ],
+};
+const ITERATIONS = [
+  { id: 'it-1', name: 'Sprint A', state: 'closed', startTime: '2030-01-01T08:00:00.000Z', scopeId: 'S' },
+  { id: 'it-2', name: 'Sprint B', state: 'closed', startTime: '2030-01-15T08:00:00.000Z', scopeId: 'S' },
+  { id: 'it-3', name: 'Sprint C', state: 'closed', startTime: '2030-01-29T08:00:00.000Z', scopeId: 'S' },
+];
+const SNAPSHOT_LIST = {
+  gapsAvailable: true,
+  snapshots: [
+    // Sprint C (the most recent experiment Iteration) has no published snapshot.
+    { id: 'snap-2', iterationId: 'it-2', iterationName: 'Sprint B', revision: 1 },
+    { id: 'snap-2b', iterationId: 'it-2', iterationName: 'Sprint B', revision: 2 },
+    { id: 'snap-1', iterationId: 'it-1', iterationName: 'Sprint A', revision: 1 },
+  ],
+};
+const measure = (id: string, value: number | null) => ({
+  measureKey: id,
+  data: { id, value: value === null ? { known: false, reason: 'NO_SAMPLE' } : { known: true, value } },
+});
+const SNAPSHOT = {
+  id: 'snap-2b',
+  iteration: { name: 'Sprint B' },
+  workItems: [
+    { sourceId: '10001', data: { key: 'TST-1', sourceLink: 'https://example.atlassian.net/browse/TST-1' } },
+    { sourceId: '10002', data: { key: 'TST-2', sourceLink: 'https://example.atlassian.net/browse/TST-2' } },
+  ],
+  measureRows: [
+    measure('committed_count', 12),
+    measure('done_count', 7),
+    measure('cancelled_count', 1),
+    measure('scope_added_count', null),
+    measure('carry_over_rate', 0.4),
+    measure('status_age', 3),
+  ],
+};
+// Sprint C has no snapshot; Sprint A uses the baseline snapshot.
+
+const HEADER = [...REQUIRED_COLUMNS];
+const signalRow = (key: string, category: string, extra: Partial<Record<'obs' | 'q' | 'e' | 'g', string>> = {}) => [
+  key,
+  category,
+  extra.obs ?? `Observation for ${key}`,
+  extra.q ?? `Question for ${key}?`,
+  extra.e ?? `Evidence for ${key}`,
+  extra.g ?? `Gap for ${key}`,
+];
+const csvFile = (records: string[][], name = 'Signals.csv') =>
+  new File([writeCsvRecords(records, '\n')], name, { type: 'text/csv' });
+
+function installApi(overrides: Record<string, unknown> = {}) {
+  api.get.mockImplementation(async (url: string) => {
+    if (url in overrides) return overrides[url];
+    if (url === '/api/diagnostics/experiments/exp-1') return { status: 200, data: EXPERIMENT };
+    if (url === '/api/diagnostics/connection-scopes/scope-1/iterations') return { status: 200, data: ITERATIONS };
+    if (url === '/api/diagnostics/connection-scopes/scope-1/snapshots') return { status: 200, data: SNAPSHOT_LIST };
+    if (url === '/api/diagnostics/snapshots/snap-2b') return { status: 200, data: SNAPSHOT };
+    if (url === '/api/diagnostics/connection-scopes') {
+      return { status: 200, data: [{ id: 'scope-1', scopeName: BOARD_NAME, connectionId: 'conn-1' }] };
+    }
+    return { status: 404, error: { code: 'NOT_FOUND', message: 'Not found.' } };
+  });
+}
+
+const SPRINT_ID = { 'Sprint A': 'it-1', 'Sprint B': 'it-2', 'Sprint C': 'it-3' } as const;
+
+/** Renders the page on a Sprint, waits for its snapshot state, then opens the CSV. */
+async function open(records: string[][], name?: string, sprint: keyof typeof SPRINT_ID = 'Sprint B') {
+  render(<DiscussionSignals experimentId="exp-1" />);
+  const select = await screen.findByLabelText('Sprint');
+  fireEvent.change(select, { target: { value: SPRINT_ID[sprint] } });
+  if (sprint === 'Sprint B') await screen.findByText('Done');
+  if (sprint === 'Sprint C') await screen.findByText(/No published snapshot exists for this Sprint yet/);
+  const input = screen.getByLabelText('Open CSV file') as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [csvFile(records, name)] } });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.experimentsEnabled.mockReturnValue(true);
+  installApi();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('page frame', () => {
+  it('defaults to the most recent experiment Iteration, experiment period first', async () => {
+    render(<DiscussionSignals experimentId="exp-1" />);
+    const select = (await screen.findByLabelText('Sprint')) as HTMLSelectElement;
+    const groups = Array.from(select.querySelectorAll('optgroup')).map((g) => [
+      g.label,
+      Array.from(g.querySelectorAll('option')).map((o) => o.textContent),
+    ]);
+    expect(groups).toEqual([
+      ['Experiment period', ['Sprint C', 'Sprint B']],
+      ['Baseline period', ['Sprint A']],
+    ]);
+    expect(select.value).toBe('it-3');
+  });
+
+  it('says there is no snapshot for a Sprint and links to the board page', async () => {
+    render(<DiscussionSignals experimentId="exp-1" />);
+    expect(await screen.findByText(/No published snapshot exists for this Sprint yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the board page' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/scopes/scope-1',
+    );
+  });
+
+  it('shows the latest revision summary with links to Snapshot, Comparison and Coverage', async () => {
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    fireEvent.change(screen.getByLabelText('Sprint'), { target: { value: 'it-2' } });
+    const summary = await screen.findByText('Done');
+    const list = summary.closest('dl') as HTMLElement;
+    expect(within(list).getByText('Committed').nextSibling).toHaveTextContent('12');
+    expect(within(list).getByText('Done').nextSibling).toHaveTextContent('7');
+    expect(within(list).getByText('Cancelled').nextSibling).toHaveTextContent('1');
+    expect(within(list).getByText('Scope added').nextSibling).toHaveTextContent('Unknown');
+    expect(within(list).getByText('Scope removed').nextSibling).toHaveTextContent('Not computed in this snapshot');
+    expect(screen.getByRole('link', { name: 'Open the snapshot' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/snapshots/snap-2b',
+    );
+    expect(screen.getByRole('link', { name: 'Comparison' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1/comparison',
+    );
+    expect(screen.getByRole('link', { name: 'Coverage' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1/coverage',
+    );
+  });
+
+  it('explains an experiment with no assigned Iterations and links to Setup', async () => {
+    installApi({ '/api/diagnostics/experiments/exp-1': { status: 200, data: { ...EXPERIMENT, iterations: [] } } });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    expect(await screen.findByText(/No Iterations are assigned to this experiment yet/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Setup' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1',
+    );
+    expect(screen.queryByLabelText('Open CSV file')).toBeNull();
+  });
+
+  it('shows a load failure with a retry', async () => {
+    installApi({
+      '/api/diagnostics/experiments/exp-1': { status: 500, error: { code: 'INTERNAL', message: 'Load failed.' } },
+    });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Load failed.');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('labels the file input and accepts CSV only', async () => {
+    render(<DiscussionSignals experimentId="exp-1" />);
+    const input = await screen.findByLabelText('Open CSV file');
+    expect(input).toHaveAttribute('type', 'file');
+    expect(input).toHaveAttribute('accept', '.csv,text/csv');
+  });
+});
+
+describe('loading a file', () => {
+  const records = [
+    HEADER,
+    signalRow('TST-1', 'Carryover'),
+    signalRow('TST-2', 'Carryover'),
+    signalRow('TST-1', 'Stalled in status'),
+    signalRow('TST-9', 'Cancellation'),
+    signalRow('TST-2', 'Mystery category'),
+  ];
+
+  it('groups signals by category in the fixed order with counts, and announces the result', async () => {
+    await open(records, 'Synthetic signals.csv');
+    const status = await screen.findByText(/^Loaded Synthetic signals\.csv/);
+    expect(status).toHaveTextContent(
+      'Loaded Synthetic signals.csv: 5 signals across 3 tickets. Not saved — reloading the page clears it.',
+    );
+    await waitFor(() => expect(document.activeElement).toBe(status));
+    expect(status.closest('[role="status"]')).toHaveAttribute('aria-live', 'polite');
+
+    const headings = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+    expect(headings).toEqual(['Carryover (2)', 'Stalled in status (1)', 'Cancellation (1)', 'Other (1)']);
+
+    const table = screen.getByRole('table', { name: /Carryover: 2 signals/ });
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Ticket',
+      'Factual observation',
+      'Discussion question',
+      'Evidence',
+      'Data gap',
+    ]);
+    expect(within(table).getByText('Observation for TST-1')).toBeInTheDocument();
+    expect(within(table).getByText('Gap for TST-2')).toBeInTheDocument();
+  });
+
+  it('keeps an unknown category under Other and shows the original value', async () => {
+    await open(records);
+    await screen.findByText(/^Loaded /);
+    const other = screen.getByRole('table', { name: /Other: 1 signal/ });
+    expect(within(other).getByText('Category in the file: Mystery category')).toBeInTheDocument();
+  });
+
+  it('renders formula-leading values as plain text', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover', { obs: '=HYPERLINK("x")', q: '+q', e: '-e', g: '@g' })]);
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    for (const text of ['=HYPERLINK("x")', '+q', '-e', '@g']) {
+      expect(within(table).getByText(text)).toBeInTheDocument();
+    }
+  });
+
+  it('does not interpret markup in values', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover', { obs: '<img src=x alt="bad"><b>bold</b>' })]);
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    expect(within(table).getByText('<img src=x alt="bad"><b>bold</b>')).toBeInTheDocument();
+    expect(table.querySelector('img, b')).toBeNull();
+  });
+
+  it('filters by category and by text', async () => {
+    await open(records);
+    await screen.findByText(/^Loaded /);
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'Cancellation' } });
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Cancellation (1)']);
+    expect(screen.getByText('Showing 1 of 5 signals.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'all' } });
+    fireEvent.change(screen.getByLabelText('Search signals'), { target: { value: 'gap for tst-2' } });
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Carryover (1)',
+      'Other (1)',
+    ]);
+    fireEvent.change(screen.getByLabelText('Search signals'), { target: { value: 'no such text' } });
+    expect(screen.getByText('No signals match the category and search.')).toBeInTheDocument();
+  });
+
+  it('clears the rows and returns focus to the file input', async () => {
+    await open(records);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText(/^Loaded /)).toBeNull();
+    expect(screen.queryByText('Observation for TST-1')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText('Open CSV file'));
+  });
+
+  it('says so for a header-only file', async () => {
+    await open([HEADER]);
+    expect(await screen.findByText(/^Loaded Signals\.csv: 0 signals across 0 tickets/)).toBeInTheDocument();
+    expect(screen.getByText('The file has a header row and no signals.')).toBeInTheDocument();
+  });
+});
+
+describe('errors', () => {
+  it('names the missing column and renders no rows', async () => {
+    await open([
+      ['Ticket key', 'Signal category', 'Factual observation', 'Discussion question', 'Evidence fields or values'],
+      ['TST-1', 'Carryover', 'Observation text', 'Question text', 'Evidence text'],
+    ]);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('"Uncertainty or data gap"');
+    expect(screen.queryByText('Observation text')).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText(/^Loaded /)).toBeNull();
+  });
+
+  it('refuses more than 2,000 data rows', async () => {
+    const many = Array.from({ length: 2001 }, (_, i) => signalRow(`TST-${i + 1}`, 'Carryover'));
+    await open([HEADER, ...many]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('more than 2,000 data rows');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('refuses a field over 4,000 characters without quoting it', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover', { obs: 'Z'.repeat(4001) })]);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('longer than 4,000 characters');
+    expect(alert.textContent).not.toContain('ZZZ');
+  });
+
+  it('refuses a file over 2 MB from its size, before reading it', async () => {
+    render(<DiscussionSignals experimentId="exp-1" />);
+    const input = await screen.findByLabelText('Open CSV file');
+    const big = new File(['x'], 'big.csv', { type: 'text/csv' });
+    Object.defineProperty(big, 'size', { value: 2 * 1024 * 1024 + 1 });
+    const readSpy = vi.spyOn(FileReader.prototype, 'readAsText');
+    fireEvent.change(input, { target: { files: [big] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('larger than 2 MB');
+    expect(readSpy).not.toHaveBeenCalled();
+  });
+
+  it('clears earlier rows when a later file is refused', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover')]);
+    await screen.findByText(/^Loaded /);
+    fireEvent.change(screen.getByLabelText('Open CSV file'), {
+      target: { files: [csvFile([['Ticket key'], ['TST-1']])] },
+    });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText('Observation for TST-1')).toBeNull();
+  });
+});
+
+describe('people', () => {
+  it('ignores an extra Assignee column and never renders its values', async () => {
+    const NAME = 'Person Sentinel Alpha';
+    await open([
+      [...HEADER, 'Assignee'],
+      [...signalRow('TST-1', 'Carryover'), NAME],
+      [...signalRow('TST-2', 'Cancellation'), NAME],
+    ]);
+    await screen.findByText(/^Loaded /);
+    expect(screen.getByText('Columns ignored and not shown: Assignee.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(NAME);
+    expect(document.body.innerHTML).not.toContain(NAME);
+    expect(screen.queryByRole('columnheader', { name: 'Assignee' })).toBeNull();
+  });
+});
+
+describe('drill-down links', () => {
+  it('links a ticket in the snapshot to Jira, its timeline, its measure and the preparation page', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover')]);
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    const jira = within(table).getByRole('link', { name: /^TST-1 \(opens Jira in a new tab\)$/ });
+    expect(jira).toHaveAttribute('href', 'https://example.atlassian.net/browse/TST-1');
+    expect(jira).toHaveAttribute('target', '_blank');
+    expect(jira).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(table).getByRole('link', { name: 'Timeline for TST-1' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/snapshots/snap-2b#item-10001',
+    );
+    expect(within(table).getByRole('link', { name: 'Measure for TST-1' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/snapshots/snap-2b#measure-carry_over_rate',
+    );
+    expect(within(table).getByRole('link', { name: 'Prepare for TST-1' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/snapshots/snap-2b/prepare',
+    );
+    expect(within(table).queryByText("Not in this Sprint's data")).toBeNull();
+  });
+
+  it('uses the category→measure map and leaves out a measure the snapshot lacks or the map omits', async () => {
+    await open([
+      HEADER,
+      signalRow('TST-1', 'Stalled in status'),
+      signalRow('TST-2', 'Unstarted work'), // never_started_share is not in this snapshot
+      signalRow('TST-1', 'Work split or cloning'), // no mapped measure
+    ]);
+    const stalled = await screen.findByRole('table', { name: /Stalled in status/ });
+    expect(within(stalled).getByRole('link', { name: 'Measure for TST-1' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/snapshots/snap-2b#measure-status_age',
+    );
+    const unstarted = screen.getByRole('table', { name: /Unstarted work/ });
+    expect(within(unstarted).queryByRole('link', { name: /Measure for/ })).toBeNull();
+    expect(within(unstarted).getByRole('link', { name: 'Timeline for TST-2' })).toBeInTheDocument();
+    const split = screen.getByRole('table', { name: /Work split or cloning/ });
+    expect(within(split).queryByRole('link', { name: /Measure for/ })).toBeNull();
+  });
+
+  it("says a valid key that is not in the Snapshot is not in this Sprint's data, with only a Jira link", async () => {
+    await open([HEADER, signalRow('TST-9', 'Cancellation')]);
+    const table = await screen.findByRole('table', { name: /Cancellation/ });
+    expect(within(table).getByText("Not in this Sprint's data")).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: /^TST-9 \(opens Jira in a new tab\)$/ })).toHaveAttribute(
+      'href',
+      'https://example.atlassian.net/browse/TST-9',
+    );
+    expect(within(table).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('shows an invalid key as plain text with a note and no links', async () => {
+    await open([HEADER, signalRow('not a key', 'Carryover'), signalRow('tst-1', 'Cancellation')]);
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    expect(within(table).getByText('not a key')).toBeInTheDocument();
+    expect(within(table).getByText('Not a valid ticket key, so no links are offered.')).toBeInTheDocument();
+    expect(within(table).queryByRole('link')).toBeNull();
+    const lower = screen.getByRole('table', { name: /Cancellation/ });
+    expect(within(lower).queryByRole('link')).toBeNull();
+  });
+
+  it('offers no links, and says why, for a Sprint without a snapshot', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover')], undefined, 'Sprint C');
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    expect(within(table).queryByRole('link')).toBeNull();
+    expect(within(table).getByText(/No snapshot data for this Sprint/)).toBeInTheDocument();
+  });
+});
+
+describe('Rovo prompt', () => {
+  it('copies the prompt with the Sprint and board names filled in', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    await waitFor(() => expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent(BOARD_NAME));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const text = writeText.mock.calls[0]?.[0] as string;
+    expect(text).toContain('for Sprint C with the Synthetic Board team.');
+    expect(text).not.toContain('{sprintName}');
+    expect(text).not.toContain('{teamName}');
+    expect(await screen.findByText('Prompt copied.')).toBeInTheDocument();
+  });
+
+  it('shows the prompt in a collapsible details element and follows the chosen Sprint', async () => {
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    const details = screen.getByText('Show the Rovo prompt').closest('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    fireEvent.change(screen.getByLabelText('Sprint'), { target: { value: 'it-1' } });
+    await waitFor(() => expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent('for Sprint A with'));
+  });
+
+  it('says when copying is not available', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      configurable: true,
+    });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+    expect(await screen.findByText(/Copying is not available here/)).toBeInTheDocument();
+  });
+});
+
+describe('the file never leaves the browser (R22.1 to R22.3)', () => {
+  const SENTINEL = 'SENTINEL-COMMENT-TEXT-7731';
+  const FILE_NAME = 'SENTINEL-FILE-NAME-5520.csv';
+
+  it('makes no request carrying file data and writes nothing to storage, cookies or logs', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchSpy);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    // Replace both stores outright so a write through either object is seen.
+    const storeWrites = vi.fn();
+    const fakeStore = { setItem: storeWrites, getItem: vi.fn(() => null), removeItem: vi.fn(), clear: vi.fn() };
+    vi.stubGlobal('localStorage', fakeStore);
+    vi.stubGlobal('sessionStorage', fakeStore);
+    const beacon = vi.fn();
+    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true });
+    const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => undefined),
+    );
+    const idbOpen = vi.fn();
+    vi.stubGlobal('indexedDB', { open: idbOpen });
+
+    await open(
+      [
+        [...HEADER, 'Assignee'],
+        [...signalRow('TST-1', 'Carryover', { obs: SENTINEL, e: `evidence ${SENTINEL}` }), 'Person Sentinel Beta'],
+      ],
+      FILE_NAME,
+    );
+    expect(await screen.findByText(new RegExp(`^Loaded ${FILE_NAME}`))).toBeInTheDocument();
+    expect(screen.getByText(SENTINEL)).toBeInTheDocument();
+
+    // Every call made through the API hook: URL and any body.
+    const calls = [api.get, api.post, api.patch, api.request, api.del].flatMap((fn) => fn.mock.calls);
+    expect(calls.length).toBeGreaterThan(0);
+    const serialised = JSON.stringify(calls);
+    for (const secret of [SENTINEL, FILE_NAME, 'Person Sentinel Beta', 'Carryover']) {
+      expect(serialised).not.toContain(secret);
+    }
+    // Only GETs are made.
+    for (const fn of [api.post, api.patch, api.request, api.del]) expect(fn).not.toHaveBeenCalled();
+
+    // Direct network paths.
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(beacon).not.toHaveBeenCalled();
+    // Storage, cookies, IndexedDB.
+    expect(setItem).not.toHaveBeenCalled();
+    expect(storeWrites).not.toHaveBeenCalled();
+    expect(document.cookie).toBe('');
+    expect(idbOpen).not.toHaveBeenCalled();
+    // Logs.
+    for (const spy of consoleSpies) expect(JSON.stringify(spy.mock.calls)).not.toContain(SENTINEL);
+  });
+
+  it('holds nothing after Clear', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover', { obs: SENTINEL })], FILE_NAME);
+    await screen.findByText(SENTINEL);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(document.body.textContent).not.toContain(SENTINEL);
+    expect(document.body.textContent).not.toContain(FILE_NAME);
+  });
+});
+
+describe('ExperimentNav', () => {
+  it('lists the four pages, marks the current one and links the others', () => {
+    render(<ExperimentNav experimentId="exp-1" current="signals" />);
+    const nav = screen.getByRole('navigation', { name: 'Experiment sections' });
+    expect(within(nav).getByText('Discussion signals')).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Setup' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1',
+    );
+    expect(within(nav).getByRole('link', { name: 'Comparison' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1/comparison',
+    );
+    expect(within(nav).getByRole('link', { name: 'Coverage' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1/coverage',
+    );
+    expect(within(nav).queryByRole('link', { name: 'Discussion signals' })).toBeNull();
+  });
+
+  it('links Discussion signals from the other pages', () => {
+    render(<ExperimentNav experimentId="exp-1" current="setup" />);
+    expect(screen.getByRole('link', { name: 'Discussion signals' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1/signals',
+    );
+    expect(screen.getByText('Setup')).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+describe('route page', () => {
+  it('is a plain not-found with the experiments flag off', async () => {
+    api.experimentsEnabled.mockReturnValue(false);
+    const page = await import('@/app/admin/diagnostics/experiments/[experimentId]/signals/page');
+    await expect(
+      Promise.resolve().then(() => page.default({ params: Promise.resolve({ experimentId: 'e' }) })),
+    ).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('renders the breadcrumb, nav and page with the flag on', async () => {
+    const page = await import('@/app/admin/diagnostics/experiments/[experimentId]/signals/page');
+    const element = await page.default({ params: Promise.resolve({ experimentId: 'exp-1' }) });
+    render(element);
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Experiment sections' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Sprint')).toBeInTheDocument();
+  });
+});

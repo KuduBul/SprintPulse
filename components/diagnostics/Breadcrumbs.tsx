@@ -49,12 +49,15 @@ export function boardCrumbs(
   return crumbs;
 }
 
-/** Trail up to an experiment: Diagnostics > Experiments > Experiment. */
+/**
+ * Trail up to an experiment: Diagnostics > Experiments > Experiment. The
+ * "Experiment" crumb lands on the primary page, Discussion signals (R22.14).
+ */
 export function experimentCrumbs(experimentId: string): Crumb[] {
   return [
     DIAGNOSTICS_HOME,
     EXPERIMENTS_CRUMB,
-    { label: 'Experiment', href: `/admin/diagnostics/experiments/${experimentId}` },
+    { label: 'Experiment', href: `/admin/diagnostics/experiments/${experimentId}/signals` },
   ];
 }
 

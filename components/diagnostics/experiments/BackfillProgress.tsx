@@ -113,7 +113,7 @@ export function BackfillProgress({ backfillId, experimentId = null }: BackfillPr
     DIAGNOSTICS_HOME,
     EXPERIMENTS_CRUMB,
     ...(experimentId
-      ? [{ label: 'Experiment', href: `/admin/diagnostics/experiments/${experimentId}` } as Crumb]
+      ? [{ label: 'Experiment', href: `/admin/diagnostics/experiments/${experimentId}/signals` } as Crumb]
       : []),
     { label: 'Backfill' },
   ];

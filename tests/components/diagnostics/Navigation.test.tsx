@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), push: vi.fn() }));
 vi.mock('@/lib/hooks/useApi', () => ({ useApi: () => ({ get: api.get, post: api.post }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: api.push }) }));
 
-import { Breadcrumbs, boardCrumbs, withCurrent } from '@/components/diagnostics/Breadcrumbs';
+import { Breadcrumbs, boardCrumbs, experimentCrumbs, withCurrent } from '@/components/diagnostics/Breadcrumbs';
 import { JobProgress } from '@/components/diagnostics/JobProgress';
 import { ConnectionDetail } from '@/components/diagnostics/ConnectionDetail';
 import { ConnectionsList } from '@/components/diagnostics/ConnectionsList';
@@ -203,6 +203,38 @@ describe('load errors link back to the parent screen', () => {
     );
   });
 
+  it('experiment list rows and experiment breadcrumbs land on Discussion signals', async () => {
+    mockGets({
+      '/api/diagnostics/experiments': {
+        status: 200,
+        data: [
+          {
+            id: 'exp-1',
+            connectionScopeId: SCOPE,
+            name: 'Synthetic trial',
+            description: null,
+            status: 'running',
+            plannedIterationCount: 3,
+            startedAt: null,
+            createdAt: '2030-01-01T00:00:00.000Z',
+            updatedAt: '2030-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    });
+    const list = render(<ExperimentList />);
+    expect(await screen.findByRole('link', { name: 'Synthetic trial' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1/signals',
+    );
+    list.unmount();
+    render(<Breadcrumbs items={withCurrent(experimentCrumbs('exp-1'), 'Setup')} />);
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(nav).getByRole('link', { name: 'Experiment' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/experiments/exp-1/signals',
+    );
+  });
   it('experiment list links back to Diagnostics home', async () => {
     mockGets({ '/api/diagnostics/experiments': notFound });
     render(<ExperimentList />);
@@ -217,7 +249,7 @@ describe('load errors link back to the parent screen', () => {
     const first = render(<CoveragePanel experimentId="exp-1" />);
     expect(await screen.findByRole('link', { name: 'Back to experiment' })).toHaveAttribute(
       'href',
-      '/admin/diagnostics/experiments/exp-1',
+      '/admin/diagnostics/experiments/exp-1/signals',
     );
     first.unmount();
     api.get.mockImplementation(async () => notFound);

@@ -227,6 +227,11 @@ describe('24.2 flag off', () => {
       { params: Promise.resolve({ experimentId: 'e' }) },
     ],
     [
+      'signals',
+      () => import('@/app/admin/diagnostics/experiments/[experimentId]/signals/page'),
+      { params: Promise.resolve({ experimentId: 'e' }) },
+    ],
+    [
       'coverage',
       () => import('@/app/admin/diagnostics/experiments/[experimentId]/coverage/page'),
       { params: Promise.resolve({ experimentId: 'e' }) },

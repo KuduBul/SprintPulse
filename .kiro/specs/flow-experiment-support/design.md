@@ -314,7 +314,93 @@ All routes are `withDiagnosticsFlag(withExperimentsFlag(withAuth(...)))` with Zo
 - `/admin/diagnostics/experiments/[id]/coverage`: the Coverage_Panel.
 - `/admin/diagnostics/scopes/[scopeId]/definitions`: a form for the new configuration fields with field-level errors and the `baseVersion` conflict display, reusing the existing configuration route and `UnknownValue` components. The Backlog_Status_Set is a checklist of the board's statuses (name, ID and status category as a hint, every box unticked by default), with help text: "Tick every status that means work has not started. The clock for age and cycle time starts when an item leaves these statuses."
 
+- `/admin/diagnostics/experiments/[id]/signals`: the Discussion_Signals_Page, the primary page of an experiment (Requirement 22). The experiments list and the experiment breadcrumb link here; Setup, Comparison and Coverage stay one click away through the shared `ExperimentNav`.
+
 The language rules (Requirement 17.4, 20) are enforced by extending `PROHIBITED_TERMS` and by a test that scans the new components' fixed strings.
+
+## Discussion signals (browser-only) (R22)
+
+The owner prepares a "Discussion signals" CSV outside SprintPulse (Atlassian Rovo, from Jira data including comments). SprintPulse reads it in the browser and shows it beside the Sprint's evidence. Comment-derived text must never reach Vercel or Supabase, so there is no endpoint, table, audit record or log for it.
+
+### Components and modules
+
+| Path | Role |
+|------|------|
+| `lib/diagnostics/signals/categories.ts` | Fixed category list, display order, `canonicalCategory`, and the category→measure map. |
+| `lib/diagnostics/signals/parseSignalsCsv.ts` | Pure RFC 4180 reader (`parseCsvRecords`), writer (`writeCsvRecords`, used by tests) and `parseSignalsCsv`. No dependency, no I/O. |
+| `lib/diagnostics/signals/rovoPrompt.ts` | Generic prompt template with `{sprintName}` and `{teamName}`; `buildRovoPrompt`. |
+| `components/diagnostics/experiments/DiscussionSignals.tsx` | Client component: Sprint picker, Snapshot summary, file input, filters, grouped tables, drill-down links. |
+| `components/diagnostics/experiments/ExperimentNav.tsx` | Shared in-page nav: Discussion signals, Setup, Comparison, Coverage. |
+| `app/admin/diagnostics/experiments/[experimentId]/signals/page.tsx` | Flag-gated route (not-found unless both flags are `"true"`). |
+| `SnapshotDetail.tsx` | Gains `id="measure-<measureId>"` on each Measure row and a "Work item timelines" section with `id="item-<sourceId>"` per Work_Item. |
+
+### Data flow
+
+```mermaid
+flowchart LR
+  F[CSV file chosen by owner] -->|File API: file.text()| P[parseSignalsCsv in the browser]
+  P -->|rows only, no file text| S[React state in DiscussionSignals]
+  S --> R[Plain-text render: tables, filters, links]
+  A[(Existing APIs: experiment, iterations, snapshots list, snapshot detail)] -->|GET only| S
+  S -. never .-> N[Network, Storage, cookies, logs, audit]
+```
+
+The only requests the page makes are the existing GETs for the experiment, its board's Iterations, the board's Snapshot list, one Snapshot detail and the board context. None carries file data: their URLs hold only identifiers from the route and the Snapshot. The file's text is a local variable inside the change handler; state holds the parsed rows, the file name, the ignored column names and the counts. Reload, navigation or the Clear button drops them.
+
+### Parser
+
+`parseSignalsCsv(text, { byteLength? })` returns `{ ok: true, rows, ignoredColumns }` or `{ ok: false, error }`.
+
+1. Strip one leading BOM. Reject when the size is above 2 MB.
+2. `parseCsvRecords`: a small state machine over characters. Quoted fields allow `""`, commas, CR and LF. Records end at CRLF, LF or a lone CR outside quotes. Fully empty unquoted lines are skipped. A field above 4,000 characters, or more than 2,000 data records, stops the read at once. An unterminated quote is an error.
+3. The first record is the header. Each header cell is trimmed and lower-cased. The six required columns are found by name; extra columns are listed in `ignoredColumns` (names only) and their values are dropped as each row is built.
+4. Each data row becomes `{ rowNumber, ticketKey, categoryRaw, category, isKnownCategory, observation, question, evidence, gap }`. Rows with every required field empty are skipped.
+
+Error codes: `EMPTY_FILE`, `FILE_TOO_LARGE`, `TOO_MANY_ROWS`, `FIELD_TOO_LONG`, `UNTERMINATED_QUOTE`, `MISSING_COLUMN`. Messages name limits, columns and row numbers, never file content.
+
+### Category→measure map
+
+| Category | Measure id |
+|----------|-----------|
+| Carryover | `carry_over_rate` |
+| Recorded blocker or dependency | `blocking_incidence_per_10` |
+| Impediment flagging | `blocking_incidence_per_10` |
+| Scope added mid-sprint | `scope_added_count` |
+| Scope removed mid-sprint | `scope_removed_count` |
+| Stalled in status | `status_age` |
+| Late start | `item_age` |
+| Unstarted work | `never_started_share` |
+| Status reset or rapid transitions | `backward_transitions` |
+| Cancellation | `cancelled_count` |
+| Testing deferred or queued | `time_in_testing` |
+| Work split or cloning, Estimate change or missing estimate, Done definition or board mapping, Other | none |
+
+The Measure link is offered only when the Snapshot contains that Measure.
+
+### Drill-down links
+
+- Jira: the Work_Item's `sourceLink` from the Snapshot detail response. For a valid key that is not in the Snapshot, the https origin of any `sourceLink` in the response is reused to build `<origin>/browse/<KEY>`; with no known origin, no Jira link is shown.
+- Timeline: `/admin/diagnostics/snapshots/<id>#item-<sourceId>`. The Snapshot page opens the matching timeline and scrolls to it after load.
+- Measure: `/admin/diagnostics/snapshots/<id>#measure-<measureId>`.
+- Prepare: `/admin/diagnostics/snapshots/<id>/prepare` (facilitator-only already).
+
+### Error and empty states
+
+| State | Behaviour |
+|-------|-----------|
+| Experiment or Iterations fail to load | Alert with Retry; nothing else renders. |
+| No assigned Iterations | Explanation and a link to Setup. |
+| No published Snapshot for the Sprint | Text saying so, link to the board page to refresh; the file can still be opened, rows show "Not in this Sprint's data" without links. |
+| Snapshot fails to load | Alert; file still usable without drill-down. |
+| Missing column, over a limit, unterminated quote | Alert naming the problem; no rows rendered; any earlier rows are cleared. |
+| Header only | Status says 0 signals across 0 tickets. |
+| Unknown category | Grouped under "Other"; the original value is shown on the row. |
+| Invalid ticket key | Plain text with a note; no links. |
+| Clipboard unavailable | Message to select the prompt text in the panel instead. |
+
+### Testing
+
+Parser unit and property tests (round-trip against the writer, arbitrary Unicode, embedded quotes and newlines, limits). Component tests with synthetic data only: groups and counts, missing column, ignored column absent from the DOM, limits, unknown key, drill-down hrefs, prompt filling, and a no-network, no-Storage test with a sentinel string. Navigation tests updated for the new primary page.
 
 ## Correctness Properties
 
@@ -334,6 +420,8 @@ The language rules (Requirement 17.4, 20) are enforced by extending `PROHIBITED_
 - **FX-P14 CSV safety**: no exported cell begins with a formula character unquoted by a single quote.
 - **FX-P15 Period assignment**: baseline starts before experiment; each Iteration appears once.
 - **FX-P16 Backfill resumability**: re-running `step` after any interruption never starts a second job for the same Iteration.
+- **FX-P17 CSV round-trip**: writing any list of records and parsing the result returns the same records, including quotes, commas and CR or LF inside fields.
+- **FX-P18 Ignored columns**: no value from a column outside the six required ones appears in the parsed rows.
 
 ## Testing Strategy
 

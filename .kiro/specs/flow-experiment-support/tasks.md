@@ -317,3 +317,29 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 
 - [ ] 25. Final checkpoint
   - Run the full verification gate: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm test` with both flags unset, `npm run test:smoke`. Ask the user if questions arise.
+
+### Milestone G: Discussion signals (browser-only)
+- [ ] 26. Discussion signals
+  - [x] 26.1 Spec: Requirement 22, the design section, FX-P17 and FX-P18, and this task group
+    - _Requirements: 22.1 to 22.24_
+  - [x] 26.2 Pure modules: `lib/diagnostics/signals/categories.ts`, `parseSignalsCsv.ts`, `rovoPrompt.ts`
+    - RFC 4180 reader and writer, limits (2 MB, 2,000 rows, 4,000 characters), column check, category matching, category→measure map, prompt template with `{sprintName}` and `{teamName}` only
+    - _Requirements: 22.7, 22.8, 22.9, 22.10, 22.11, 22.12, 22.22_
+  - [x]* 26.3 Write parser unit and property tests
+    - **Property FX-P17: CSV round-trip**
+    - **Property FX-P18: ignored columns never reach the rows**
+    - **Validates: Requirements 22.6, 22.10**
+  - [x] 26.4 Build the Discussion_Signals_Page and route
+    - `DiscussionSignals.tsx`, `signals/page.tsx` gated like the other experiment pages; Sprint picker, Snapshot summary, file input, Copy prompt, grouped tables, filter, search, Clear, drill-down links; no network request or storage write carries file data
+    - _Requirements: 22.1 to 22.6, 22.13, 22.15 to 22.20, 22.22 to 22.24_
+  - [x] 26.5 Add Snapshot detail anchors
+    - `id="measure-<measureId>"` on Measure rows; "Work item timelines" section with `id="item-<sourceId>"`; scroll and open on a matching hash
+    - _Requirements: 22.21_
+  - [x] 26.6 Make Discussion signals the primary experiment page
+    - Experiments list and breadcrumbs link to `/signals`; shared `ExperimentNav` on Discussion signals, Setup, Comparison and Coverage
+    - _Requirements: 22.14_
+  - [x]* 26.7 Write component and navigation tests
+    - Groups and counts, missing column, ignored "Assignee" column absent from the DOM, limits, unknown key, drill-down hrefs, prompt filling, no network and no Storage write with a sentinel string; updated navigation and list tests
+    - _Requirements: 22.2, 22.3, 22.6, 22.9, 22.11, 22.20, 22.22_
+  - [ ] 26.8 Checkpoint: Discussion signals
+    - `npx tsc --noEmit` and `npx vitest run tests/unit tests/components tests/integration tests/properties` pass. Owner-assisted: open the real CSV from Rovo on a real Sprint and check the drill-down links.

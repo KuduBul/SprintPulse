@@ -6,7 +6,8 @@
 import { notFound } from 'next/navigation';
 import { ExperimentSetup } from '@/components/diagnostics/experiments/ExperimentSetup';
 import { isExperimentsEnabled } from '@/lib/diagnostics/flag';
-import { Breadcrumbs, DIAGNOSTICS_HOME, EXPERIMENTS_CRUMB } from '@/components/diagnostics/Breadcrumbs';
+import { Breadcrumbs, experimentCrumbs } from '@/components/diagnostics/Breadcrumbs';
+import { ExperimentNav } from '@/components/diagnostics/experiments/ExperimentNav';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,8 @@ export default async function DiagnosticsExperimentPage({
   const { experimentId } = await params;
   return (
     <>
-      <Breadcrumbs items={[DIAGNOSTICS_HOME, EXPERIMENTS_CRUMB, { label: 'Experiment' }]} />
+      <Breadcrumbs items={[...experimentCrumbs(experimentId), { label: 'Setup' }]} />
+      <ExperimentNav experimentId={experimentId} current="setup" />
       <ExperimentSetup experimentId={experimentId} />
     </>
   );

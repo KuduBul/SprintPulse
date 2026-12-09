@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation';
 import { CoveragePanel } from '@/components/diagnostics/experiments/CoveragePanel';
 import { isExperimentsEnabled } from '@/lib/diagnostics/flag';
 import { Breadcrumbs, experimentCrumbs } from '@/components/diagnostics/Breadcrumbs';
+import { ExperimentNav } from '@/components/diagnostics/experiments/ExperimentNav';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ export default async function DiagnosticsCoveragePanelPage({
   return (
     <>
       <Breadcrumbs items={[...experimentCrumbs(experimentId), { label: 'Coverage' }]} />
+      <ExperimentNav experimentId={experimentId} current="coverage" />
       <CoveragePanel experimentId={experimentId} />
     </>
   );

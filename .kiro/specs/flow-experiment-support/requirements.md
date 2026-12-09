@@ -45,6 +45,8 @@ Terms defined in the base spec (Facilitator, Connection, Scope, Connection_Scope
 - **Comparison_View**: The screen and API that show per-Iteration Measures side by side for the baseline and experiment periods.
 - **Backfill_Run**: A persisted, resumable request to build Evidence_Snapshots for an ordered list of past Iterations with the current definitions.
 - **Coverage_Panel**: The panel that reports how completely the experiment instrumentation (blocker category, demand class, readiness) is being recorded.
+- **Discussion_Signals_Page**: The primary page of an experiment. It opens a CSV prepared outside SprintPulse and shows it beside the Sprint's Snapshot, in the browser only (Requirement 22).
+- **Rovo_Prompt**: The generic prompt text the Facilitator copies into Atlassian Rovo to prepare the Discussion signals CSV. It holds only the placeholders `{sprintName}` and `{teamName}`.
 
 ## Requirements
 
@@ -306,6 +308,51 @@ Terms defined in the base spec (Facilitator, Connection, Scope, Connection_Scope
 3. THE Evidence_Engine SHALL provide synthetic golden fixtures, using only the synthetic hosts, keys and names of the base spec, for at least: done versus cancelled with items already done at start; commitment completion with a removed and an added item; WIP and `wip_series` across a DST change; cycle time and lead time with a reopened item; an absent versus recorded Blocking_Signal; blocker categories with an unmatched value; demand classification with first-match precedence; readiness not configured; testing runway with a late entry; a bulk-clone Sprint; started-clock cases (created outside Backlog, returned to Backlog and restarted, waiting in a dependency status counted as started, `backlogStatusIds` not configured); and a three-Iteration baseline against a three-Iteration experiment comparison including a definition change.
 4. THE golden fixture harness SHALL pin every new Rule_Version and the Measure_Set_Version, and SHALL fail with a message naming the fixture and the changed version, as Base Requirement 31 criterion 6.
 5. THE Evidence_Engine SHALL pass the existing test suite unchanged with the Diagnostics_Flag and `DIAGNOSTICS_EXPERIMENTS_ENABLED` unset.
+
+### Requirement 22: Discussion signals (browser-only)
+
+**User Story:** As a Facilitator, I want to open a "Discussion signals" CSV, prepared outside SprintPulse from Jira data including comments, beside the Sprint's measured evidence, so that the team can pick factual signals to talk about without any comment-derived text reaching SprintPulse's servers.
+
+#### Acceptance Criteria
+
+**Data policy (never leaves the browser)**
+
+1. THE Discussion_Signals_Page SHALL read the chosen file with the browser File API only, and SHALL hold the parsed rows in React component state only.
+2. WHEN a file is opened, THE Discussion_Signals_Page SHALL NOT issue any network request whose URL, headers or body contains the file name, the file content or any value parsed from it. No request SHALL be added that receives the file.
+3. THE Discussion_Signals_Page SHALL NOT write the file name, content or parsed values to `localStorage`, `sessionStorage`, IndexedDB, cookies, the database, an audit record or any log (console included).
+4. WHEN the page is reloaded, navigated away from or closed, THE parsed rows SHALL be gone. THE status message SHALL say "Not saved — reloading the page clears it."
+5. THE Evidence_Engine SHALL NOT add a Prisma model, API route, audit action or retention class for Discussion signals.
+
+**No people**
+
+6. THE page SHALL NOT render, store or count any column other than the six required columns. WHEN the file has other columns, THE page SHALL ignore their values and show a note that lists the ignored column names only.
+7. THE Rovo_Prompt SHALL instruct that no person's name, username, email address or account ID appears in any column.
+
+**CSV contract**
+
+8. THE parser SHALL require the columns "Ticket key", "Signal category", "Factual observation", "Discussion question", "Evidence fields or values" and "Uncertainty or data gap", matched after trimming whitespace and removing a UTF-8 byte order mark, and compared case-insensitively. Columns are found by name, so extra columns may sit anywhere.
+9. IF a required column is missing, THEN THE page SHALL render an error that names each missing column and SHALL render no signal rows.
+10. THE parser SHALL read RFC 4180 CSV: quoted fields, doubled quotes inside quoted fields, commas, CR and LF inside quoted fields, and CRLF or LF record ends. Writing then parsing any list of records SHALL return the same records.
+11. IF the file is larger than 2 MB, has more than 2,000 data rows, or has any field longer than 4,000 characters, THEN THE page SHALL render an error that names the limit and SHALL render no signal rows. THE error SHALL NOT quote file content.
+12. THE parser SHALL match a category against the fixed list (Carryover; Recorded blocker or dependency; Impediment flagging; Scope added mid-sprint; Scope removed mid-sprint; Stalled in status; Late start; Unstarted work; Status reset or rapid transitions; Work split or cloning; Cancellation; Estimate change or missing estimate; Done definition or board mapping; Testing deferred or queued; Other), case-insensitively. WHEN a value is not in the list, THE page SHALL group the row under "Other" and SHALL show the original value as text on the row.
+13. THE page SHALL render every parsed value as plain React text. It SHALL NOT use `dangerouslySetInnerHTML`, and a value that begins with `=`, `+`, `-` or `@` SHALL be shown unchanged as text.
+
+**Page, navigation and drill-down**
+
+14. THE Discussion_Signals_Page SHALL be the primary page of an experiment: THE experiments list and the experiment breadcrumbs SHALL link to it, and the experiment pages (Discussion signals, Setup, Comparison, Coverage) SHALL share one in-page navigation that marks the current page.
+15. THE page SHALL be reachable only when the Diagnostics flag and `DIAGNOSTICS_EXPERIMENTS_ENABLED` are both exactly `"true"`, and SHALL otherwise return the generic not-found response.
+16. THE page SHALL offer a Sprint picker of the experiment's assigned Iterations, experiment period first and then baseline, most recent first within each, defaulting to the most recent experiment Iteration. WHEN the experiment has no assigned Iterations, THE page SHALL say so and link to Setup.
+17. THE page SHALL show, from the latest published Snapshot of the chosen Iteration, the committed, done, cancelled, scope-added and scope-removed counts with links to the Snapshot, Comparison and Coverage. WHEN there is no published Snapshot, THE page SHALL say so and link to the board page to refresh.
+18. WHEN a file is loaded, THE page SHALL show "Loaded <file name>: N signals across M tickets. Not saved — reloading the page clears it." in a polite live region and SHALL move focus to that message.
+19. THE page SHALL group signals by category in the fixed order with a heading and count per group, one table per group with the columns Ticket, Factual observation, Discussion question, Evidence and Data gap, and SHALL offer a category filter, a text search and a Clear button that removes the rows from state.
+20. WHEN a ticket key matches `^[A-Z][A-Z0-9_]*-\d+$` and is in the Snapshot, THE row SHALL link to Jira (new tab, with "(opens Jira in a new tab)" for screen readers), to the ticket's timeline on the Snapshot detail page, to the related Measure on the Snapshot detail page (by the category-to-measure map) and to the preparation page. WHEN the key is not in the Snapshot, THE row SHALL say "Not in this Sprint's data" and SHALL offer only the Jira link, and only when the Jira site is known from data the API already returned. WHEN the key does not match the pattern, THE row SHALL show it as plain text with a note.
+21. THE Snapshot detail page SHALL carry stable anchors `item-<sourceId>` per Work_Item and `measure-<measureId>` per Measure for the drill-down links.
+
+**Rovo prompt and accessibility**
+
+22. THE page SHALL offer a "Copy prompt" button and a collapsible view of the Rovo_Prompt, with the Sprint name and board name filled in. THE prompt template in source SHALL hold only the placeholders `{sprintName}` and `{teamName}`, never a real team, board or Sprint name.
+23. THE page SHALL satisfy Requirement 17 criterion 7: labelled controls, tables with captions and header cells, keyboard operation, meaning carried by text rather than colour, and a layout that works at 200 percent zoom.
+24. THE page's own fixed text SHALL contain no word from the prohibited-term list and SHALL present signals as prompts for discussion, not as causes. The Rovo_Prompt is owner-approved wording, kept in `lib/diagnostics/signals/rovoPrompt.ts` and shown verbatim, and is outside this scan. Text from the opened file is shown as written and is not scanned.
 
 ## Owner Decisions
 
