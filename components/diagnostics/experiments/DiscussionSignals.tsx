@@ -18,6 +18,11 @@
  * - /api/diagnostics/connection-scopes/{scopeId}/snapshots
  * - /api/diagnostics/snapshots/{snapshotId}
  * - /api/diagnostics/connection-scopes (board name, via useBoardContext)
+ *
+ * The one exception is POST /api/diagnostics/experiments/{id}/discussion-retro
+ * ("Start retro from these signals", retro flag on, owner-initiated). Its body
+ * is ONLY validated ticket keys, fixed category names, the Iteration id and the
+ * Sprint display name; see StartRetroFromSignals and lib/diagnostics/signals/retroPayload.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -39,6 +44,7 @@ import {
 } from '@/lib/diagnostics/signals/parseSignalsCsv';
 import { buildRovoPrompt } from '@/lib/diagnostics/signals/rovoPrompt';
 import { describeApiError, formatUtcDate } from './format';
+import { StartRetroFromSignals } from './StartRetroFromSignals';
 
 export interface DiscussionSignalsProps {
   experimentId: string;
@@ -753,6 +759,17 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
           </p>
         )}
       </section>
+
+      {/* ---- Retro (keys and category names only) ------------------------- */}
+      {signals && selected && (
+        <StartRetroFromSignals
+          key={loadedCount}
+          experimentId={experimentId}
+          iterationId={selected.iterationId}
+          sprintName={selected.name}
+          rows={rows}
+        />
+      )}
 
       {/* ---- Signals ----------------------------------------------------- */}
       {signals && (

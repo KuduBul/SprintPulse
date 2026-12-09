@@ -341,5 +341,19 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
   - [x]* 26.7 Write component and navigation tests
     - Groups and counts, missing column, ignored "Assignee" column absent from the DOM, limits, unknown key, drill-down hrefs, prompt filling, no network and no Storage write with a sentinel string; updated navigation and list tests
     - _Requirements: 22.2, 22.3, 22.6, 22.9, 22.11, 22.20, 22.22_
+  - [x] 26.9 Spec: Requirement 22 criteria 25 to 33, the design section "Start retro from these signals"
+    - _Requirements: 22.5, 22.25 to 22.33_
+  - [x] 26.10 Retro creation path: optional `tx`, `starterCards`, `maxLanes` and audit counts on `retroService.createBoard`; optional `tx` on `pollService.createPoll`; starter cards visible to participants in gather
+    - _Requirements: 22.30, 22.31_
+  - [x] 26.11 Strict validator, `discussionRetroService` and the `discussion-retro` route
+    - Strict allow-list (keys, fixed categories, Iteration id, Sprint name), limits, flag order, ownership including the team, one transaction with audit
+    - _Requirements: 22.26 to 22.31_
+  - [x] 26.12 `buildRetroPayload` and `StartRetroFromSignals` on the Discussion_Signals_Page
+    - Button visibility, explanation text, request, new-tab open, link, share link and QR code
+    - _Requirements: 22.25, 22.26, 22.32_
+  - [x]* 26.13 Write tests for the retro feature
+    - Validator (extra text fields rejected, limits, de-duplication), route (flag-off 404, 400 without echo, 401, 403, 404), service (lanes and cards as specified, audit in the transaction, ownership), payload builder, component (visibility with flag and file, body holds none of the sentinel text, new-tab navigation)
+    - **Property FX-P19: the retro request carries no signal text**
+    - _Requirements: 22.25 to 22.33_
   - [ ] 26.8 Checkpoint: Discussion signals
     - `npx tsc --noEmit` and `npx vitest run tests/unit tests/components tests/integration tests/properties` pass. Owner-assisted: open the real CSV from Rovo on a real Sprint and check the drill-down links.

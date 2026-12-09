@@ -44,7 +44,7 @@ export interface PublicPollView {
  * Interface for the Poll Service.
  */
 export interface PollService {
-  createPoll(data: CreatePollInput, userId: string): Promise<Poll>;
+  createPoll(data: CreatePollInput, userId: string, tx?: PrismaTransactionClient): Promise<Poll>;
   updatePoll(id: string, data: UpdatePollInput, userId: string): Promise<Poll | null>;
   deletePoll(id: string, userId: string): Promise<boolean>;
   clonePoll(id: string, userId: string): Promise<Poll | null>;
@@ -64,10 +64,9 @@ export interface PollService {
  */
 export function createPollService(): PollService {
   return {
-    async createPoll(data: CreatePollInput, userId: string): Promise<Poll> {
-      const poll = await prisma.$transaction(async (tx: PrismaTransactionClient) => {
+    async createPoll(data: CreatePollInput, userId: string, outerTx?: PrismaTransactionClient): Promise<Poll> {
+      const write = async (tx: PrismaTransactionClient): Promise<Poll> => {
         const accessToken = tokenService.generateToken();
-
         const created = await tx.poll.create({
           data: {
             title: data.title,
@@ -79,7 +78,6 @@ export function createPollService(): PollService {
             facilitatorState: DEFAULT_FACILITATOR_STATE as unknown as Prisma.InputJsonValue,
           },
         });
-
         await auditLogger.log(
           {
             pollId: created.id,
@@ -89,11 +87,9 @@ export function createPollService(): PollService {
           },
           tx,
         );
-
         return created;
-      });
-
-      return poll;
+      };
+      return outerTx ? write(outerTx) : prisma.$transaction(write);
     },
 
     async updatePoll(id: string, data: UpdatePollInput, userId: string): Promise<Poll | null> {

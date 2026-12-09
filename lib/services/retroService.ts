@@ -31,6 +31,25 @@ export interface CreateBoardInput {
   lanes?: string[];
   votesPerUser?: number;
   createdBy?: string;
+  /**
+   * Facilitator-authored starter cards (e.g. one per ticket key). `laneIndex`
+   * indexes into the resolved lane list. Only `text` is stored.
+   */
+  starterCards?: StarterCardInput[];
+  /**
+   * Raises the lane ceiling for callers that build a fixed, validated lane
+   * set (Discussion signals uses up to 15). Defaults to {@link MAX_LANES};
+   * never above {@link ABSOLUTE_MAX_LANES}.
+   */
+  maxLanes?: number;
+  /** Extra detail merged into the RETRO_BOARD_CREATED audit metadata (counts only). */
+  auditExtra?: Record<string, string | number | boolean>;
+}
+
+/** A facilitator-authored starter card on a new board. */
+export interface StarterCardInput {
+  laneIndex: number;
+  text: string;
 }
 
 /**
@@ -169,7 +188,8 @@ export interface UpdateBoardSettingsInput {
  * enforce phase rules, ownership, and the vote cap server-side.
  */
 export interface RetroService {
-  createBoard(pollId: string, input: CreateBoardInput): Promise<RetroBoard>;
+  /** Pass `tx` to join a caller's transaction (board, lanes, starter cards and audit row commit together). */
+  createBoard(pollId: string, input: CreateBoardInput, tx?: PrismaTransactionClient): Promise<RetroBoard>;
   getBoard(pollId: string, viewer: ViewerContext): Promise<BoardView>;
   addCard(boardId: string, input: AddCardInput): Promise<RetroCard>;
   editCard(cardId: string, authorToken: string, text: string): Promise<RetroCard>;
@@ -204,6 +224,17 @@ const DEFAULT_VOTES_PER_USER = 3;
 /** Lane count bounds enforced on every board (Requirement 3.4). */
 const MIN_LANES = 1;
 const MAX_LANES = 8;
+/** Hard ceiling for callers that opt in via `maxLanes` (the fixed signal category list). */
+export const ABSOLUTE_MAX_LANES = 15;
+
+/**
+ * Reserved author token for facilitator-authored starter cards. Participant
+ * tokens are random UUIDs, so no participant can ever match it (edit/delete
+ * stay impossible for participants). Starter cards stay visible to
+ * participants during gather so they can see what to comment on.
+ */
+export const STARTER_AUTHOR_TOKEN = 'facilitator-starter';
+const STARTER_AUTHOR_NAME = 'Facilitator';
 
 /** Maximum lane title length (Requirement 3.5). */
 const MAX_LANE_TITLE_LENGTH = 100;
@@ -277,10 +308,10 @@ function resolveTemplateColumns(input: CreateBoardInput): TemplateColumnDef[] | 
  * each title is non-empty and at most 100 characters after trimming
  * (Requirement 3.4, 3.5). Returns the trimmed titles.
  */
-function validateLaneTitles(titles: string[]): string[] {
-  if (titles.length < MIN_LANES || titles.length > MAX_LANES) {
+function validateLaneTitles(titles: string[], maxLanes: number = MAX_LANES): string[] {
+  if (titles.length < MIN_LANES || titles.length > maxLanes) {
     throw retroError(
-      `A retro board must have between ${MIN_LANES} and ${MAX_LANES} lanes`,
+      `A retro board must have between ${MIN_LANES} and ${maxLanes} lanes`,
       'VALIDATION_ERROR',
     );
   }
@@ -345,13 +376,24 @@ export function createRetroService(): RetroService {
      * the caller for the "custom" template, and are validated before any write.
      * (Requirements 3.1–3.7)
      */
-    async createBoard(pollId: string, input: CreateBoardInput): Promise<RetroBoard> {
-      const laneTitles = validateLaneTitles(resolveLaneTitles(input));
+    async createBoard(
+      pollId: string,
+      input: CreateBoardInput,
+      outerTx?: PrismaTransactionClient,
+    ): Promise<RetroBoard> {
+      const maxLanes = Math.min(input.maxLanes ?? MAX_LANES, ABSOLUTE_MAX_LANES);
+      const laneTitles = validateLaneTitles(resolveLaneTitles(input), maxLanes);
       const templateColumns = resolveTemplateColumns(input);
       const votesPerUser = resolveVotesPerUser(input.votesPerUser);
       const actor = input.createdBy ?? 'system';
+      const starterCards = (input.starterCards ?? []).map((card) => {
+        if (!Number.isInteger(card.laneIndex) || card.laneIndex < 0 || card.laneIndex >= laneTitles.length) {
+          throw retroError('Starter card refers to a lane that does not exist', 'VALIDATION_ERROR');
+        }
+        return { laneIndex: card.laneIndex, text: validateCardText(card.text) };
+      });
 
-      const board = await prisma.$transaction(async (tx: PrismaTransactionClient) => {
+      const write = async (tx: PrismaTransactionClient): Promise<RetroBoard> => {
         const created = await tx.retroBoard.create({
           data: {
             pollId,
@@ -371,6 +413,22 @@ export function createRetroService(): RetroService {
           })),
         });
 
+        if (starterCards.length > 0) {
+          const lanes = await tx.retroLane.findMany({
+            where: { boardId: created.id },
+            orderBy: { displayOrder: 'asc' },
+          });
+          await tx.retroCard.createMany({
+            data: starterCards.map((card) => ({
+              boardId: created.id,
+              laneId: lanes[card.laneIndex]!.id,
+              authorToken: STARTER_AUTHOR_TOKEN,
+              authorName: STARTER_AUTHOR_NAME,
+              text: card.text,
+            })),
+          });
+        }
+
         await auditLogger.log(
           {
             pollId,
@@ -381,15 +439,17 @@ export function createRetroService(): RetroService {
               template: input.template,
               laneCount: laneTitles.length,
               votesPerUser,
+              ...(starterCards.length > 0 ? { starterCardCount: starterCards.length } : {}),
+              ...(input.auditExtra ?? {}),
             },
           },
           tx,
         );
 
         return created;
-      });
+      };
 
-      return board;
+      return outerTx ? write(outerTx) : prisma.$transaction(write);
     },
 
     /**
@@ -472,7 +532,7 @@ export function createRetroService(): RetroService {
 
         // While gather is anonymous, a participant only receives their own
         // cards' content; others' cards are represented solely by the count.
-        if (hideOthersContent && !isOwn) {
+        if (hideOthersContent && !isOwn && card.authorToken !== STARTER_AUTHOR_TOKEN) {
           continue;
         }
 

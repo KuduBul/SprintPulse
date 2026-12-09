@@ -342,6 +342,19 @@ const CASES: Case[] = [
     }),
   },
   {
+    route: 'experiments/[id]/discussion-retro',
+    method: 'POST',
+    call: (i) => ({
+      url: `${B}/experiments/${i.experiment}/discussion-retro`,
+      params: { id: i.experiment },
+      body: {
+        iterationId: '5001',
+        sprintName: 'Sprint A',
+        categories: [{ category: 'Carryover', ticketKeys: ['TST-1'] }],
+      },
+    }),
+  },
+  {
     route: 'experiments/[id]/comparison',
     method: 'GET',
     call: (i) => ({ url: `${B}/experiments/${i.experiment}/comparison`, params: { id: i.experiment } }),
@@ -432,6 +445,8 @@ beforeEach(() => {
     throw new Error('no source request is expected');
   });
   vi.stubGlobal('fetch', fetchSpy);
+  // The retro route is also gated by the retro flag; turn it on so the sweep exercises the service.
+  vi.stubEnv('NEXT_PUBLIC_RETRO_ENABLED', 'true');
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {

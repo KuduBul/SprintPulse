@@ -345,7 +345,34 @@ flowchart LR
   S -. never .-> N[Network, Storage, cookies, logs, audit]
 ```
 
-The only requests the page makes are the existing GETs for the experiment, its board's Iterations, the board's Snapshot list, one Snapshot detail and the board context. None carries file data: their URLs hold only identifiers from the route and the Snapshot. The file's text is a local variable inside the change handler; state holds the parsed rows, the file name, the ignored column names and the counts. Reload, navigation or the Clear button drops them.
+Apart from the owner-initiated retro request below, the only requests the page makes are the existing GETs for the experiment, its board's Iterations, the board's Snapshot list, one Snapshot detail and the board context. None carries file data: their URLs hold only identifiers from the route and the Snapshot. The file's text is a local variable inside the change handler; state holds the parsed rows, the file name, the ignored column names and the counts. Reload, navigation or the Clear button drops them.
+
+### Start retro from these signals (R22 criteria 25 to 33)
+Only ticket keys and fixed category names leave the browser. The file text never reaches the service.
+
+```mermaid
+flowchart LR
+  R[Parsed rows in React state] -->|buildRetroPayload: valid keys + fixed category only| B[StartRetroFromSignals]
+  B -->|POST body: iterationId, sprintName, categories with ticketKeys| RT[discussion-retro route]
+  RT -->|flags, auth, strict Zod| SV[discussionRetroService]
+  SV -->|one transaction| PS[pollService.createPoll: retro shell]
+  SV --> RS[retroService.createBoard: custom lanes + facilitator starter cards]
+  PS --> AU[(AuditLog: POLL_CREATED, RETRO_BOARD_CREATED counts)]
+  RS --> AU
+  RS --> DB[(RetroBoard, RetroLane, RetroCard)]
+  B -->|window.open, new tab| FP[/admin/polls/id/facilitate: share link + QR/]
+  R -. observation, question, evidence, gap, raw category, file name never .-> RT
+```
+
+| Path | Role |
+|------|------|
+| `lib/diagnostics/signals/retroPayload.ts` | `buildRetroPayload`: reads only `ticketKey` and `category` from each row, drops invalid keys, maps non-matching categories to "Other", de-duplicates, flags more than 500 keys. |
+| `lib/validators/discussionRetro.ts` | Strict Zod allow-list (`z.strictObject` at every level): limits of R22.27, fixed category enum, keys by `TICKET_KEY_PATTERN`. |
+| `app/api/diagnostics/experiments/[id]/discussion-retro/route.ts` | `withDiagnosticsFlag(withExperimentsFlag(withRetroFlag(withAuth(...))))`; 201, 400, 401, 403, 404. |
+| `lib/services/discussionRetroService.ts` | Ownership (experiment, Iteration, scope, team), then one `prisma.$transaction` that calls the two existing services with the shared `tx`. |
+| `components/diagnostics/experiments/StartRetroFromSignals.tsx` | Button, explanation, request, new-tab open, link, `PollUrlDisplay` and `QRCodeDisplay`. |
+
+Changes to existing services are additive: `pollService.createPoll` and `retroService.createBoard` take an optional `tx` (default behaviour unchanged); `createBoard` accepts optional `starterCards`, `maxLanes` (default 8, ceiling 15) and audit counts. Starter cards use the reserved author token `facilitator-starter`; `getBoard` shows them to participants during gather (other participants' cards stay hidden), with author identity still hidden. No schema change.
 
 ### Parser
 
@@ -422,6 +449,7 @@ Parser unit and property tests (round-trip against the writer, arbitrary Unicode
 - **FX-P16 Backfill resumability**: re-running `step` after any interruption never starts a second job for the same Iteration.
 - **FX-P17 CSV round-trip**: writing any list of records and parsing the result returns the same records, including quotes, commas and CR or LF inside fields.
 - **FX-P18 Ignored columns**: no value from a column outside the six required ones appears in the parsed rows.
+- **FX-P19 Retro request carries no signal text**: for any rows, the retro request built from them holds only valid ticket keys and fixed category names, never a text column, and always passes the strict server schema.
 
 ## Testing Strategy
 
