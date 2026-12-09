@@ -350,7 +350,23 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
       `/api/diagnostics/connection-scopes/${res.data.connectionScopeId}/iterations`,
     );
     if (its.error || !its.data) {
-      setIterationsError(its.error?.message || 'The Iterations of this board could not be loaded.');
+      // The live Sprint list needs a working Jira connection (it is unavailable
+      // after the connection is revoked). Fall back to the Sprint names stored
+      // with this board's Snapshots, so the page stays usable.
+      const stored = await get<SnapshotListDTO>(
+        `/api/diagnostics/connection-scopes/${res.data.connectionScopeId}/snapshots`,
+      );
+      const fromSnapshots: IterationSummary[] = [];
+      const seen = new Set<string>();
+      for (const s of stored.data?.snapshots ?? []) {
+        if (seen.has(s.iterationId)) continue;
+        seen.add(s.iterationId);
+        fromSnapshots.push({ id: s.iterationId, name: s.iterationName } as IterationSummary);
+      }
+      setIterations(fromSnapshots);
+      setIterationsError(
+        'Sprint details could not be loaded from Jira, so names come from the saved snapshots. If this board’s Jira connection was replaced or revoked, re-link the board on the new connection.',
+      );
     } else {
       setIterationsError(null);
       setIterations(its.data);
@@ -570,7 +586,7 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
           you open stays in this browser tab: it is not sent, saved or logged, and reloading the page clears it.
         </p>
         {iterationsError && (
-          <p role="alert" className="diag-alert diag-alert--error">
+          <p role="status" className="diag-alert diag-alert--warning">
             {iterationsError}
           </p>
         )}

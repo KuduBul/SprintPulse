@@ -66,4 +66,44 @@ describe('re-link restores an unlinked board', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].isDeleted).toBe(false);
   }, 60_000);
+
+  it('carries a board link over from a revoked connection to a new one on the same site', async () => {
+    const team = await prisma.team.findFirstOrThrow({ where: { userId: tenantKey } });
+    const make = () =>
+      prisma.diagnosticsConnection.create({
+        data: {
+          tenantKey,
+          userId: tenantKey,
+          authType: 'api_token',
+          siteId: 'example-two.atlassian.net',
+          siteUrl: 'https://example-two.atlassian.net',
+          siteName: 'Example',
+          status: 'active',
+          grantedScopes: [],
+        },
+      });
+    const oldConn = await make();
+    const first = await configurationService.linkScope(tenantKey, {
+      connectionId: oldConn.id,
+      scopeId: '90002',
+      scopeName: 'Board B',
+      teamId: team.id,
+    });
+    // Token rotation: the old connection is revoked and a new one created.
+    await prisma.diagnosticsConnection.update({
+      where: { id: oldConn.id },
+      data: { status: 'revoked', isDeleted: true },
+    });
+    const newConn = await make();
+    const second = await configurationService.linkScope(tenantKey, {
+      connectionId: newConn.id,
+      scopeId: '90002',
+      teamId: team.id,
+    });
+
+    expect(second.id).toBe(first.id);
+    const row = await prisma.connectionScope.findUniqueOrThrow({ where: { id: first.id } });
+    expect(row.connectionId).toBe(newConn.id);
+    expect(row.isDeleted).toBe(false);
+  }, 60_000);
 });

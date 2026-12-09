@@ -340,7 +340,7 @@ export function createConfigurationService(
       // restores the most recent unlinked row, so its configuration versions,
       // Snapshots, experiments and backfills stay attached. Retention keeps an
       // unlinked row's experiment data for UNLINK_GRACE_DAYS.
-      const unlinked = await prisma.connectionScope.findFirst({
+      const sameConnection = await prisma.connectionScope.findFirst({
         where: {
           tenantKey,
           connectionId: input.connectionId,
@@ -349,6 +349,20 @@ export function createConfigurationService(
         },
         orderBy: { updatedAt: 'desc' },
       });
+      // Credential rotation: the board was linked on an earlier Connection to
+      // the SAME Jira site that has since been revoked. Move that link to the
+      // new Connection so its configuration, Snapshots and experiments carry on.
+      const carriedOver = sameConnection
+        ? null
+        : await prisma.connectionScope.findFirst({
+            where: {
+              tenantKey,
+              scopeId: input.scopeId,
+              connection: { siteId: connection.siteId, status: 'revoked' },
+            },
+            orderBy: { updatedAt: 'desc' },
+          });
+      const unlinked = sameConnection ?? carriedOver;
 
       // R7.2/R32.7: create (or restore) exactly one ConnectionScope and its audit
       // entry in one transaction; a failing audit insert rolls the link back.
@@ -358,6 +372,7 @@ export function createConfigurationService(
               where: { id: unlinked.id },
               data: {
                 isDeleted: false,
+                connectionId: input.connectionId,
                 teamId: input.teamId,
                 ...(input.scopeName ? { scopeName: input.scopeName } : {}),
               },
