@@ -9,8 +9,9 @@ import { notFoundError, internalError } from '@/lib/api/errors';
  *   - includeTest=true: include test responses alongside real responses
  *   - testOnly=true: return ONLY test responses (for Test Responses tab)
  * Always returns the DETAILS level, but honours the poll's Anonymised session
- * control: with it ON, participant names are replaced by "Participant N" on the
- * server, so real names never reach the facilitator's screen or network log.
+ * control: with it ON, nothing that identifies a submitter is returned (no
+ * names, no "Participant N" labels), so no person reference ever reaches the
+ * facilitator's screen or network log.
  */
 export const GET = withAuth(async (request: Request, context: { userId: string; params?: { id: string } }) => {
   try {

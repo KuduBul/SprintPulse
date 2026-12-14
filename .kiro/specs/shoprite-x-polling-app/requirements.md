@@ -104,7 +104,7 @@ The Shoprite-X Polling & Live Facilitation App is a web-based internal tool for 
 2. WHEN a facilitator toggles "Close voting", THE System SHALL prevent new participant submissions within one poll cycle (3 seconds or less)
 3. WHEN a facilitator changes the reveal stage from HIDDEN to COUNTS, THE Results_Aggregator SHALL display aggregated option totals immediately
 4. WHEN a facilitator changes the reveal stage to DETAILS, THE Results_Aggregator SHALL display free-text responses and participant names (if anonymisation is off)
-5. WHEN a facilitator enables anonymisation, THE Results_Aggregator SHALL replace participant names with "Participant 1, 2, ..." in all results views
+5. WHEN a facilitator enables anonymisation, THE Results_Aggregator SHALL remove every reference to who submitted a response (no names and no "Participant N" labels) in all results views; the Details stage then lists answers only, and free-text answers appear without a submitter label (owner decision, supersedes the earlier "Participant 1, 2, ..." labels)
 6. THE Facilitator_Controller SHALL persist facilitator state across page refreshes
 7. WHEN a second facilitator opens the same poll's facilitator view, THE System SHALL display a warning: "Another facilitator session may be active"
 8. THE Facilitator_Controller SHALL use a last-write-wins strategy for concurrent facilitator state changes

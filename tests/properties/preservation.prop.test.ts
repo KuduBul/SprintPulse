@@ -364,7 +364,7 @@ describe('Preservation: Anonymised mode uses generic labels for all responses', 
     vi.clearAllMocks();
   });
 
-  it('when anonymise=true and revealStage=DETAILS, custom responses use generic participant labels', async () => {
+  it('when anonymise=true and revealStage=DETAILS, custom responses carry no participant label at all', async () => {
     await fc.assert(
       fc.asyncProperty(
         pollIdArb,
@@ -415,13 +415,10 @@ describe('Preservation: Anonymised mode uses generic labels for all responses', 
           expect(results.questions.length).toBe(1);
           const q = results.questions[0];
 
-          // All custom responses should use generic labels, not real names
+          // Anonymised: the text is kept, but nothing points at who wrote it
+          expect(q.customResponses).toHaveLength(participants.length);
           for (const cr of q.customResponses) {
-            expect(cr.participantLabel).toMatch(/^Participant \d+$/);
-            // Real participant names should NOT appear
-            for (const name of participants) {
-              expect(cr.participantLabel).not.toBe(name);
-            }
+            expect(cr.participantLabel).toBeUndefined();
           }
         }
       ),

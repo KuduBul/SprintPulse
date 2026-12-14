@@ -34,7 +34,8 @@ export interface OptionResult {
  */
 export interface CustomResponse {
   text: string;
-  participantLabel: string;
+  /** The submitter's name. Omitted when results are anonymised (no per-person reference at all). */
+  participantLabel?: string;
 }
 
 /**
@@ -55,12 +56,6 @@ export interface AggregatedResults {
   questions: QuestionResult[];
   participantCount: number;
   submissionCount: number;
-  /**
-   * Present when results were built with details: true when participant names
-   * were replaced by "Participant N". Lets a client refuse to show names that
-   * were produced under a different anonymisation setting.
-   */
-  anonymised?: boolean;
 }
 
 /**
@@ -179,8 +174,7 @@ export function createResponseService(): ResponseService {
 
       const responses = await prisma.response.findMany({
         where: whereClause,
-        // Stable order, so "Participant N" is the same for the same person on
-        // every refresh and in every view (facilitator and participants).
+        // Stable order, so repeated refreshes list responses identically.
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
 
@@ -244,34 +238,28 @@ export function createResponseService(): ResponseService {
           }));
         })();
 
-        // Populate participants for each predefined option when in DETAILS mode
-        if (options.revealStage === 'DETAILS') {
-          const tokenList = Array.from(uniqueSessionTokens);
+        // Populate participants for each predefined option when in DETAILS mode.
+        // When anonymised, NOTHING that points at a person is returned (no names
+        // and no "Participant N" labels): details then show only the answers,
+        // exactly as the COUNTS stage shows only counts.
+        if (options.revealStage === 'DETAILS' && !options.anonymise) {
           for (const optResult of optionResults) {
-            const participantsForOption = questionResponses
+            optResult.participants = questionResponses
               .filter((r) => r.selectedOption === optResult.label)
-              .map((r) => {
-                if (options.anonymise) {
-                  return `Participant ${tokenList.indexOf(r.sessionToken) + 1}`;
-                }
-                return r.participantName;
-              });
-            optResult.participants = participantsForOption;
+              .map((r) => r.participantName);
           }
         }
-
         // Collect custom/free-text responses
         let customResponses: CustomResponse[] = [];
         if (options.revealStage === 'DETAILS') {
           const customEntries = questionResponses.filter((r) => r.customText != null && r.customText.length > 0);
 
           if (options.anonymise) {
-            // Build a stable participant index based on unique session tokens
-            const tokenList = Array.from(uniqueSessionTokens);
-            customResponses = customEntries.map((r) => ({
-              text: r.customText!,
-              participantLabel: `Participant ${tokenList.indexOf(r.sessionToken) + 1}`,
-            }));
+            // Text only, no label. Sorted by text so the order cannot reveal who
+            // submitted first.
+            customResponses = customEntries
+              .map((r) => ({ text: r.customText! }))
+              .sort((a, b) => a.text.localeCompare(b.text));
           } else {
             customResponses = customEntries.map((r) => ({
               text: r.customText!,
@@ -279,7 +267,6 @@ export function createResponseService(): ResponseService {
             }));
           }
         }
-
         return {
           questionId: question.id,
           questionText: question.text,
@@ -293,7 +280,6 @@ export function createResponseService(): ResponseService {
         questions: questionResults,
         participantCount,
         submissionCount,
-        anonymised: options.anonymise,
       };
     },
 

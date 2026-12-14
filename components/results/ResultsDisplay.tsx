@@ -11,7 +11,7 @@ interface OptionResult {
 
 interface CustomResponse {
   text: string;
-  participantLabel: string;
+  participantLabel?: string;
 }
 
 interface QuestionResult {
@@ -26,8 +26,6 @@ interface AggregatedResults {
   questions: QuestionResult[];
   participantCount: number;
   submissionCount: number;
-  /** True when the server produced these results with names replaced by "Participant N". */
-  anonymised?: boolean;
 }
 
 export interface ResultsDisplayProps {
@@ -44,11 +42,9 @@ export interface ResultsDisplayProps {
  * - DETAILS: shows everything including free-text custom responses with participant labels
  */
 export function ResultsDisplay({ results, revealStage, anonymise }: ResultsDisplayProps) {
-  // Names are shown only when they are safe to show: with anonymisation ON the
-  // data must itself have been anonymised by the server. This closes the gap
-  // right after the facilitator switches anonymisation on, when results fetched
-  // a moment earlier (with real names) are still on screen until the next refresh.
-  const namesSafe = !anonymise || results.anonymised === true;
+  // When anonymised, no per-person reference is shown at all (no names, no
+  // "Participant N" labels), whatever the data holds. Only answers are shown.
+  const showPeople = !anonymise;
   if (revealStage === 'HIDDEN') {
     return (
       <div
@@ -92,7 +88,7 @@ export function ResultsDisplay({ results, revealStage, anonymise }: ResultsDispl
           question={question}
           revealStage={revealStage}
           anonymise={anonymise}
-          namesSafe={namesSafe}
+          showPeople={showPeople}
         />
       ))}
     </div>
@@ -106,12 +102,12 @@ function QuestionResultCard({
   question,
   revealStage,
   anonymise,
-  namesSafe,
+  showPeople,
 }: {
   question: QuestionResult;
   revealStage: RevealStage;
   anonymise: boolean;
-  namesSafe: boolean;
+  showPeople: boolean;
 }) {
   return (
     <div
@@ -210,7 +206,7 @@ function QuestionResultCard({
                     {opt.count} ({opt.percentage}%)
                   </div>
                 </div>
-                {revealStage === 'DETAILS' && namesSafe && opt.participants && opt.participants.length > 0 && (
+                {revealStage === 'DETAILS' && showPeople && opt.participants && opt.participants.length > 0 && (
                   <div
                     style={{
                       paddingLeft: 'var(--space-2)',
@@ -258,7 +254,7 @@ function QuestionResultCard({
                       fontSize: 'var(--font-size-sm)',
                     }}
                   >
-                    {namesSafe && (
+                    {showPeople && cr.participantLabel && (
                       <>
                         <span style={{ fontWeight: 'var(--font-weight-medium)' }}>
                           {cr.participantLabel}:

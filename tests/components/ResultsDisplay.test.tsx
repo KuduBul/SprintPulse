@@ -174,36 +174,30 @@ describe('ResultsDisplay', () => {
       expect(screen.getByText(longText)).toBeInTheDocument();
     });
 
-    it('shows anonymised participant labels as-is', () => {
+    it('shows the custom text without any submitter label when anonymised', () => {
       const results = makeResults({
-        anonymised: true,
         questions: [
           {
             questionId: 'q1',
             questionText: 'Feedback?',
             options: [{ label: 'Other', count: 2, percentage: 100 }],
-            customResponses: [
-              { text: 'Great session', participantLabel: 'Participant 1' },
-              { text: 'Needs work', participantLabel: 'Participant 2' },
-            ],
+            customResponses: [{ text: 'Great session' }, { text: 'Needs work' }],
             totalResponses: 2,
           },
         ],
       });
 
-      render(
-        <ResultsDisplay results={results} revealStage="DETAILS" anonymise={true} />
-      );
+      render(<ResultsDisplay results={results} revealStage="DETAILS" anonymise={true} />);
 
-      expect(screen.getByText('Participant 1:')).toBeInTheDocument();
-      expect(screen.getByText('Participant 2:')).toBeInTheDocument();
+      expect(screen.getByText('Great session')).toBeInTheDocument();
+      expect(screen.getByText('Needs work')).toBeInTheDocument();
+      expect(screen.queryByText(/Participant \d/)).not.toBeInTheDocument();
     });
   });
 
   describe('anonymisation guard', () => {
     const named = () =>
       makeResults({
-        anonymised: false,
         questions: [
           {
             questionId: 'q1',
@@ -215,17 +209,10 @@ describe('ResultsDisplay', () => {
         ],
       });
 
-    it('never shows real names while Anonymised is on, even if the data still holds them', () => {
+    it('never shows a name or label while Anonymised is on, even if stale data still holds them', () => {
       render(<ResultsDisplay results={named()} revealStage="DETAILS" anonymise={true} />);
       expect(screen.queryByText(/Sample Person/)).not.toBeInTheDocument();
       expect(screen.getByText('Nice')).toBeInTheDocument();
-    });
-
-    it('treats data without the anonymised marker as unsafe while Anonymised is on', () => {
-      const results = named();
-      delete (results as { anonymised?: boolean }).anonymised;
-      render(<ResultsDisplay results={results} revealStage="DETAILS" anonymise={true} />);
-      expect(screen.queryByText(/Sample Person/)).not.toBeInTheDocument();
     });
 
     it('shows names when Anonymised is off', () => {

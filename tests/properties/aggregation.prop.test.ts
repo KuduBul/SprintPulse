@@ -697,14 +697,14 @@ describe('Property 21: Anonymised results contain no real names in output', () =
             anonymise: true,
           });
 
-          // No real participant name should appear in any participantLabel field
+          // No per-person reference at all: no label on custom responses and no
+          // participants list on any option.
           for (const qResult of results.questions) {
             for (const cr of qResult.customResponses) {
-              for (const p of filteredParticipants) {
-                expect(cr.participantLabel).not.toBe(p.name);
-              }
-              // All participant labels should be "Participant N" format
-              expect(cr.participantLabel).toMatch(/^Participant \d+$/);
+              expect(cr.participantLabel).toBeUndefined();
+            }
+            for (const opt of qResult.options) {
+              expect(opt.participants).toBeUndefined();
             }
           }
         },

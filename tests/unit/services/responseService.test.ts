@@ -371,7 +371,7 @@ describe('ResponseService', () => {
       });
     });
 
-    it('anonymises participant names when anonymise is true', async () => {
+    it('returns no person reference at all when anonymise is true (no names, no labels)', async () => {
       mockPrisma.question.findMany.mockResolvedValue(mockQuestions);
       mockPrisma.response.findMany.mockResolvedValue(mockResponses);
 
@@ -383,9 +383,12 @@ describe('ResponseService', () => {
 
       const q1 = result.questions[0];
       expect(q1.customResponses).toHaveLength(1);
-      // Bob's token is 'token-b', which is the second unique token
-      expect(q1.customResponses[0].participantLabel).toMatch(/^Participant \d+$/);
+      expect(q1.customResponses[0].participantLabel).toBeUndefined();
       expect(q1.customResponses[0].text).toBe('I love blue!');
+      for (const q of result.questions) {
+        for (const opt of q.options) expect(opt.participants).toBeUndefined();
+      }
+      expect(JSON.stringify(result)).not.toMatch(/Participant \d/);
     });
 
     it('excludes test responses when includeTest is false', async () => {

@@ -41,7 +41,7 @@ interface OptionResult {
 
 interface CustomResponse {
   text: string;
-  participantLabel: string;
+  participantLabel?: string;
 }
 
 interface QuestionResult {
@@ -56,7 +56,6 @@ interface AggregatedResults {
   questions: QuestionResult[];
   participantCount: number;
   submissionCount: number;
-  anonymised?: boolean;
 }
 
 export interface FacilitatorDashboardProps {
