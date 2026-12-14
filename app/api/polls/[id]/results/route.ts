@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { withAuth } from '@/middleware/authGuard';
-import { pollService, responseService } from '@/lib/services';
+import { pollService, responseService, facilitatorService } from '@/lib/services';
 import { notFoundError, internalError } from '@/lib/api/errors';
 
 /**
@@ -8,7 +8,9 @@ import { notFoundError, internalError } from '@/lib/api/errors';
  * Query params:
  *   - includeTest=true: include test responses alongside real responses
  *   - testOnly=true: return ONLY test responses (for Test Responses tab)
- * Admin always sees full details, non-anonymised.
+ * Always returns the DETAILS level, but honours the poll's Anonymised session
+ * control: with it ON, participant names are replaced by "Participant N" on the
+ * server, so real names never reach the facilitator's screen or network log.
  */
 export const GET = withAuth(async (request: Request, context: { userId: string; params?: { id: string } }) => {
   try {
@@ -23,11 +25,12 @@ export const GET = withAuth(async (request: Request, context: { userId: string; 
     const includeTest = url.searchParams.get('includeTest') === 'true';
     const testOnly = url.searchParams.get('testOnly') === 'true';
 
+    const state = await facilitatorService.getState(id);
     const results = await responseService.getResults(id, {
       includeTest,
       testOnly,
       revealStage: 'DETAILS',
-      anonymise: false,
+      anonymise: state.anonymise,
     });
 
     return NextResponse.json(results);

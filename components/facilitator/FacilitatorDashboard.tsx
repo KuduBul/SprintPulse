@@ -56,6 +56,7 @@ interface AggregatedResults {
   questions: QuestionResult[];
   participantCount: number;
   submissionCount: number;
+  anonymised?: boolean;
 }
 
 export interface FacilitatorDashboardProps {
@@ -157,10 +158,15 @@ export function FacilitatorDashboard({ pollId, poll, questions }: FacilitatorDas
           changes.push(`Reveal stage set to ${statePatch.revealStage}`);
         }
         setStateAnnouncement(changes.join('. '));
+        // Names depend on the anonymise setting, so refresh results straight away
+        // instead of waiting for the next 3 second poll.
+        if (statePatch.anonymise !== undefined) {
+          await Promise.all([fetchResults(), fetchTestResults()]);
+        }
       }
       setUpdatingState(false);
     },
-    [patch, pollId]
+    [patch, pollId, fetchResults, fetchTestResults]
   );
 
   // Clear test responses

@@ -55,6 +55,12 @@ export interface AggregatedResults {
   questions: QuestionResult[];
   participantCount: number;
   submissionCount: number;
+  /**
+   * Present when results were built with details: true when participant names
+   * were replaced by "Participant N". Lets a client refuse to show names that
+   * were produced under a different anonymisation setting.
+   */
+  anonymised?: boolean;
 }
 
 /**
@@ -173,6 +179,9 @@ export function createResponseService(): ResponseService {
 
       const responses = await prisma.response.findMany({
         where: whereClause,
+        // Stable order, so "Participant N" is the same for the same person on
+        // every refresh and in every view (facilitator and participants).
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
 
       // Compute participant count (unique session tokens)
@@ -284,6 +293,7 @@ export function createResponseService(): ResponseService {
         questions: questionResults,
         participantCount,
         submissionCount,
+        anonymised: options.anonymise,
       };
     },
 

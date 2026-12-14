@@ -176,6 +176,7 @@ describe('ResultsDisplay', () => {
 
     it('shows anonymised participant labels as-is', () => {
       const results = makeResults({
+        anonymised: true,
         questions: [
           {
             questionId: 'q1',
@@ -196,6 +197,41 @@ describe('ResultsDisplay', () => {
 
       expect(screen.getByText('Participant 1:')).toBeInTheDocument();
       expect(screen.getByText('Participant 2:')).toBeInTheDocument();
+    });
+  });
+
+  describe('anonymisation guard', () => {
+    const named = () =>
+      makeResults({
+        anonymised: false,
+        questions: [
+          {
+            questionId: 'q1',
+            questionText: 'Feedback?',
+            options: [{ label: 'Good', count: 1, percentage: 100, participants: ['Sample Person'] }],
+            customResponses: [{ text: 'Nice', participantLabel: 'Sample Person' }],
+            totalResponses: 1,
+          },
+        ],
+      });
+
+    it('never shows real names while Anonymised is on, even if the data still holds them', () => {
+      render(<ResultsDisplay results={named()} revealStage="DETAILS" anonymise={true} />);
+      expect(screen.queryByText(/Sample Person/)).not.toBeInTheDocument();
+      expect(screen.getByText('Nice')).toBeInTheDocument();
+    });
+
+    it('treats data without the anonymised marker as unsafe while Anonymised is on', () => {
+      const results = named();
+      delete (results as { anonymised?: boolean }).anonymised;
+      render(<ResultsDisplay results={results} revealStage="DETAILS" anonymise={true} />);
+      expect(screen.queryByText(/Sample Person/)).not.toBeInTheDocument();
+    });
+
+    it('shows names when Anonymised is off', () => {
+      render(<ResultsDisplay results={named()} revealStage="DETAILS" anonymise={false} />);
+      expect(screen.getAllByText(/Sample Person/).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByText('Sample Person:')).toBeInTheDocument();
     });
   });
 

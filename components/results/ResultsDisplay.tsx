@@ -26,6 +26,8 @@ interface AggregatedResults {
   questions: QuestionResult[];
   participantCount: number;
   submissionCount: number;
+  /** True when the server produced these results with names replaced by "Participant N". */
+  anonymised?: boolean;
 }
 
 export interface ResultsDisplayProps {
@@ -42,6 +44,11 @@ export interface ResultsDisplayProps {
  * - DETAILS: shows everything including free-text custom responses with participant labels
  */
 export function ResultsDisplay({ results, revealStage, anonymise }: ResultsDisplayProps) {
+  // Names are shown only when they are safe to show: with anonymisation ON the
+  // data must itself have been anonymised by the server. This closes the gap
+  // right after the facilitator switches anonymisation on, when results fetched
+  // a moment earlier (with real names) are still on screen until the next refresh.
+  const namesSafe = !anonymise || results.anonymised === true;
   if (revealStage === 'HIDDEN') {
     return (
       <div
@@ -85,6 +92,7 @@ export function ResultsDisplay({ results, revealStage, anonymise }: ResultsDispl
           question={question}
           revealStage={revealStage}
           anonymise={anonymise}
+          namesSafe={namesSafe}
         />
       ))}
     </div>
@@ -98,10 +106,12 @@ function QuestionResultCard({
   question,
   revealStage,
   anonymise,
+  namesSafe,
 }: {
   question: QuestionResult;
   revealStage: RevealStage;
   anonymise: boolean;
+  namesSafe: boolean;
 }) {
   return (
     <div
@@ -200,7 +210,7 @@ function QuestionResultCard({
                     {opt.count} ({opt.percentage}%)
                   </div>
                 </div>
-                {revealStage === 'DETAILS' && opt.participants && opt.participants.length > 0 && (
+                {revealStage === 'DETAILS' && namesSafe && opt.participants && opt.participants.length > 0 && (
                   <div
                     style={{
                       paddingLeft: 'var(--space-2)',
@@ -248,9 +258,13 @@ function QuestionResultCard({
                       fontSize: 'var(--font-size-sm)',
                     }}
                   >
-                    <span style={{ fontWeight: 'var(--font-weight-medium)' }}>
-                      {cr.participantLabel}:
-                    </span>{' '}
+                    {namesSafe && (
+                      <>
+                        <span style={{ fontWeight: 'var(--font-weight-medium)' }}>
+                          {cr.participantLabel}:
+                        </span>{' '}
+                      </>
+                    )}
                     {cr.text}
                   </div>
                 ))}

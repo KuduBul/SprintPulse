@@ -400,6 +400,7 @@ describe('ResponseService', () => {
 
       expect(mockPrisma.response.findMany).toHaveBeenCalledWith({
         where: { pollId: 'poll-1', isTest: false },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
     });
 
@@ -415,6 +416,7 @@ describe('ResponseService', () => {
 
       expect(mockPrisma.response.findMany).toHaveBeenCalledWith({
         where: { pollId: 'poll-1' },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
     });
 

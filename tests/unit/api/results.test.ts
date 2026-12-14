@@ -79,9 +79,10 @@ describe('app/api/polls/[id]/results/route.ts (Admin)', () => {
   });
 
   describe('GET /api/polls/[id]/results', () => {
-    it('returns full results with DETAILS reveal stage and no anonymisation', async () => {
+    it('returns DETAILS results with names when the Anonymised control is off', async () => {
       const { GET } = await import('@/app/api/polls/[id]/results/route');
       vi.mocked(pollService.getPoll).mockResolvedValue(mockPoll as any);
+      vi.mocked(facilitatorService.getState).mockResolvedValue({ ...mockPoll.facilitatorState, anonymise: false } as any);
       vi.mocked(responseService.getResults).mockResolvedValue(mockResults);
 
       const response = await GET(createRequest(), context);
@@ -97,13 +98,12 @@ describe('app/api/polls/[id]/results/route.ts (Admin)', () => {
       });
     });
 
-    it('always requests DETAILS reveal stage regardless of facilitator state', async () => {
+    it('anonymises names on the server when the Anonymised control is on (reveal stage still DETAILS)', async () => {
       const { GET } = await import('@/app/api/polls/[id]/results/route');
-      const pollWithHidden = {
-        ...mockPoll,
-        facilitatorState: { _v: 1, votingOpen: false, liveResults: false, anonymise: true, revealStage: 'HIDDEN' },
-      };
-      vi.mocked(pollService.getPoll).mockResolvedValue(pollWithHidden as any);
+      vi.mocked(pollService.getPoll).mockResolvedValue(mockPoll as any);
+      vi.mocked(facilitatorService.getState).mockResolvedValue({
+        _v: 1, votingOpen: false, liveResults: false, anonymise: true, revealStage: 'HIDDEN',
+      } as any);
       vi.mocked(responseService.getResults).mockResolvedValue(mockResults);
 
       const response = await GET(createRequest(), context);
@@ -113,13 +113,28 @@ describe('app/api/polls/[id]/results/route.ts (Admin)', () => {
         includeTest: false,
         testOnly: false,
         revealStage: 'DETAILS',
-        anonymise: false,
+        anonymise: true,
       });
+    });
+
+    it('applies the same anonymisation to the Test Responses tab', async () => {
+      const { GET } = await import('@/app/api/polls/[id]/results/route');
+      vi.mocked(pollService.getPoll).mockResolvedValue(mockPoll as any);
+      vi.mocked(facilitatorService.getState).mockResolvedValue({ ...mockPoll.facilitatorState, anonymise: true } as any);
+      vi.mocked(responseService.getResults).mockResolvedValue(mockResults);
+
+      await GET(createRequest('http://localhost/api/polls/123/results?testOnly=true'), context);
+
+      expect(responseService.getResults).toHaveBeenCalledWith(
+        mockPoll.id,
+        expect.objectContaining({ testOnly: true, anonymise: true })
+      );
     });
 
     it('excludes test responses', async () => {
       const { GET } = await import('@/app/api/polls/[id]/results/route');
       vi.mocked(pollService.getPoll).mockResolvedValue(mockPoll as any);
+      vi.mocked(facilitatorService.getState).mockResolvedValue(mockPoll.facilitatorState as any);
       vi.mocked(responseService.getResults).mockResolvedValue(mockResults);
 
       await GET(createRequest(), context);
