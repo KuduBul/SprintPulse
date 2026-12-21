@@ -666,13 +666,14 @@ function DefinitionsFormBody({ scopeId }: DefinitionsFormProps) {
         <fieldset className="diag-card">
           <legend className="diag-subheading">Retro point</legend>
           <p className="diag-field__hint">
-            When the team holds its retro, as a rule. Every Sprint on this board is measured at its own
-            retro point, so Sprints compare like for like. Leave it as Not set to measure closed Sprints at
-            completion and active Sprints now.
+            When the team holds its retro, as a rule. The Sprint that is measured is always the one the retro
+            is about, even while it is still open in Jira; the next Sprint is never read. Every Sprint on this
+            board is measured at its own retro point, so Sprints compare like for like. Leave it as Not set to
+            measure closed Sprints at completion and active Sprints now.
           </p>
           <div className="diag-field">
             <label className="diag-field__label" htmlFor="def-retro-anchor">
-              Counted from
+              Retro is held
             </label>
             <select
               id="def-retro-anchor"
@@ -683,8 +684,8 @@ function DefinitionsFormBody({ scopeId }: DefinitionsFormProps) {
               onChange={(e) => update({ retroAnchor: e.target.value as RetroAnchor | '' })}
             >
               <option value="">Not set</option>
-              <option value="before_sprint_end">Back from the end of the Sprint</option>
-              <option value="after_sprint_end">Forward from the end of the Sprint</option>
+              <option value="before_sprint_end">Before the Sprint’s planned end (during its last days)</option>
+              <option value="after_sprint_end">After the Sprint’s planned end (the Sprint is still open)</option>
             </select>
             <p id="def-retro-anchor-help" className="diag-field__hint">
               Working days and holidays follow the board's working calendar.
@@ -698,8 +699,8 @@ function DefinitionsFormBody({ scopeId }: DefinitionsFormProps) {
                 label="Working day"
                 help={
                   draft.retroAnchor === 'before_sprint_end'
-                    ? 'A whole number from 0 to 9. 0 = the last working day of the Sprint, 1 = the second-last, and so on.'
-                    : 'A whole number from 0 to 9. 0 = the first working day after the Sprint end, i.e. the first day of the next Sprint, 1 = the second, and so on.'
+                    ? 'A whole number from 0 to 9. 0 = the last working day of the Sprint being measured, 1 = the second-last, and so on.'
+                    : 'A whole number from 0 to 9. 0 = the first working day after the planned end of the Sprint being measured (usually the first day of the next Sprint, which need not be started in Jira yet), 1 = the second, and so on. The Sprint measured stays the one that is ending.'
                 }
                 value={draft.retroDay}
                 onChange={(v) => update({ retroDay: v })}

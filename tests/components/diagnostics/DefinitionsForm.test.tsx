@@ -136,7 +136,7 @@ describe('DefinitionsForm retro point', () => {
     serve();
     api.request.mockResolvedValue({ status: 200, data: { ...loaded, version: 4 } });
     render(<DefinitionsForm scopeId="scope-1" />);
-    const select = (await screen.findByLabelText('Counted from')) as HTMLSelectElement;
+    const select = (await screen.findByLabelText('Retro is held')) as HTMLSelectElement;
     expect(select.value).toBe('');
     expect(screen.getByRole('option', { name: 'Not set' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Working day')).toBeNull();
@@ -149,7 +149,7 @@ describe('DefinitionsForm retro point', () => {
     serve();
     api.request.mockResolvedValue({ status: 200, data: { ...loaded, version: 4 } });
     render(<DefinitionsForm scopeId="scope-1" />);
-    fireEvent.change(await screen.findByLabelText('Counted from'), { target: { value: 'before_sprint_end' } });
+    fireEvent.change(await screen.findByLabelText('Retro is held'), { target: { value: 'before_sprint_end' } });
     expect(screen.getByText(/0 = the last working day/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Working day'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '11:00' } });
@@ -165,9 +165,9 @@ describe('DefinitionsForm retro point', () => {
   it('uses the next-Sprint wording for the forward anchor', async () => {
     serve();
     render(<DefinitionsForm scopeId="scope-1" />);
-    fireEvent.change(await screen.findByLabelText('Counted from'), { target: { value: 'after_sprint_end' } });
+    fireEvent.change(await screen.findByLabelText('Retro is held'), { target: { value: 'after_sprint_end' } });
     expect(
-      screen.getByText(/0 = the first working day after the Sprint end, i.e. the first day of the next Sprint/),
+      screen.getByText(/0 = the first working day after the planned end of the Sprint being measured/),
     ).toBeInTheDocument();
   });
 
@@ -175,7 +175,7 @@ describe('DefinitionsForm retro point', () => {
     serve({ retroPoint: { anchor: 'after_sprint_end', workingDay: 0, time: '09:15' } });
     api.request.mockResolvedValue({ status: 200, data: { ...loaded, version: 4 } });
     render(<DefinitionsForm scopeId="scope-1" />);
-    const select = (await screen.findByLabelText('Counted from')) as HTMLSelectElement;
+    const select = (await screen.findByLabelText('Retro is held')) as HTMLSelectElement;
     expect(select.value).toBe('after_sprint_end');
     expect((screen.getByLabelText('Working day') as HTMLInputElement).value).toBe('0');
     fireEvent.change(select, { target: { value: '' } });
