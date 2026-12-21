@@ -55,3 +55,23 @@ export const CATEGORY_MEASURE: Readonly<Record<SignalCategory, string | null>> =
 
 /** Jira issue key shape; only a matching key is ever linked. */
 export const TICKET_KEY_PATTERN = /^[A-Z][A-Z0-9_]*-\d+$/;
+
+export interface TextPart {
+  text: string;
+  /** Set when the part is a ticket key found inside free text. */
+  key?: string;
+}
+
+/**
+ * Splits free text into plain parts and ticket keys (`ABC-123`). Used to link
+ * keys inside the summary Evidence text. Pure; the parts joined give back the
+ * input, so no text is lost or altered.
+ */
+export function splitByTicketKeys(text: string): TextPart[] {
+  // A capture group makes split() keep the matches, at odd indexes.
+  return text
+    .split(/(\b[A-Z][A-Z0-9_]*-\d+\b)/)
+    .flatMap((part, index): TextPart[] =>
+      part === '' ? [] : index % 2 === 1 ? [{ text: part, key: part }] : [{ text: part }],
+    );
+}

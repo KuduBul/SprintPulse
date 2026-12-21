@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { buildEmail, escapeHtml } from '@/lib/diagnostics/signals/emailBody';
+import { buildEmail, buildSummaryEmail, escapeHtml } from '@/lib/diagnostics/signals/emailBody';
 import type { SignalRow } from '@/lib/diagnostics/signals/parseSignalsCsv';
 
 const fieldText = fc.oneof(
@@ -44,6 +44,51 @@ describe('FX-P20: email body escaping', () => {
         expect(text).toContain(`Discussion question: ${q}`);
         expect(text).toContain(`Evidence: ${e}`);
         expect(text).toContain(`Data gap: ${g}`);
+      }),
+      { numRuns: 200 },
+    );
+  });
+});
+
+describe('FX-P22: title and summary escaping', () => {
+  it('a title adds no markup from input and appears unchanged in the plain text', () => {
+    fc.assert(
+      fc.property(fieldText, (title) => {
+        const row: SignalRow = { ...make('o', 'q', 'e', 'g'), ticketTitle: title };
+        const { html, text } = buildEmail({ rows: [row], sprintName: 'Sprint X', date: '2030-02-03', resolveHref: () => null });
+        const baseline = buildEmail({
+          rows: [{ ...row, ticketTitle: 'x' }],
+          sprintName: 'Sprint X',
+          date: '2030-02-03',
+          resolveHref: () => null,
+        }).html;
+        const count = (s: string) => s.split('<').length - 1;
+        expect(count(html)).toBe(count(baseline));
+        expect(html).toContain(escapeHtml(title));
+        expect(text).toContain(`Ticket: ${title}`);
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it('summary fields add no markup other than the key links, and plain text keeps the fields unchanged', () => {
+    fc.assert(
+      fc.property(fieldText, fieldText, fieldText, (signal, evidence, question) => {
+        const build = (e: string) =>
+          buildSummaryEmail({
+            rows: [{ rowNumber: 1, signal, evidence: e, question }],
+            sprintName: 'Sprint X',
+            date: '2030-02-03',
+            resolveHref: () => null,
+          });
+        const { html, text } = build(evidence);
+        const count = (s: string) => s.split('<').length - 1;
+        expect(count(html)).toBe(count(build('x').html));
+        for (const value of [signal, evidence, question]) expect(html).toContain(escapeHtml(value));
+        expect(html).not.toMatch(/<script/i);
+        expect(text).toContain(`Signal: ${signal}`);
+        expect(text).toContain(`Evidence: ${evidence}`);
+        expect(text).toContain(`Question for the team: ${question}`);
       }),
       { numRuns: 200 },
     );

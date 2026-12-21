@@ -450,6 +450,37 @@ The announcement uses the existing polite live region. The HTML is never rendere
 
 **Data flow:** file → parsed rows in React state → `buildEmail` (browser) → `navigator.clipboard` → the user's mail client. No request, storage or log is involved; the sentinel tests cover the new actions.
 
+### Ticket titles and the retrospective summary file (R24, R25)
+
+**File-kind detection.** `parseSignalsCsv` reads the header once and decides the kind. Every ticket column present (the six required ones; "Ticket title" is optional) means `kind: 'tickets'`, even when summary-named columns also exist. Otherwise, every summary column present ("Signal", "Evidence", "Question for the team") means `kind: 'summary'`. Otherwise the error is `MISSING_COLUMN`, and it names the missing columns of both formats (`missingColumns` for the ticket format, `missingSummaryColumns` for the summary format). Both kinds share the RFC 4180 reader, the 2 MB limit and the 4,000-character field limit. The row limit is 2,000 for tickets and 200 for a summary, checked after the kind is known. A blank-header column is ignored silently; other extra columns are reported by name only.
+
+The result is a discriminated union: `{ kind: 'tickets', rows: SignalRow[] }` (`SignalRow` gains `ticketTitle?: string`, left out when blank) or `{ kind: 'summary', rows: SummaryRow[] }` (`{ rowNumber, signal, evidence, question }`).
+
+**Data flow (browser only).**
+
+```mermaid
+flowchart LR
+  F[CSV file] -->|File API| P[parseSignalsCsv: kind from header]
+  P -->|tickets| T[SignalRow list in React state: title, key, category, text]
+  P -->|summary| M[SummaryRow list in React state]
+  T --> TV[Grouped tables: title link, key as tooltip]
+  M --> MV[Discussion points table: keys in Evidence split into React links]
+  T -->|keys + fixed categories only| RT[Start retro request]
+  T --> E1[buildEmail] --> C[(Clipboard)]
+  M --> E2[buildSummaryEmail] --> C
+  M -. never .-> N[Network, Storage, cookies, logs, audit]
+```
+
+Titles never reach `buildRetroPayload` (it reads only `ticketKey` and `category`), and summary files render no Start retro control.
+
+**Ticket cell.** With a title, the visible text is the title. A valid key with a known https Jira link makes the title the link text; the link has `title="<KEY>"` and sr-only text " (<KEY>), opens Jira in a new tab". Without a link the title is plain text with the key in the tooltip and sr-only text. Without a title the cell is unchanged. Timeline, Measure and Prepare stay keyed by the key and name the title in their sr-only text. CSS: the title link has `white-space: normal`, while key links keep `nowrap`.
+
+**Key linkification.** `splitByTicketKeys` (in `categories.ts`) splits text with `/(\b[A-Z][A-Z0-9_]*-\d+\b)/` and returns plain and key parts. The page maps parts to React nodes; `buildSummaryEmail` maps them to escaped HTML. A key becomes a link only when `resolveHref` returns an https URL, the same rule as the ticket table.
+
+**Summary email.** `buildSummaryEmail({ rows, sprintName, date, resolveHref })` returns `{ subject, html, text }`. Subject "Retrospective discussion points — <Sprint> — <date>". It is pure and uses inline styles only, like `buildEmail`. The plain text lists each point as `Signal:`, `Evidence:` and `Question for the team:` lines, and leaves keys unlinked.
+
+**Prompt choice.** `RovoPromptVariant = 'mid_sprint' | 'retrospective_summary'`. Default: `mid_sprint` when the Iteration is active and the Snapshot used was not measured at the retro point; otherwise `retrospective_summary`. In the summary prompt the as-of line follows the opening sentence; in the Mid-Sprint prompt it closes the scope list.
+
 ## Retro-point measurement (R23)
 
 Teams hold the retro before the Sprint is closed in the source system, so a retrospective always runs on an open Sprint. Measuring closed Sprints at completion and the open one now mixes moments. Each board therefore states a retro point, and every Sprint, closed or active, is measured at its own.
@@ -544,5 +575,9 @@ Every user-facing fixed string in the experiment screens comes from one constant
 | Unknown values | "Unknown — <reason>" (existing component) |
 | Snapshot not measured at the retro point (board has a retro rule) | "Not measured at the retro point" |
 | Retro point still in the future when a Snapshot is requested | "Retro point not reached yet; measured now" |
+| Summary file loaded (Discussion signals) | "Loaded <file name>: N discussion points. Not saved. Reloading clears it." |
+| Summary email intro | "These are factual prompts for discussion, not conclusions; generated from Jira data." |
+| Summary email subject | "Retrospective discussion points — <Sprint name> — <YYYY-MM-DD>" |
+| Prompt choice labels | "Mid-Sprint check", "Retrospective summary" |
 
 Prohibited-term additions (case-insensitive whole words, appended to the base list): improved, worsened, better, worse, significant, success, failure, winner, loser. The base list already prohibits words such as problem, issue, bad, poor, blame and fault.

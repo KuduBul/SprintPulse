@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   REQUIRED_COLUMNS,
+  SUMMARY_COLUMNS,
   parseCsvRecords,
   parseSignalsCsv,
   writeCsvRecords,
@@ -72,7 +73,7 @@ describe('FX-P18: ignored columns never reach the rows', () => {
             return cells;
           });
           const result = parseSignalsCsv(writeCsvRecords([header, ...records]));
-          if (!result.ok) throw new Error(result.error.code);
+          if (!result.ok || result.kind !== 'tickets') throw new Error('expected tickets');
           expect(result.ignoredColumns).toEqual(['Assignee']);
           for (const r of result.rows) expect(JSON.stringify(r)).not.toContain(SENTINEL);
           // Rows that are not entirely blank keep their required values in order.
@@ -82,6 +83,60 @@ describe('FX-P18: ignored columns never reach the rows', () => {
           expect(result.rows.map((r) => [r.observation, r.question, r.evidence, r.gap])).toEqual(
             kept.map((s) => [s.obs, s.question, s.evidence, s.gap]),
           );
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+});
+
+describe('FX-P21: file kinds round-trip', () => {
+  it('summary: writing three columns (and an optional blank-header column) then parsing returns the same points', () => {
+    const pointArb = fc.record({ signal: fieldArb, evidence: fieldArb, question: fieldArb });
+    fc.assert(
+      fc.property(fc.array(pointArb, { minLength: 1, maxLength: 10 }), fc.boolean(), (points, withBlankColumn) => {
+        const header: string[] = [...SUMMARY_COLUMNS, ...(withBlankColumn ? [''] : [])];
+        const records = points.map((p) => [p.signal, p.evidence, p.question, ...(withBlankColumn ? [''] : [])]);
+        const result = parseSignalsCsv(writeCsvRecords([header, ...records]));
+        if (!result.ok || result.kind !== 'summary') throw new Error('expected summary');
+        expect(result.ignoredColumns).toEqual([]);
+        const kept = points.filter((p) => [p.signal, p.evidence, p.question].some((v) => v.trim() !== ''));
+        expect(result.rows.map((r) => [r.signal, r.evidence, r.question])).toEqual(
+          kept.map((p) => [p.signal, p.evidence, p.question]),
+        );
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  it('tickets: the title is read when present, absent otherwise, and the kind is never summary', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ key: fieldArb, title: fieldArb, obs: fieldArb }), { minLength: 1, maxLength: 8 }),
+        fc.boolean(),
+        (items, withTitle) => {
+          const header = withTitle ? ['Ticket title', ...REQUIRED_COLUMNS] : [...REQUIRED_COLUMNS];
+          const records = items.map((i) => [
+            ...(withTitle ? [i.title] : []),
+            i.key,
+            'Carryover',
+            i.obs,
+            '',
+            '',
+            '',
+          ]);
+          const result = parseSignalsCsv(writeCsvRecords([header, ...records]));
+          if (!result.ok || result.kind !== 'tickets') throw new Error('expected tickets');
+          expect(result.ignoredColumns).toEqual([]);
+          // The category cell is never blank, so no row is skipped.
+          const kept = items;
+          expect(result.rows).toHaveLength(kept.length);
+          result.rows.forEach((row, index) => {
+            const item = kept[index];
+            expect(row.ticketKey).toBe(item?.key.trim());
+            expect(row.observation).toBe(item?.obs);
+            expect(row.ticketTitle).toBe(withTitle && item && item.title.trim() !== '' ? item.title.trim() : undefined);
+          });
         },
       ),
       { numRuns: 200 },

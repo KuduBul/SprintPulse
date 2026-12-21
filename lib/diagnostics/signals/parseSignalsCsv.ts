@@ -3,8 +3,12 @@
  *
  * Runs in the browser on text read with the File API. It performs no I/O, keeps
  * nothing between calls, and never puts file content in an error message.
- * Columns other than the six required ones are dropped as each row is built;
- * only their NAMES are returned, so the page can say what it ignored.
+ * Two file kinds, told apart by the header:
+ * - tickets: the six required ticket columns, plus an optional "Ticket title".
+ * - summary: "Signal", "Evidence" and "Question for the team" (retrospective summary).
+ * Columns outside the kind's own set are dropped as each row is built; only
+ * their NAMES are returned, so the page can say what it ignored. A column with
+ * a blank header is ignored silently.
  */
 import { SIGNAL_CATEGORIES, matchCategory, type SignalCategory } from './categories';
 
@@ -17,14 +21,20 @@ export const REQUIRED_COLUMNS = [
   'Uncertainty or data gap',
 ] as const;
 
+/** Optional ticket column: the ticket's Jira summary. Older files lack it. */
+export const OPTIONAL_COLUMNS = ['Ticket title'] as const;
+export const SUMMARY_COLUMNS = ['Signal', 'Evidence', 'Question for the team'] as const;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const MAX_DATA_ROWS = 2000;
+export const MAX_SUMMARY_ROWS = 200;
 export const MAX_FIELD_CHARS = 4000;
 
 export interface SignalRow {
   /** 1-based data row number (the header is not counted). */
   rowNumber: number;
   ticketKey: string;
+  /** The ticket's Jira summary; absent when the file has no such column or the cell is blank. */
+  ticketTitle?: string;
   /** The category text exactly as written in the file. */
   categoryRaw: string;
   /** Matched category, or "Other" when the value is not in the fixed list. */
@@ -34,6 +44,15 @@ export interface SignalRow {
   question: string;
   evidence: string;
   gap: string;
+}
+
+/** One discussion point from a retrospective summary file. */
+export interface SummaryRow {
+  /** 1-based data row number (the header is not counted). */
+  rowNumber: number;
+  signal: string;
+  evidence: string;
+  question: string;
 }
 
 export type SignalsParseErrorCode =
@@ -48,12 +67,15 @@ export interface SignalsParseError {
   code: SignalsParseErrorCode;
   /** Names limits, columns and row numbers only. Never quotes file content. */
   message: string;
-  /** For MISSING_COLUMN: the required column names that were not found. */
+  /** For MISSING_COLUMN: the ticket-file column names that were not found. */
   missingColumns?: string[];
+  /** For MISSING_COLUMN: the summary-file column names that were not found. */
+  missingSummaryColumns?: string[];
 }
 
 export type SignalsParseResult =
-  | { ok: true; rows: SignalRow[]; ignoredColumns: string[] }
+  | { ok: true; kind: 'tickets'; rows: SignalRow[]; ignoredColumns: string[] }
+  | { ok: true; kind: 'summary'; rows: SummaryRow[]; ignoredColumns: string[] }
   | { ok: false; error: SignalsParseError };
 
 // ---------------------------------------------------------------------------
@@ -181,7 +203,7 @@ function normaliseHeader(cell: string): string {
 /**
  * Parses the Discussion signals CSV text.
  *
- * `byteLength` is the file size from the File API; when absent, the text length
+ * Detects the file kind from the header. `byteLength` is the file size from the File API; when absent, the text length
  * (a lower bound of the byte size) is checked instead.
  */
 export function parseSignalsCsv(text: string, options: { byteLength?: number } = {}): SignalsParseResult {
@@ -225,51 +247,78 @@ export function parseSignalsCsv(text: string, options: { byteLength?: number } =
     if (!columnIndex.has(key)) columnIndex.set(key, index);
   });
   const missing = REQUIRED_COLUMNS.filter((name) => !columnIndex.has(name.toLowerCase()));
-  if (missing.length > 0) {
-    return fail({
-      code: 'MISSING_COLUMN',
-      message: `The file is missing ${missing.length === 1 ? 'a required column' : 'required columns'}: ${missing
-        .map((m) => `"${m}"`)
-        .join(', ')}.`,
-      missingColumns: [...missing],
-    });
-  }
-
-  const required = new Set(REQUIRED_COLUMNS.map((c) => c.toLowerCase()));
-  const ignoredColumns = [
-    ...new Set(
-      header
-        .map((cell) => cell.replace(/^\uFEFF/, '').trim())
-        .filter((name) => name.length > 0 && !required.has(normaliseHeader(name))),
-    ),
-  ];
-
-  const at = (rec: string[], name: (typeof REQUIRED_COLUMNS)[number]): string => {
+  const missingSummary = SUMMARY_COLUMNS.filter((name) => !columnIndex.has(name.toLowerCase()));
+  const listNames = (names: readonly string[]): string => names.map((m) => `"${m}"`).join(', ');
+  const cleanHeader = header.map((cell) => cell.replace(/^\uFEFF/, '').trim());
+  const ignoredFor = (known: readonly string[]): string[] => {
+    const knownLower = new Set(known.map((c) => c.toLowerCase()));
+    return [...new Set(cleanHeader.filter((name) => name.length > 0 && !knownLower.has(name.toLowerCase())))];
+  };
+  const cell = (rec: string[], name: string): string => {
     const index = columnIndex.get(name.toLowerCase());
     return index === undefined ? '' : (rec[index] ?? '');
   };
 
-  const rows: SignalRow[] = [];
+  // A file with every ticket column is a ticket file, even if it also has
+  // columns named like the summary ones.
+  if (missing.length > 0 && missingSummary.length > 0) {
+    return fail({
+      code: 'MISSING_COLUMN',
+      message: `The file does not match either format. A ticket file is missing: ${listNames(
+        missing,
+      )}. A summary file is missing: ${listNames(missingSummary)}.`,
+      missingColumns: [...missing],
+      missingSummaryColumns: [...missingSummary],
+    });
+  }
+
+  if (missing.length === 0) {
+    const rows: SignalRow[] = [];
+    dataRecords.forEach((rec, i) => {
+      const row = {
+        ticketKey: cell(rec, 'Ticket key').trim(),
+        categoryRaw: cell(rec, 'Signal category').trim(),
+        observation: cell(rec, 'Factual observation'),
+        question: cell(rec, 'Discussion question'),
+        evidence: cell(rec, 'Evidence fields or values'),
+        gap: cell(rec, 'Uncertainty or data gap'),
+      };
+      const title = cell(rec, 'Ticket title').trim();
+      if (title === '' && Object.values(row).every((v) => v.trim() === '')) return;
+      const matched = matchCategory(row.categoryRaw);
+      rows.push({
+        rowNumber: i + 1,
+        ...row,
+        ...(title === '' ? {} : { ticketTitle: title }),
+        category: matched ?? 'Other',
+        isKnownCategory: matched !== null,
+      });
+    });
+    return {
+      ok: true,
+      kind: 'tickets',
+      rows,
+      ignoredColumns: ignoredFor([...REQUIRED_COLUMNS, ...OPTIONAL_COLUMNS]),
+    };
+  }
+
+  if (dataRecords.length > MAX_SUMMARY_ROWS) {
+    return fail({
+      code: 'TOO_MANY_ROWS',
+      message: 'The summary file has more than 200 data rows. Open a smaller file.',
+    });
+  }
+  const summaryRows: SummaryRow[] = [];
   dataRecords.forEach((rec, i) => {
     const row = {
-      ticketKey: at(rec, 'Ticket key').trim(),
-      categoryRaw: at(rec, 'Signal category').trim(),
-      observation: at(rec, 'Factual observation'),
-      question: at(rec, 'Discussion question'),
-      evidence: at(rec, 'Evidence fields or values'),
-      gap: at(rec, 'Uncertainty or data gap'),
+      signal: cell(rec, 'Signal'),
+      evidence: cell(rec, 'Evidence'),
+      question: cell(rec, 'Question for the team'),
     };
     if (Object.values(row).every((v) => v.trim() === '')) return;
-    const matched = matchCategory(row.categoryRaw);
-    rows.push({
-      rowNumber: i + 1,
-      ...row,
-      category: matched ?? 'Other',
-      isKnownCategory: matched !== null,
-    });
+    summaryRows.push({ rowNumber: i + 1, ...row });
   });
-
-  return { ok: true, rows, ignoredColumns };
+  return { ok: true, kind: 'summary', rows: summaryRows, ignoredColumns: ignoredFor(SUMMARY_COLUMNS) };
 }
 
 /** Category order helper for grouping. */

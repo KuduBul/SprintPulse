@@ -1,43 +1,10 @@
 /**
- * Generic Rovo prompt for preparing a "Discussion signals" CSV (flow-experiment-support
- * R22.22). The repository is public: only the placeholders {sprintName} and
- * {teamName} appear here, never a real team, board or Sprint name.
+ * Generic Rovo prompts for the Discussion signals page (flow-experiment-support
+ * R22.22, R22.34, R25). The repository is public: only the placeholders
+ * {sprintName} and {teamName} appear here, never a real team, board or Sprint name.
  */
-export const ROVO_PROMPT_TEMPLATE = `Prepare a "Discussion signals" CSV to support a Delivery Diagnostic session for {sprintName} with the {teamName} team.
 
-Goal
-Identify factual patterns in {sprintName} ticket data that may be useful for the team to investigate when discussing why work did not reach Done. The signals are prompts for discussion, not conclusions about causes.
-
-Sources and scope
-- Use only the ticket data and documentation I provide or explicitly authorise.
-- Include tickets the supplied data shows as belonging to {sprintName} that did not reach the supplied definition of "Done".
-- Use the available sprint membership, status, estimate, dependency, comment and history fields as evidence. Do not assume a field exists if it is not supplied.
-- If sprint membership, "Done" or the sprint time period is unclear, do not silently choose a definition. Flag the ambiguity in the "Uncertainty or data gap" column.
-- Do not fill data gaps with guesses or outside information.
-
-Analysis instructions
-- Look for factual signals that may merit discussion, such as carryover, recorded unresolved dependencies, late status changes, missing estimates, or other observable patterns in the supplied data.
-- Include a signal only when specific supplied data supports it. Keep observations separate from interpretations.
-- Phrase each discussion question as a neutral question for the team. Do not state or imply that a signal caused work not to reach Done.
-- Do not assign blame, assess individual performance or make personal judgements.
-- Do not include any person's name, username, email address or account ID in any column. Refer to roles only if essential (for example "the tester").
-- Flag missing, inconsistent or ambiguous data, including uncertainty about status definitions, sprint history and timestamps.
-
-Signal category
-Use exactly one of these values per row:
-Carryover; Recorded blocker or dependency; Impediment flagging; Scope added mid-sprint; Scope removed mid-sprint; Stalled in status; Late start; Unstarted work; Status reset or rapid transitions; Work split or cloning; Cancellation; Estimate change or missing estimate; Done definition or board mapping; Testing deferred or queued; Other.
-
-Output format
-Return only a valid CSV file named "Discussion signals.csv", UTF-8, comma-separated, with this exact header row and column order:
-"Ticket key","Signal category","Factual observation","Discussion question","Evidence fields or values","Uncertainty or data gap"
-- One row per ticket and signal combination.
-- Quote every field with double quotes; escape a double quote inside a field by doubling it.
-- Write dates as YYYY-MM-DD and times as YYYY-MM-DDTHH:MM:SSZ (UTC).
-- Do not start any field with =, +, - or @.
-- Keep wording concise. Leave a field blank rather than inventing information.
-- If no supported signals are found, return only the header row and say so in your reply, not in the file.`;
-
-/** Prompt for an active Sprint (R22.34). Same structure, columns and rules. */
+/** Prompt for an active Sprint (R22.34): one row per ticket and signal, with the ticket title (R24). */
 export const ROVO_MID_SPRINT_PROMPT_TEMPLATE = `Prepare a "Discussion signals" CSV to support a mid-Sprint check for {sprintName} with the {teamName} team, while the Sprint is still active.
 
 Goal
@@ -65,15 +32,39 @@ Carryover; Recorded blocker or dependency; Impediment flagging; Scope added mid-
 
 Output format
 Return only a valid CSV file named "Discussion signals.csv", UTF-8, comma-separated, with this exact header row and column order:
-"Ticket key","Signal category","Factual observation","Discussion question","Evidence fields or values","Uncertainty or data gap"
+"Ticket key","Ticket title","Signal category","Factual observation","Discussion question","Evidence fields or values","Uncertainty or data gap"
 - One row per ticket and signal combination.
+- Ticket title: the ticket's current Jira summary, copied exactly; leave it blank if you cannot see it.
 - Quote every field with double quotes; escape a double quote inside a field by doubling it.
 - Write dates as YYYY-MM-DD and times as YYYY-MM-DDTHH:MM:SSZ (UTC).
 - Do not start any field with =, +, - or @.
 - Keep wording concise. Leave a field blank rather than inventing information.
 - If no supported signals are found, return only the header row and say so in your reply, not in the file.`;
 
-export type RovoPromptVariant = 'mid-sprint' | 'retrospective';
+/** Prompt for the retrospective summary (R25): one table of discussion points for the whole Sprint. */
+export const ROVO_RETRO_SUMMARY_PROMPT_TEMPLATE = `Please generate an agile retrospective discussion signals summary for the {teamName} team for {sprintName}.
+Analyse the sprint data and produce a structured 3-column table (Signal, Evidence, Question for the team) covering:
+- Sprint goal achievement and delivery timing (what completed versus the goal; on-time versus post-cutoff closures)
+- Scope stability and mid-sprint additions (work items and points added after the start versus planned)
+- Board hygiene and anomalies (pre-resolved items brought into the sprint, carryovers, split tasks, or tracking inconsistencies)
+- Delivery patterns (QA and testing workflows, estimation skew, blockers, or long-running parent items)
+Rules:
+- Use only the data you can see; do not guess or use outside information.
+- Flag missing or ambiguous data inside the Evidence cell.
+- Include a signal only when specific data supports it.
+- Phrase each Question for the team as a neutral question that does not state or imply a cause or blame.
+- Do not include any person's name, username, email or account ID.
+- Write each ticket as its key (for example ABC-123) followed by a short description in brackets.
+- Write dates as YYYY-MM-DD and times as YYYY-MM-DDTHH:MM:SSZ (UTC).
+Output:
+Also provide a downloadable CSV named "Discussion points.csv", UTF-8, with this exact header row:
+"Signal","Evidence","Question for the team"
+- One row per signal.
+- Quote every field with double quotes and double any double quote inside a field.
+- Do not start any field with =, +, - or @.
+- If there are no supported signals, return only the header row and say so in your reply.`;
+
+export type RovoPromptVariant = 'mid_sprint' | 'retrospective_summary';
 
 /**
  * Fills both placeholders in one pass, so a value that itself contains a
@@ -81,16 +72,23 @@ export type RovoPromptVariant = 'mid-sprint' | 'retrospective';
  */
 export function buildRovoPrompt(
   values: { sprintName: string; teamName: string; asOf?: string },
-  variant: RovoPromptVariant = 'retrospective',
+  variant: RovoPromptVariant = 'retrospective_summary',
 ): string {
-  const template = variant === 'mid-sprint' ? ROVO_MID_SPRINT_PROMPT_TEMPLATE : ROVO_PROMPT_TEMPLATE;
+  const template =
+    variant === 'mid_sprint' ? ROVO_MID_SPRINT_PROMPT_TEMPLATE : ROVO_RETRO_SUMMARY_PROMPT_TEMPLATE;
   const filled = template.replace(
     /\{(sprintName|teamName)\}/g,
     (_match, key: 'sprintName' | 'teamName') => values[key],
   );
   if (!values.asOf) return filled;
-  // The as-of line closes the "Sources and scope" list, before the analysis rules.
-  const line = `- Use the state of the tickets as at ${values.asOf} (business time) and ignore later changes.`;
+  const state = `Use the state of the tickets as at ${values.asOf} (business time) and ignore later changes.`;
+  if (variant === 'retrospective_summary') {
+    // The as-of line follows the opening sentence, before the analysis brief.
+    const end = filled.indexOf('\n');
+    return end === -1 ? `${filled}\n${state}` : `${filled.slice(0, end)}\n${state}${filled.slice(end)}`;
+  }
+  // For the mid-Sprint prompt the line closes the "Sources and scope" list.
+  const line = `- ${state}`;
   const marker = '\nAnalysis instructions';
   const at = filled.indexOf(marker);
   return at === -1 ? `${filled}\n${line}` : `${filled.slice(0, at)}\n${line}${filled.slice(at)}`;

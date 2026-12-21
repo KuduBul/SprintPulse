@@ -7,13 +7,19 @@ import {
   MAX_DATA_ROWS,
   MAX_FIELD_CHARS,
   MAX_FILE_BYTES,
+  MAX_SUMMARY_ROWS,
   REQUIRED_COLUMNS,
+  SUMMARY_COLUMNS,
   parseCsvRecords,
   parseSignalsCsv,
   writeCsvRecords,
 } from '@/lib/diagnostics/signals/parseSignalsCsv';
 import { CATEGORY_MEASURE, SIGNAL_CATEGORIES, matchCategory } from '@/lib/diagnostics/signals/categories';
-import { ROVO_PROMPT_TEMPLATE, buildRovoPrompt } from '@/lib/diagnostics/signals/rovoPrompt';
+import {
+  ROVO_MID_SPRINT_PROMPT_TEMPLATE,
+  ROVO_RETRO_SUMMARY_PROMPT_TEMPLATE,
+  buildRovoPrompt,
+} from '@/lib/diagnostics/signals/rovoPrompt';
 
 const HEADER = REQUIRED_COLUMNS.map((c) => `"${c}"`).join(',');
 const row = (key: string, category: string, extra: string[] = ['obs', 'question', 'evidence', 'gap']) =>
@@ -22,8 +28,17 @@ const row = (key: string, category: string, extra: string[] = ['obs', 'question'
 function ok(text: string) {
   const result = parseSignalsCsv(text);
   if (!result.ok) throw new Error(`expected ok, got ${result.error.code}`);
+  if (result.kind !== 'tickets') throw new Error('expected a ticket file');
   return result;
 }
+function okSummary(text: string) {
+  const result = parseSignalsCsv(text);
+  if (!result.ok) throw new Error(`expected ok, got ${result.error.code}`);
+  if (result.kind !== 'summary') throw new Error('expected a summary file');
+  return result;
+}
+const SUMMARY_HEADER = SUMMARY_COLUMNS.map((c) => `"${c}"`).join(',');
+const summaryRow = (...cells: string[]) => cells.map((f) => `"${f.replace(/"/g, '""')}"`).join(',');
 function err(text: string, byteLength?: number) {
   const result = parseSignalsCsv(text, byteLength === undefined ? {} : { byteLength });
   if (result.ok) throw new Error('expected an error');
@@ -109,6 +124,17 @@ describe('parseSignalsCsv', () => {
     for (const name of error.missingColumns ?? []) expect(error.message).toContain(name);
     expect(error.message).not.toContain('TST-1');
   });
+  it('names the missing columns of BOTH formats for a file that is neither', () => {
+    const error = err('"Ticket key","Signal category"\n"TST-1","Carryover"');
+    expect(error.missingSummaryColumns).toEqual(['Signal', 'Evidence', 'Question for the team']);
+    for (const name of [...(error.missingColumns ?? []), ...(error.missingSummaryColumns ?? [])]) {
+      expect(error.message).toContain(`"${name}"`);
+    }
+    // A summary file that lacks one summary column is also reported against both formats.
+    const partial = err('"Signal","Evidence"\n"a","b"');
+    expect(partial.missingSummaryColumns).toEqual(['Question for the team']);
+    expect(partial.missingColumns).toEqual([...REQUIRED_COLUMNS]);
+  });
   it('rejects an empty file', () => {
     expect(err('').code).toBe('EMPTY_FILE');
     expect(err('\n\n').code).toBe('EMPTY_FILE');
@@ -159,6 +185,84 @@ describe('parseSignalsCsv', () => {
   });
 });
 
+describe('Ticket title (R24)', () => {
+  const WITH_TITLE = [
+    'Ticket key',
+    'Ticket title',
+    'Signal category',
+    'Factual observation',
+    'Discussion question',
+    'Evidence fields or values',
+    'Uncertainty or data gap',
+  ];
+  const line = (cells: string[]) => cells.map((f) => `"${f.replace(/"/g, '""')}"`).join(',');
+
+  it('reads the optional title column by name, case-insensitively', () => {
+    const header = WITH_TITLE.map((c) => (c === 'Ticket title' ? 'TICKET TITLE ' : c));
+    const result = ok(`${line(header)}\n${line(['TST-1', 'A "quoted", title', 'Carryover', 'o', 'q', 'e', 'g'])}`);
+    expect(result.rows[0]).toMatchObject({ ticketKey: 'TST-1', ticketTitle: 'A "quoted", title', category: 'Carryover' });
+    expect(result.ignoredColumns).toEqual([]);
+  });
+  it('leaves ticketTitle out when the column is absent or the cell is blank', () => {
+    expect('ticketTitle' in (ok(`${HEADER}\n${row('TST-1', 'Carryover')}`).rows[0] ?? {})).toBe(false);
+    const blank = ok(`${line(WITH_TITLE)}\n${line(['TST-1', '  ', 'Carryover', 'o', 'q', 'e', 'g'])}`);
+    expect('ticketTitle' in (blank.rows[0] ?? {})).toBe(false);
+  });
+  it('is not required: a file without it still loads and a file with only the other columns is still refused', () => {
+    expect(ok(`${HEADER}\n${row('TST-1', 'Carryover')}`).rows).toHaveLength(1);
+    expect(err(`${line(WITH_TITLE.filter((c) => c !== 'Ticket key'))}\n`).missingColumns).toEqual(['Ticket key']);
+  });
+  it('is not reported as an ignored column', () => {
+    expect(ok(`${line([...WITH_TITLE, 'Assignee'])}\n`).ignoredColumns).toEqual(['Assignee']);
+  });
+});
+
+describe('Retrospective summary file (R25)', () => {
+  it('detects a summary file from the three headers, in any order, case-insensitively', () => {
+    const result = okSummary(
+      `"question for the TEAM"," evidence ","Signal"\n${summaryRow('Q?', 'Ev TST-1', 'Sig')}`,
+    );
+    expect(result.rows).toEqual([{ rowNumber: 1, signal: 'Sig', evidence: 'Ev TST-1', question: 'Q?' }]);
+  });
+  it('parses the owner-style file: three columns plus an empty fourth, blank header ignored silently', () => {
+    const text = `${SUMMARY_HEADER},\r\n${summaryRow('Sig "one"', 'Evidence, with comma\nand newline', 'Question?')},\r\n`;
+    const result = okSummary(text);
+    expect(result.ignoredColumns).toEqual([]);
+    expect(result.rows).toEqual([
+      { rowNumber: 1, signal: 'Sig "one"', evidence: 'Evidence, with comma\nand newline', question: 'Question?' },
+    ]);
+  });
+  it('lists only the NAMES of extra columns and never their values', () => {
+    const result = okSummary(`${SUMMARY_HEADER},Reviewer\n${summaryRow('s', 'e', 'q', 'Person Sentinel Zeta')}`);
+    expect(result.ignoredColumns).toEqual(['Reviewer']);
+    expect(JSON.stringify(result.rows)).not.toContain('Zeta');
+  });
+  it('treats a file with the ticket columns as a ticket file', () => {
+    expect(parseSignalsCsv(HEADER)).toMatchObject({ ok: true, kind: 'tickets' });
+  });
+  it('returns an empty list for a header-only file and skips blank rows', () => {
+    expect(okSummary(SUMMARY_HEADER).rows).toEqual([]);
+    expect(okSummary(`${SUMMARY_HEADER}\n,,\n${summaryRow('s', '', '')}`).rows).toHaveLength(1);
+  });
+  it('keeps formula-leading values unchanged', () => {
+    const result = okSummary(`${SUMMARY_HEADER}\n${summaryRow('=1+1', '+x', '@z')}`);
+    expect(result.rows[0]).toMatchObject({ signal: '=1+1', evidence: '+x', question: '@z' });
+  });
+  it('accepts exactly 200 data rows and rejects 201 without quoting content', () => {
+    const body = (n: number) => Array.from({ length: n }, (_, i) => summaryRow(`S${i}`, 'e', 'q')).join('\n');
+    expect(okSummary(`${SUMMARY_HEADER}\n${body(MAX_SUMMARY_ROWS)}`).rows).toHaveLength(MAX_SUMMARY_ROWS);
+    const error = err(`${SUMMARY_HEADER}\n${body(MAX_SUMMARY_ROWS + 1)}`);
+    expect(error.code).toBe('TOO_MANY_ROWS');
+    expect(error.message).toContain('200');
+  });
+  it('applies the field and file limits', () => {
+    const error = err(`${SUMMARY_HEADER}\n${summaryRow('s', 'Y'.repeat(MAX_FIELD_CHARS + 1), 'q')}`);
+    expect(error.code).toBe('FIELD_TOO_LONG');
+    expect(error.message).not.toContain('YYY');
+    expect(err(SUMMARY_HEADER, MAX_FILE_BYTES + 1).code).toBe('FILE_TOO_LARGE');
+  });
+});
+
 describe('categories', () => {
   it('lists the fifteen fixed categories with Other last', () => {
     expect(SIGNAL_CATEGORIES).toHaveLength(15);
@@ -187,17 +291,47 @@ describe('categories', () => {
   });
 });
 
-describe('Rovo prompt', () => {
-  it('holds only the two placeholders and the exact header row', () => {
-    const placeholders = new Set(ROVO_PROMPT_TEMPLATE.match(/\{[A-Za-z]+\}/g));
+describe('Rovo prompts', () => {
+  const TICKET_HEADER = [
+    'Ticket key',
+    'Ticket title',
+    'Signal category',
+    'Factual observation',
+    'Discussion question',
+    'Evidence fields or values',
+    'Uncertainty or data gap',
+  ]
+    .map((c) => `"${c}"`)
+    .join(',');
+
+  it('mid-Sprint holds only the two placeholders, the exact header with Ticket title, and the title instruction', () => {
+    const placeholders = new Set(ROVO_MID_SPRINT_PROMPT_TEMPLATE.match(/\{[A-Za-z]+\}/g));
     expect([...placeholders].sort()).toEqual(['{sprintName}', '{teamName}']);
-    expect(ROVO_PROMPT_TEMPLATE).toContain(HEADER);
-    expect(ROVO_PROMPT_TEMPLATE).toContain(SIGNAL_CATEGORIES.join('; '));
+    expect(ROVO_MID_SPRINT_PROMPT_TEMPLATE).toContain(TICKET_HEADER);
+    expect(ROVO_MID_SPRINT_PROMPT_TEMPLATE).toContain(
+      "Ticket title: the ticket's current Jira summary, copied exactly; leave it blank if you cannot see it.",
+    );
+    expect(ROVO_MID_SPRINT_PROMPT_TEMPLATE).toContain(SIGNAL_CATEGORIES.join('; '));
   });
-  it('fills every placeholder and treats values literally', () => {
-    const text = buildRovoPrompt({ sprintName: 'Sprint $& 1', teamName: 'Team {sprintName}' });
-    expect(text).not.toMatch(/\{teamName\}/);
-    expect(text.split('Sprint $& 1').length - 1).toBe(ROVO_PROMPT_TEMPLATE.split('{sprintName}').length - 1);
-    expect(text).toContain('with the Team {sprintName} team.');
+  it('retrospective summary holds only the two placeholders and the exact three-column header', () => {
+    const placeholders = new Set(ROVO_RETRO_SUMMARY_PROMPT_TEMPLATE.match(/\{[A-Za-z]+\}/g));
+    expect([...placeholders].sort()).toEqual(['{sprintName}', '{teamName}']);
+    expect(ROVO_RETRO_SUMMARY_PROMPT_TEMPLATE).toContain('"Signal","Evidence","Question for the team"');
+    expect(ROVO_RETRO_SUMMARY_PROMPT_TEMPLATE).toContain('"Discussion points.csv"');
+    expect(ROVO_RETRO_SUMMARY_PROMPT_TEMPLATE).toContain("Do not include any person's name, username, email or account ID.");
+  });
+  it('fills every placeholder and treats values literally, in both variants', () => {
+    for (const [variant, template] of [
+      ['mid_sprint', ROVO_MID_SPRINT_PROMPT_TEMPLATE],
+      ['retrospective_summary', ROVO_RETRO_SUMMARY_PROMPT_TEMPLATE],
+    ] as const) {
+      const text = buildRovoPrompt({ sprintName: 'Sprint $& 1', teamName: 'Team {sprintName}' }, variant);
+      expect(text).not.toMatch(/\{teamName\}/);
+      expect(text.split('Sprint $& 1').length - 1).toBe(template.split('{sprintName}').length - 1);
+      expect(text).toContain('Team {sprintName}');
+    }
+  });
+  it('defaults to the retrospective summary', () => {
+    expect(buildRovoPrompt({ sprintName: 'S', teamName: 'T' })).toContain('retrospective discussion signals summary for the T team for S.');
   });
 });

@@ -164,6 +164,32 @@ describe('creating the retro', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('never sends a ticket title: a title sentinel is absent from the request body', async () => {
+    const TITLE_SENTINEL = 'SENTINEL-TITLE-TEXT-8802';
+    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchSpy);
+    await renderPage();
+    await openFile([
+      ['Ticket key', 'Ticket title', ...HEADER.slice(1)],
+      ['TST-1', TITLE_SENTINEL, ...signalRow('TST-1', 'Carryover').slice(1)],
+      ['TST-2', `${TITLE_SENTINEL} two`, ...signalRow('TST-2', 'Cancellation').slice(1)],
+    ]);
+    expect(screen.getByText(TITLE_SENTINEL)).toBeInTheDocument();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    fireEvent.click(screen.getByRole('button', { name: BUTTON }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post.mock.calls[0]![1]).toEqual({
+      iterationId: 'it-2',
+      sprintName: 'Sprint B',
+      categories: [
+        { category: 'Carryover', ticketKeys: ['TST-1'] },
+        { category: 'Cancellation', ticketKeys: ['TST-2'] },
+      ],
+    });
+    expect(JSON.stringify(api.post.mock.calls)).not.toContain(TITLE_SENTINEL);
+    expect(JSON.stringify(api.post.mock.calls)).not.toContain('SENTINEL');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
   it('opens the facilitator page in a new tab and shows the share link and QR code here', async () => {
     await renderPage();
     await openFile(RECORDS);

@@ -395,3 +395,23 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - _Requirements: 23.7 to 23.19_
   - [ ] 27.11 Checkpoint: retro-point measurement
     - Owner-assisted: set the rule for a board, run a backfill, and check each Sprint is measured at the expected local time.
+### Milestone I: Ticket titles and retrospective summary
+- [x] 28. Ticket titles and the retrospective summary file
+  - [x] 28.1 Spec: Requirements 24 and 25, the design subsection "Ticket titles and the retrospective summary file", fixed phrases and this task group
+    - _Requirements: 24.1 to 24.10, 25.1 to 25.11_
+  - [x] 28.2 Parser: optional "Ticket title" column, file-kind detection (`tickets` or `summary`), summary rows, limits (200 summary rows), error naming both formats
+    - _Requirements: 24.2, 25.4, 25.5_
+  - [x] 28.3 Prompts: Mid-Sprint header with "Ticket title" and its instruction; new retrospective summary template; `RovoPromptVariant` = `mid_sprint` | `retrospective_summary`; as-of line placement
+    - _Requirements: 24.1, 25.1, 25.2_
+  - [x] 28.4 Page: title as the link text with key tooltip and sr-only text, key fallback, wrapping CSS, title in search
+    - _Requirements: 24.3 to 24.7_
+  - [x] 28.5 Page: summary file view (status, live region, focus, table, search, Clear), linked keys in Evidence, no Start retro, prompt choice default rule
+    - _Requirements: 25.3, 25.6 to 25.8_
+  - [x] 28.6 Email: title link text and plain text; `buildSummaryEmail`, summary subject and Copy as email, subject and preview
+    - _Requirements: 24.8, 25.9_
+  - [x]* 28.7 Write tests
+    - Parser unit and property tests (both kinds, kind detection, optional title, blank-header column, limits, quotes and newlines, owner-style three columns plus an empty fourth); email unit and property tests (escaping, key fallback, linked keys only with a link base); component tests (title link, tooltip, sr-only, fallback, summary view, live region, linked keys, no Start retro, prompt defaults, Copy prompt for both variants); sentinel no-network, no-storage and no-log tests for the new paths; a title sentinel absent from the Start retro request
+    - **Property FX-P21: both file kinds round-trip. Property FX-P22: titles and summary fields are escaped in the email HTML and unchanged in the text**
+    - _Requirements: 24.1 to 24.10, 25.1 to 25.10_
+  - [ ] 28.8 Checkpoint: titles and retrospective summary
+    - `npx tsc --noEmit` and `npx vitest run tests/unit tests/components tests/integration tests/properties` pass. Owner-assisted: run both prompts in Rovo with the real board, load both files, and send one email.

@@ -3,7 +3,7 @@
  * Synthetic data only: example hosts, keys such as TST-1, "Person Sentinel".
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const api = vi.hoisted(() => ({
   get: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('@/lib/diagnostics/flag', () => ({
 
 import { DiscussionSignals } from '@/components/diagnostics/experiments/DiscussionSignals';
 import { ExperimentNav } from '@/components/diagnostics/experiments/ExperimentNav';
-import { REQUIRED_COLUMNS, writeCsvRecords } from '@/lib/diagnostics/signals/parseSignalsCsv';
+import { REQUIRED_COLUMNS, SUMMARY_COLUMNS, writeCsvRecords } from '@/lib/diagnostics/signals/parseSignalsCsv';
 
 const BOARD_NAME = 'Synthetic Board';
 const EXPERIMENT = {
@@ -453,7 +453,7 @@ describe('Rovo prompt', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const text = writeText.mock.calls[0]?.[0] as string;
-    expect(text).toContain('for Sprint C with the Synthetic Board team.');
+    expect(text).toContain('for the Synthetic Board team for Sprint C.');
     expect(text).not.toContain('{sprintName}');
     expect(text).not.toContain('{teamName}');
     expect(await screen.findByText('Prompt copied.')).toBeInTheDocument();
@@ -465,7 +465,7 @@ describe('Rovo prompt', () => {
     const details = screen.getByText('Show the Rovo prompt').closest('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);
     fireEvent.change(screen.getByLabelText('Sprint'), { target: { value: 'it-1' } });
-    await waitFor(() => expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent('for Sprint A with'));
+    await waitFor(() => expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent('team for Sprint A.'));
   });
 
   it('says when copying is not available', async () => {
@@ -482,25 +482,97 @@ describe('Rovo prompt', () => {
 
 const ACTIVE_ITERATIONS = ITERATIONS.map((it) => (it.id === 'it-3' ? { ...it, state: 'active' } : it));
 
-describe('prompt variants (R22.34, R22.35)', () => {
-  it('defaults to Mid-Sprint check for an active Sprint and to Retrospective for a closed one', async () => {
+describe('prompt variants (R22.34, R22.35, R25)', () => {
+  const MID = 'Mid-Sprint check';
+  const SUMMARY = 'Retrospective summary';
+
+  it('defaults to Mid-Sprint check for an active Sprint and to Retrospective summary for a closed one', async () => {
     installApi({ '/api/diagnostics/connection-scopes/scope-1/iterations': { status: 200, data: ACTIVE_ITERATIONS } });
     render(<DiscussionSignals experimentId="exp-1" />);
     await screen.findByLabelText('Sprint');
     // Sprint C is active
-    expect(screen.getByRole('radio', { name: 'Mid-Sprint check' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Retrospective (after the Sprint)' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: MID })).toBeChecked();
+    expect(screen.getByRole('radio', { name: SUMMARY })).not.toBeChecked();
     expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent('mid-Sprint check for Sprint C');
     fireEvent.change(screen.getByLabelText('Sprint'), { target: { value: 'it-2' } });
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Retrospective (after the Sprint)' })).toBeChecked());
-    expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent('Delivery Diagnostic session for Sprint B');
+    await waitFor(() => expect(screen.getByRole('radio', { name: SUMMARY })).toBeChecked());
+    expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent(
+      'retrospective discussion signals summary for the Synthetic Board team for Sprint B.',
+    );
   });
 
-  it('falls back to Retrospective when the Iteration state is unknown', async () => {
+  it('falls back to Retrospective summary when the Iteration state is unknown', async () => {
     installApi({ '/api/diagnostics/connection-scopes/scope-1/iterations': { status: 500, error: { code: 'X', message: 'no' } } });
     render(<DiscussionSignals experimentId="exp-1" />);
     await screen.findByLabelText('Sprint');
-    expect(screen.getByRole('radio', { name: 'Retrospective (after the Sprint)' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: SUMMARY })).toBeChecked();
+  });
+
+  it('defaults to Retrospective summary for an active Sprint whose Snapshot was measured at the retro point', async () => {
+    const list = {
+      gapsAvailable: true,
+      snapshots: [
+        { id: 'snap-2r', iterationId: 'it-2', iterationName: 'Sprint B', revision: 1, asOf: '2030-01-17T09:00:00.000Z', asOfMode: 'retro_point', timezone: 'Africa/Johannesburg' },
+      ],
+    };
+    const activeB = ITERATIONS.map((it) => (it.id === 'it-2' ? { ...it, state: 'active' } : it));
+    installApi({
+      '/api/diagnostics/connection-scopes/scope-1/iterations': { status: 200, data: activeB },
+      '/api/diagnostics/connection-scopes/scope-1/snapshots': { status: 200, data: list },
+      '/api/diagnostics/snapshots/snap-2r': { status: 200, data: { ...SNAPSHOT, id: 'snap-2r' } },
+    });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    fireEvent.change(await screen.findByLabelText('Sprint'), { target: { value: 'it-2' } });
+    await screen.findByText(/^Measured /);
+    expect(screen.getByRole('radio', { name: SUMMARY })).toBeChecked();
+    // A completion-mode Snapshot of the same active Sprint keeps the mid-Sprint default.
+    installApi({
+      '/api/diagnostics/connection-scopes/scope-1/iterations': { status: 200, data: activeB },
+      '/api/diagnostics/connection-scopes/scope-1/snapshots': {
+        status: 200,
+        data: { gapsAvailable: true, snapshots: [{ ...list.snapshots[0], id: 'snap-2b', asOfMode: 'now' }] },
+      },
+    });
+    cleanup();
+    render(<DiscussionSignals experimentId="exp-1" />);
+    fireEvent.change(await screen.findByLabelText('Sprint'), { target: { value: 'it-2' } });
+    await screen.findByText(/^Measured /);
+    expect(screen.getByRole('radio', { name: MID })).toBeChecked();
+  });
+
+  it('resets a manual choice when the Sprint changes', async () => {
+    render(<DiscussionSignals experimentId="exp-1" />);
+    await screen.findByLabelText('Sprint');
+    fireEvent.click(screen.getByRole('radio', { name: MID }));
+    expect(screen.getByRole('radio', { name: MID })).toBeChecked();
+    fireEvent.change(screen.getByLabelText('Sprint'), { target: { value: 'it-1' } });
+    await waitFor(() => expect(screen.getByRole('radio', { name: SUMMARY })).toBeChecked());
+  });
+
+  it('copies the retrospective summary prompt with the names and the as-of line filled in', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const list = {
+      gapsAvailable: true,
+      snapshots: [
+        { id: 'snap-2r', iterationId: 'it-2', iterationName: 'Sprint B', revision: 1, asOf: '2030-01-17T09:00:00.000Z', asOfMode: 'retro_point', timezone: 'Africa/Johannesburg' },
+      ],
+    };
+    installApi({
+      '/api/diagnostics/connection-scopes/scope-1/snapshots': { status: 200, data: list },
+      '/api/diagnostics/snapshots/snap-2r': { status: 200, data: { ...SNAPSHOT, id: 'snap-2r' } },
+    });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    fireEvent.change(await screen.findByLabelText('Sprint'), { target: { value: 'it-2' } });
+    await screen.findByText(/^Measured /);
+    expect(screen.getByRole('radio', { name: SUMMARY })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prompt' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const text = writeText.mock.calls[0]?.[0] as string;
+    expect(text).toContain('for the Synthetic Board team for Sprint B.');
+    expect(text).toContain('Use the state of the tickets as at Thu 17 Jan 2030 11:00 (Africa/Johannesburg) (business time) and ignore later changes.');
+    expect(text).toContain('"Signal","Evidence","Question for the team"');
+    expect(text).not.toMatch(/\{(sprintName|teamName)\}/);
   });
 
   it('copies the chosen template filled in and the details follow the choice', async () => {
@@ -517,6 +589,8 @@ describe('prompt variants (R22.34, R22.35)', () => {
     expect(text).toContain('Sprint C with the Synthetic Board team');
     expect(text).toContain('part-way through the Sprint');
     expect(text).toContain('have not yet reached');
+    expect(text).toContain('"Ticket key","Ticket title","Signal category"');
+    expect(text).toContain("Ticket title: the ticket's current Jira summary, copied exactly");
     expect(text).not.toMatch(/\{(sprintName|teamName)\}/);
   });
 });
@@ -838,5 +912,370 @@ describe('retro point Snapshot (R23)', () => {
         'Use the state of the tickets as at Thu 17 Jan 2030 11:00 (Africa/Johannesburg) (business time) and ignore later changes.',
       ),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Ticket titles (R24) and the retrospective summary file (R25)
+// ---------------------------------------------------------------------------
+
+const TITLE_HEADER = [
+  'Ticket key',
+  'Ticket title',
+  'Signal category',
+  'Factual observation',
+  'Discussion question',
+  'Evidence fields or values',
+  'Uncertainty or data gap',
+];
+const titledRow = (key: string, title: string, category: string) => [
+  key,
+  title,
+  category,
+  `Observation for ${key}`,
+  `Question for ${key}?`,
+  `Evidence for ${key}`,
+  `Gap for ${key}`,
+];
+const SUMMARY_HEADER = [...SUMMARY_COLUMNS];
+const point = (n: number, evidence = `Evidence ${n}`) => [`Signal ${n}`, evidence, `Question ${n}?`];
+
+describe('ticket titles (R24)', () => {
+  it('shows the title as the link text, with the key as tooltip and in the screen-reader text', async () => {
+    await open([TITLE_HEADER, titledRow('TST-1', 'Synthetic title one', 'Carryover')]);
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    const link = within(table).getByRole('link', { name: 'Synthetic title one (TST-1), opens Jira in a new tab' });
+    expect(link).toHaveAttribute('href', 'https://example.atlassian.net/browse/TST-1');
+    expect(link).toHaveAttribute('title', 'TST-1');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link.firstChild?.textContent).toBe('Synthetic title one');
+    expect(link.querySelector('.sr-only')).toHaveTextContent('(TST-1), opens Jira in a new tab');
+    expect(link).toHaveClass('diag-signals__title-link');
+    // The key is not visible text of its own.
+    expect(within(table).queryByText('TST-1')).toBeNull();
+    // The other links are still keyed by the key and named by the title.
+    expect(within(table).getByRole('link', { name: 'Timeline for Synthetic title one (opens in a new tab)' })).toHaveAttribute(
+      'href',
+      '/admin/diagnostics/snapshots/snap-2b#item-10001',
+    );
+    expect(within(table).getByRole('link', { name: 'Measure for Synthetic title one (opens in a new tab)' })).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'Prepare for Synthetic title one (opens in a new tab)' })).toBeInTheDocument();
+    expect(screen.queryByText(/Columns ignored/)).toBeNull();
+  });
+
+  it('falls back to the key when the title is blank or the column is missing', async () => {
+    await open([TITLE_HEADER, titledRow('TST-1', '', 'Carryover'), titledRow('TST-2', 'Synthetic title two', 'Carryover')]);
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    const keyLink = within(table).getByRole('link', { name: /^TST-1 \(opens Jira in a new tab\)$/ });
+    expect(keyLink).not.toHaveAttribute('title');
+    expect(keyLink).not.toHaveClass('diag-signals__title-link');
+    expect(within(table).getByRole('link', { name: /^Synthetic title two \(TST-2\)/ })).toBeInTheDocument();
+  });
+
+  it('shows a title as plain text with the usual notes when the key is invalid or no Jira site is known', async () => {
+    await open([TITLE_HEADER, titledRow('not a key', 'Synthetic title bad', 'Carryover')]);
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    expect(within(table).getByText('Synthetic title bad')).toBeInTheDocument();
+    expect(within(table).getByText('Not a valid ticket key, so no links are offered.')).toBeInTheDocument();
+    expect(within(table).queryByRole('link')).toBeNull();
+  });
+
+  it('shows a title without links for a Sprint with no snapshot', async () => {
+    await open([TITLE_HEADER, titledRow('TST-1', 'Synthetic title one', 'Carryover')], undefined, 'Sprint C');
+    const table = await screen.findByRole('table', { name: /Carryover/ });
+    expect(within(table).getByText('Synthetic title one')).toBeInTheDocument();
+    expect(within(table).queryByRole('link')).toBeNull();
+    expect(within(table).getByText(/No snapshot data for this Sprint/)).toBeInTheDocument();
+  });
+
+  it('finds a signal by its title in the text search', async () => {
+    await open([TITLE_HEADER, titledRow('TST-1', 'Alpha title', 'Carryover'), titledRow('TST-2', 'Beta title', 'Carryover')]);
+    await screen.findByText(/^Loaded /);
+    fireEvent.change(screen.getByLabelText('Search signals'), { target: { value: 'beta title' } });
+    const table = screen.getByRole('table', { name: /Carryover: 1 signal/ });
+    expect(within(table).getByText('Beta title')).toBeInTheDocument();
+  });
+
+  it('puts the title, as escaped link text, in the email and falls back to the key without one', async () => {
+    stubClipboardItem();
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { write, writeText: vi.fn() }, configurable: true });
+    await open([
+      TITLE_HEADER,
+      titledRow('TST-1', 'Title <b>& "quoted"', 'Carryover'),
+      titledRow('TST-2', '', 'Carryover'),
+    ]);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    const call = await readCall((write.mock.calls[0]?.[0] as unknown[])[0]);
+    expect(call.html).toContain('style="color:#0b57d0;">Title &lt;b&gt;&amp; &quot;quoted&quot;</a>');
+    expect(call.html).not.toContain('<b>');
+    expect(call.html).toContain('>TST-2</a>');
+    expect(call.plain).toContain('Ticket: Title <b>& "quoted" (https://example.atlassian.net/browse/TST-1)');
+    expect(call.plain).toContain('Ticket: TST-2 (https://example.atlassian.net/browse/TST-2)');
+  });
+});
+
+describe('retrospective summary file (R25)', () => {
+  const SUMMARY_RECORDS = [
+    [...SUMMARY_HEADER, ''],
+    [...point(1, 'TST-1 (finished late) and TST-9 (not in data) were closed after cut-off'), ''],
+    [...point(2), ''],
+  ];
+
+  it('loads a three-column file with an empty fourth column and announces it', async () => {
+    await open(SUMMARY_RECORDS, 'Synthetic summary.csv');
+    const status = await screen.findByText(/^Loaded Synthetic summary\.csv/);
+    expect(status).toHaveTextContent('Loaded Synthetic summary.csv: 2 discussion points. Not saved. Reloading clears it.');
+    await waitFor(() => expect(document.activeElement).toBe(status));
+    expect(status.closest('[role="status"]')).toHaveAttribute('aria-live', 'polite');
+    expect(screen.queryByText(/Columns ignored/)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows one Discussion points table with a caption, scoped headers and a scroll region', async () => {
+    await open(SUMMARY_RECORDS);
+    const table = await screen.findByRole('table', { name: /Discussion points/ });
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(within(table).getAllByRole('columnheader').map((h) => [h.textContent, h.getAttribute('scope')])).toEqual([
+      ['Signal', 'col'],
+      ['Evidence', 'col'],
+      ['Question for the team', 'col'],
+    ]);
+    expect(table.querySelector('caption')).toHaveTextContent('Discussion points: 2 points');
+    expect(within(table).getByText('Signal 2')).toBeInTheDocument();
+    expect(within(table).getByText('Question 2?')).toBeInTheDocument();
+    const region = table.closest('[role="region"]');
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(region).toHaveAccessibleName('Discussion points');
+    expect(screen.getByRole('heading', { level: 3, name: 'Discussion points' })).toBeInTheDocument();
+  });
+
+  it('has no category grouping, category filter or Start retro button, even with the retro flag on', async () => {
+    vi.stubEnv('NEXT_PUBLIC_RETRO_ENABLED', 'true');
+    await open(SUMMARY_RECORDS);
+    await screen.findByText(/^Loaded /);
+    expect(screen.queryByLabelText('Category')).toBeNull();
+    expect(screen.queryAllByRole('heading', { level: 4 })).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Start retro from these signals' })).toBeNull();
+    expect(screen.queryByText(/one column per category/)).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
+  it('links Evidence keys with the Jira link and the screen-reader text', async () => {
+    await open([SUMMARY_HEADER, ['Sig', 'TST-1 (finished late) then TST-9 and lower-1', 'Question?']]);
+    const table = await screen.findByRole('table', { name: /Discussion points/ });
+    const first = within(table).getByRole('link', { name: 'TST-1 (opens Jira in a new tab)' });
+    expect(first).toHaveAttribute('href', 'https://example.atlassian.net/browse/TST-1');
+    expect(first).toHaveAttribute('target', '_blank');
+    expect(first).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(table).getByRole('link', { name: 'TST-9 (opens Jira in a new tab)' })).toHaveAttribute(
+      'href',
+      'https://example.atlassian.net/browse/TST-9',
+    );
+    expect(within(table).getAllByRole('link')).toHaveLength(2);
+    const cell = first.closest('td') as HTMLElement;
+    expect(cell.textContent).toBe('TST-1 (opens Jira in a new tab) (finished late) then TST-9 (opens Jira in a new tab) and lower-1');
+  });
+
+  it('leaves keys as plain text when no Jira origin is available', async () => {
+    await open([SUMMARY_HEADER, ['Sig', 'TST-1 closed late', 'Question?']], undefined, 'Sprint C');
+    const table = await screen.findByRole('table', { name: /Discussion points/ });
+    expect(within(table).getByText('TST-1 closed late')).toBeInTheDocument();
+    expect(within(table).queryByRole('link')).toBeNull();
+  });
+
+  it('renders markup and formula-leading text as plain text', async () => {
+    await open([SUMMARY_HEADER, ['=SUM(1)', '<img src=x alt="bad"> <b>x</b>', '@q']]);
+    const table = await screen.findByRole('table', { name: /Discussion points/ });
+    expect(within(table).getByText('=SUM(1)')).toBeInTheDocument();
+    expect(within(table).getByText('<img src=x alt="bad"> <b>x</b>')).toBeInTheDocument();
+    expect(within(table).getByText('@q')).toBeInTheDocument();
+    expect(table.querySelector('img, b')).toBeNull();
+  });
+
+  it('filters by text, says when nothing matches, and Clear removes the points', async () => {
+    await open(SUMMARY_RECORDS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.change(screen.getByLabelText('Search discussion points'), { target: { value: 'question 2' } });
+    expect(screen.getByText('Showing 1 of 2 discussion points.')).toBeInTheDocument();
+    expect(screen.queryByText('Signal 1')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Search discussion points'), { target: { value: 'nothing like this' } });
+    expect(screen.getByText('No discussion points match the search.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText(/^Loaded /)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText('Open CSV file'));
+  });
+
+  it('says so for a header-only summary file', async () => {
+    await open([SUMMARY_HEADER]);
+    expect(await screen.findByText(/^Loaded Signals\.csv: 0 discussion points\./)).toBeInTheDocument();
+    expect(screen.getByText('The file has a header row and no discussion points.')).toBeInTheDocument();
+  });
+
+  it('names the missing columns of both formats for a file that is neither', async () => {
+    await open([['Foo', 'Bar'], ['a', 'b']]);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('"Question for the team"');
+    expect(alert).toHaveTextContent('"Ticket key"');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('refuses more than 200 data rows', async () => {
+    await open([SUMMARY_HEADER, ...Array.from({ length: 201 }, (_, i) => point(i))]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('more than 200 data rows');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('replaces a loaded ticket file when a summary file is opened, and the reverse', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover')]);
+    await screen.findByText(/signals? across/);
+    fireEvent.change(screen.getByLabelText('Open CSV file'), { target: { files: [csvFile(SUMMARY_RECORDS)] } });
+    await screen.findByText(/discussion points\. Not saved/);
+    expect(screen.queryByText('Observation for TST-1')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Open CSV file'), { target: { files: [csvFile([HEADER, signalRow('TST-1', 'Carryover')])] } });
+    await screen.findByText(/signals? across/);
+    expect(screen.queryByText('Signal 2')).toBeNull();
+  });
+
+  describe('Copy as email', () => {
+    it('offers the summary subject, copies html and plain text, and respects the search', async () => {
+      stubClipboardItem();
+      const write = vi.fn().mockResolvedValue(undefined);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { write, writeText }, configurable: true });
+      await open([
+        SUMMARY_HEADER,
+        ['Signal <one>', 'TST-1 & more', 'Question one?'],
+        ['Signal two', 'Evidence two', 'Question two?'],
+      ]);
+      await screen.findByText(/^Loaded /);
+      const date = new Date().toISOString().slice(0, 10);
+      expect(screen.getByLabelText('Email subject')).toHaveValue(`Retrospective discussion points — Sprint B — ${date}`);
+      expect(screen.getByText(/uses the discussion points currently shown/)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Search discussion points'), { target: { value: 'signal <one' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Copy subject' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(writeText.mock.calls[0]?.[0]).toBe(`Retrospective discussion points — Sprint B — ${date}`);
+      fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+      await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+      const call = await readCall((write.mock.calls[0]?.[0] as unknown[])[0]);
+      expect(call.types.sort()).toEqual(['text/html', 'text/plain']);
+      expect(call.html).toContain('Signal &lt;one&gt;');
+      expect(call.html).toContain('<a href="https://example.atlassian.net/browse/TST-1"');
+      expect(call.html).toContain('&amp; more');
+      expect(call.html).not.toContain('Signal two');
+      expect(call.plain).toContain('Signal: Signal <one>');
+      expect(call.plain).toContain('Question for the team: Question one?');
+      expect(call.plain).not.toContain('Signal two');
+      expect(call.plain).toContain('These are factual prompts for discussion, not conclusions; generated from Jira data.');
+      expect(await screen.findByText(/Email copied with formatting/)).toBeInTheDocument();
+    });
+
+    it('previews the plain text and uses the same clipboard fallbacks', async () => {
+      await open(SUMMARY_RECORDS);
+      await screen.findByText(/^Loaded /);
+      fireEvent.click(screen.getByRole('button', { name: 'Preview email' }));
+      const box = screen.getByLabelText('Email preview (plain text version)') as HTMLTextAreaElement;
+      expect(box.value).toContain('Signal: Signal 1');
+      expect(box.value).not.toContain('<a ');
+      // No clipboard at all: the text appears for copying by hand.
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+      fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+      expect(((await screen.findByLabelText('Email text to copy by hand')) as HTMLTextAreaElement).value).toContain(
+        'Question for the team: Question 1?',
+      );
+      // writeText fallback when ClipboardItem is unavailable.
+      vi.stubGlobal('ClipboardItem', undefined);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText, write: vi.fn() }, configurable: true });
+      fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      expect(await screen.findByText(/Email copied as plain text/)).toBeInTheDocument();
+    });
+  });
+});
+
+describe('summary, titles and linked keys never leave the browser (R22.1 to R22.3, R24, R25)', () => {
+  const SENTINEL = 'SENTINEL-SUMMARY-TEXT-4419';
+  const TITLE_SENTINEL = 'SENTINEL-TITLE-TEXT-8802';
+  const FILE_NAME = 'SENTINEL-SUMMARY-FILE-3307.csv';
+
+  function watchEverything() {
+    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchSpy);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const storeWrites = vi.fn();
+    const fakeStore = { setItem: storeWrites, getItem: vi.fn(() => null), removeItem: vi.fn(), clear: vi.fn() };
+    vi.stubGlobal('localStorage', fakeStore);
+    vi.stubGlobal('sessionStorage', fakeStore);
+    const beacon = vi.fn();
+    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true });
+    const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => undefined),
+    );
+    const idbOpen = vi.fn();
+    vi.stubGlobal('indexedDB', { open: idbOpen });
+    return (secrets: string[]) => {
+      const calls = [api.get, api.post, api.patch, api.request, api.del].flatMap((fn) => fn.mock.calls);
+      const serialised = JSON.stringify(calls);
+      for (const secret of secrets) expect(serialised).not.toContain(secret);
+      for (const fn of [api.post, api.patch, api.request, api.del]) expect(fn).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(beacon).not.toHaveBeenCalled();
+      expect(setItem).not.toHaveBeenCalled();
+      expect(storeWrites).not.toHaveBeenCalled();
+      expect(document.cookie).toBe('');
+      expect(idbOpen).not.toHaveBeenCalled();
+      for (const spy of consoleSpies) {
+        for (const secret of secrets) expect(JSON.stringify(spy.mock.calls)).not.toContain(secret);
+      }
+    };
+  }
+
+  it('loading a summary file, linked keys, search, subject, preview and Copy as email make no request, storage write or log', async () => {
+    stubClipboardItem();
+    const write = vi.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { write, writeText }, configurable: true });
+    const verify = watchEverything();
+    await open([SUMMARY_HEADER, [`Signal ${SENTINEL}`, `TST-1 evidence ${SENTINEL}`, `Question ${SENTINEL}?`]], FILE_NAME);
+    expect(await screen.findByText(new RegExp(`^Loaded ${FILE_NAME}`))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'TST-1 (opens Jira in a new tab)' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Search discussion points'), { target: { value: SENTINEL.toLowerCase() } });
+    const getCallsBefore = api.get.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Preview email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy subject' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(api.get.mock.calls.length).toBe(getCallsBefore);
+    verify([SENTINEL, FILE_NAME, 'Signal', 'Question']);
+  });
+
+  it('loading a titled file, Copy as email and linked titles make no request, storage write or log', async () => {
+    stubClipboardItem();
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { write, writeText: vi.fn() }, configurable: true });
+    const verify = watchEverything();
+    await open([TITLE_HEADER, titledRow('TST-1', TITLE_SENTINEL, 'Carryover')], FILE_NAME);
+    expect(await screen.findByRole('link', { name: new RegExp(`^${TITLE_SENTINEL} \\(TST-1\\)`) })).toBeInTheDocument();
+    const getCallsBefore = api.get.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Preview email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    expect(api.get.mock.calls.length).toBe(getCallsBefore);
+    verify([TITLE_SENTINEL, FILE_NAME]);
+  });
+
+  it('holds nothing after Clear', async () => {
+    await open([SUMMARY_HEADER, [`Signal ${SENTINEL}`, 'e', 'q']], FILE_NAME);
+    await screen.findByText(`Signal ${SENTINEL}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(document.body.textContent).not.toContain(SENTINEL);
+    expect(document.body.textContent).not.toContain(FILE_NAME);
   });
 });

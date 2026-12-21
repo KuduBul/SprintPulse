@@ -109,23 +109,33 @@ describe('retroPoint in the Definitions group', () => {
 });
 
 describe('Rovo prompt as-of line', () => {
-  const line = (asOf: string) => `- Use the state of the tickets as at ${asOf} (business time) and ignore later changes.`;
+  const sentence = (asOf: string) => `Use the state of the tickets as at ${asOf} (business time) and ignore later changes.`;
+  const VARIANTS = ['mid_sprint', 'retrospective_summary'] as const;
   it('is absent when no as-of is known, in both variants', () => {
-    for (const variant of ['mid-sprint', 'retrospective'] as const) {
+    for (const variant of VARIANTS) {
       expect(buildRovoPrompt({ sprintName: 'Sprint A', teamName: 'Team A' }, variant)).not.toContain('Use the state of the tickets');
     }
   });
-  it('is added once, inside the scope section, in both variants', () => {
+  it('is added once: inside the scope section (mid-Sprint) and after the opening sentence (summary)', () => {
     const asOf = 'Thu 17 Jan 2030 11:00 (Africa/Johannesburg)';
-    for (const variant of ['mid-sprint', 'retrospective'] as const) {
+    for (const variant of VARIANTS) {
       const text = buildRovoPrompt({ sprintName: 'Sprint A', teamName: 'Team A', asOf }, variant);
-      expect(text.split(line(asOf))).toHaveLength(2);
-      expect(text.indexOf(line(asOf))).toBeGreaterThan(text.indexOf('Sources and scope'));
-      expect(text.indexOf(line(asOf))).toBeLessThan(text.indexOf('Analysis instructions'));
+      expect(text.split(sentence(asOf))).toHaveLength(2);
+      const at = text.indexOf(sentence(asOf));
+      if (variant === 'mid_sprint') {
+        expect(text).toContain(`- ${sentence(asOf)}`);
+        expect(at).toBeGreaterThan(text.indexOf('Sources and scope'));
+        expect(at).toBeLessThan(text.indexOf('Analysis instructions'));
+      } else {
+        expect(at).toBeGreaterThan(text.indexOf('for Sprint A.'));
+        expect(at).toBeLessThan(text.indexOf('Analyse the sprint data'));
+      }
     }
   });
   it('inserts a value with $ characters literally', () => {
-    expect(buildRovoPrompt({ sprintName: 'S', teamName: 'T', asOf: '$& $1' })).toContain(line('$& $1'));
+    for (const variant of VARIANTS) {
+      expect(buildRovoPrompt({ sprintName: 'S', teamName: 'T', asOf: '$& $1' }, variant)).toContain(sentence('$& $1'));
+    }
   });
 });
 

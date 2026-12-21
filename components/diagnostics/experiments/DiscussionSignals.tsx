@@ -6,6 +6,10 @@
  * CSV OUTSIDE SprintPulse (Atlassian Rovo, from Jira data including comments)
  * and opens it here.
  *
+ * Two file kinds (R24, R25): per-ticket signals (with an optional ticket title)
+ * and a retrospective summary (Signal, Evidence, Question for the team). The
+ * parser tells them apart from the header.
+ *
  * DATA POLICY: the file is read with the File API and parsed in the browser.
  * Only the parsed rows, the file name, the ignored column names and counts are
  * held, in React state. Nothing from the file is sent anywhere, stored (no
@@ -28,7 +32,7 @@
  * is ONLY validated ticket keys, fixed category names, the Iteration id and the
  * Sprint display name; see StartRetroFromSignals and lib/diagnostics/signals/retroPayload.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useApi } from '@/lib/hooks/useApi';
@@ -39,15 +43,22 @@ import {
   CATEGORY_MEASURE,
   SIGNAL_CATEGORIES,
   TICKET_KEY_PATTERN,
+  splitByTicketKeys,
   type SignalCategory,
 } from '@/lib/diagnostics/signals/categories';
 import {
   MAX_FILE_BYTES,
   parseSignalsCsv,
   type SignalRow,
+  type SummaryRow,
 } from '@/lib/diagnostics/signals/parseSignalsCsv';
 import { buildRovoPrompt, type RovoPromptVariant } from '@/lib/diagnostics/signals/rovoPrompt';
-import { buildEmail, buildEmailSubject } from '@/lib/diagnostics/signals/emailBody';
+import {
+  buildEmail,
+  buildEmailSubject,
+  buildSummaryEmail,
+  buildSummaryEmailSubject,
+} from '@/lib/diagnostics/signals/emailBody';
 import { formatInstantInZone } from '@/lib/diagnostics/retroPointFormat';
 import { describeApiError, formatUtcDate } from './format';
 import { StartRetroFromSignals } from './StartRetroFromSignals';
@@ -174,11 +185,9 @@ function readFileText(file: File): Promise<string> {
   });
 }
 
-interface LoadedSignals {
-  fileName: string;
-  rows: SignalRow[];
-  ignoredColumns: string[];
-}
+type LoadedSignals =
+  | { kind: 'tickets'; fileName: string; rows: SignalRow[]; ignoredColumns: string[] }
+  | { kind: 'summary'; fileName: string; rows: SummaryRow[]; ignoredColumns: string[] };
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -186,10 +195,15 @@ function plural(count: number, one: string, many: string): string {
 
 function matchesQuery(row: SignalRow, query: string): boolean {
   if (query === '') return true;
-  const haystack = [row.ticketKey, row.categoryRaw, row.observation, row.question, row.evidence, row.gap]
+  const haystack = [row.ticketKey, row.ticketTitle ?? '', row.categoryRaw, row.observation, row.question, row.evidence, row.gap]
     .join('\n')
     .toLowerCase();
   return haystack.includes(query);
+}
+
+function matchesSummaryQuery(row: SummaryRow, query: string): boolean {
+  if (query === '') return true;
+  return [row.signal, row.evidence, row.question].join('\n').toLowerCase().includes(query);
 }
 
 // ---------------------------------------------------------------------------
@@ -211,11 +225,28 @@ function TicketCell({ row, snapshot }: { row: SignalRow; snapshot: SnapshotState
   const ref = validKey && summary ? (summary.tickets.get(key) ?? null) : null;
   const jiraHref = jiraHrefFor(key, snapshot);
 
+  // The title is what people read. Without one, the key is shown as before.
+  const title = row.ticketTitle;
+  const name = title ?? key;
+
   const keyNode = jiraHref ? (
-    <a href={jiraHref} target="_blank" rel="noopener noreferrer">
-      {key}
-      <span className="sr-only"> (opens Jira in a new tab)</span>
+    <a
+      href={jiraHref}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={title ? 'diag-signals__title-link' : undefined}
+      title={title ? key : undefined}
+    >
+      {title ?? key}
+      <span className="sr-only">
+        {title ? ` (${key}), opens Jira in a new tab` : ' (opens Jira in a new tab)'}
+      </span>
     </a>
+  ) : title ? (
+    <span className="diag-signals__title-link" title={key === '' ? undefined : key}>
+      {title}
+      {key !== '' && <span className="sr-only"> ({key})</span>}
+    </span>
   ) : (
     <span>{key === '' ? '(no ticket key)' : key}</span>
   );
@@ -243,7 +274,7 @@ function TicketCell({ row, snapshot }: { row: SignalRow; snapshot: SnapshotState
         </p>
       )}
       {ref && snapshotBase && summary && (
-        <ul className="diag-signals__links" aria-label={`Links for ${key}`}>
+        <ul className="diag-signals__links" aria-label={`Links for ${name}`}>
           <li>
             <Link
               href={`${snapshotBase}#item-${encodeURIComponent(ref.sourceId)}` as Route}
@@ -251,7 +282,7 @@ function TicketCell({ row, snapshot }: { row: SignalRow; snapshot: SnapshotState
               target="_blank"
               rel="noopener noreferrer"
             >
-              Timeline<span className="sr-only"> for {key} (opens in a new tab)</span>
+              Timeline<span className="sr-only"> for {name} (opens in a new tab)</span>
             </Link>
           </li>
           {measureId !== null && summary.measures.has(measureId) && (
@@ -262,7 +293,7 @@ function TicketCell({ row, snapshot }: { row: SignalRow; snapshot: SnapshotState
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Measure<span className="sr-only"> for {key} (opens in a new tab)</span>
+                Measure<span className="sr-only"> for {name} (opens in a new tab)</span>
               </Link>
             </li>
           )}
@@ -273,11 +304,33 @@ function TicketCell({ row, snapshot }: { row: SignalRow; snapshot: SnapshotState
               target="_blank"
               rel="noopener noreferrer"
             >
-              Prepare<span className="sr-only"> for {key} (opens in a new tab)</span>
+              Prepare<span className="sr-only"> for {name} (opens in a new tab)</span>
             </Link>
           </li>
         </ul>
       )}
+    </>
+  );
+}
+
+/**
+ * Text with ticket keys turned into Jira links, built as React nodes from split
+ * text (never HTML). A key is linked only when an https Jira link is available.
+ */
+function LinkedKeys({ text, snapshot }: { text: string; snapshot: SnapshotState }) {
+  return (
+    <>
+      {splitByTicketKeys(text).map((part, index) => {
+        const href = part.key === undefined ? null : jiraHrefFor(part.key, snapshot);
+        return href ? (
+          <a key={index} href={href} target="_blank" rel="noopener noreferrer">
+            {part.text}
+            <span className="sr-only"> (opens Jira in a new tab)</span>
+          </a>
+        ) : (
+          <Fragment key={index}>{part.text}</Fragment>
+        );
+      })}
     </>
   );
 }
@@ -361,6 +414,7 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
   const [showEmailPreview, setShowEmailPreview] = useState(false);
   const [emailFallback, setEmailFallback] = useState<string | null>(null);
   const variantName = useId();
+  const variantHelpId = useId();
   const emailSubjectId = useId();
   const emailPreviewId = useId();
   const emailFallbackId = useId();
@@ -501,7 +555,11 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
       setFileError(result.error.message);
       return;
     }
-    setSignals({ fileName: file.name, rows: result.rows, ignoredColumns: result.ignoredColumns });
+    setSignals(
+      result.kind === 'summary'
+        ? { kind: 'summary', fileName: file.name, rows: result.rows, ignoredColumns: result.ignoredColumns }
+        : { kind: 'tickets', fileName: file.name, rows: result.rows, ignoredColumns: result.ignoredColumns },
+    );
     setLoadedCount((n) => n + 1);
   }
 
@@ -516,11 +574,13 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
     fileInputRef.current?.focus();
   }
 
-  // Default: an active Sprint gets the mid-Sprint prompt; closed or unknown gets the retrospective one.
+  // Default (R25): an active Sprint gets the mid-Sprint prompt, unless its Snapshot was
+  // measured at the retro point. A closed or unknown Sprint gets the retrospective summary.
   const iterationState = iterations.find((it) => it.id === selectedId)?.state;
-  const promptVariant: RovoPromptVariant =
-    pickedVariant ?? (iterationState === 'active' ? 'mid-sprint' : 'retrospective');
   const measuredAt = snapshot.status === 'ready' ? snapshot.summary.measuredAt : null;
+  const isRetroPointSnapshot = measuredAt?.asOfMode === 'retro_point';
+  const promptVariant: RovoPromptVariant =
+    pickedVariant ?? (iterationState === 'active' && !isRetroPointSnapshot ? 'mid_sprint' : 'retrospective_summary');
   const measuredText = measuredAt && Number.isFinite(Date.parse(measuredAt.asOf))
     ? measuredAt.timezone
       ? `${formatInstantInZone(Date.parse(measuredAt.asOf), measuredAt.timezone)} (${measuredAt.timezone})`
@@ -548,7 +608,9 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
     }
   }
 
-  const rows = useMemo(() => signals?.rows ?? [], [signals]);
+  const rows = useMemo(() => (signals?.kind === 'tickets' ? signals.rows : []), [signals]);
+  const summaryRows = useMemo(() => (signals?.kind === 'summary' ? signals.rows : []), [signals]);
+  const isSummary = signals?.kind === 'summary';
   const ticketCount = useMemo(
     () => new Set(rows.map((r) => r.ticketKey).filter((k) => k !== '')).size,
     [rows],
@@ -566,21 +628,25 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
       ),
     [rows, categoryFilter, normalisedQuery],
   );
+  const visibleSummaryRows = useMemo(
+    () => summaryRows.filter((r) => matchesSummaryQuery(r, normalisedQuery)),
+    [summaryRows, normalisedQuery],
+  );
   const sprintLabel = selected?.name ?? 'Sprint';
-  const emailSubject = useMemo(
-    () => buildEmailSubject(sprintLabel, new Date().toISOString().slice(0, 10)),
-    [sprintLabel],
-  );
-  const buildCurrentEmail = useCallback(
-    () =>
-      buildEmail({
-        rows: visibleRows,
-        sprintName: sprintLabel,
-        date: new Date().toISOString().slice(0, 10),
-        resolveHref: (key) => jiraHrefFor(key, snapshot),
-      }),
-    [visibleRows, sprintLabel, snapshot],
-  );
+  const emailSubject = useMemo(() => {
+    const date = new Date().toISOString().slice(0, 10);
+    return isSummary ? buildSummaryEmailSubject(sprintLabel, date) : buildEmailSubject(sprintLabel, date);
+  }, [sprintLabel, isSummary]);
+  const buildCurrentEmail = useCallback(() => {
+    const input = {
+      sprintName: sprintLabel,
+      date: new Date().toISOString().slice(0, 10),
+      resolveHref: (key: string) => jiraHrefFor(key, snapshot),
+    };
+    return isSummary
+      ? buildSummaryEmail({ ...input, rows: visibleSummaryRows })
+      : buildEmail({ ...input, rows: visibleRows });
+  }, [isSummary, visibleRows, visibleSummaryRows, sprintLabel, snapshot]);
   const emailPreviewText = useMemo(
     () => (showEmailPreview ? buildCurrentEmail().text : ''),
     [showEmailPreview, buildCurrentEmail],
@@ -693,13 +759,19 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
   const experimentOptions = options.filter((o) => o.period === 'experiment');
   const baselineOptions = options.filter((o) => o.period === 'baseline');
   const summary = snapshot.status === 'ready' ? snapshot.summary : null;
-  const statusText = signals
-    ? `Loaded ${signals.fileName}: ${plural(rows.length, 'signal', 'signals')} across ${plural(
-        ticketCount,
-        'ticket',
-        'tickets',
-      )}. Not saved — reloading the page clears it.`
-    : '';
+  const statusText = !signals
+    ? ''
+    : signals.kind === 'summary'
+      ? `Loaded ${signals.fileName}: ${plural(
+          signals.rows.length,
+          'discussion point',
+          'discussion points',
+        )}. Not saved. Reloading clears it.`
+      : `Loaded ${signals.fileName}: ${plural(rows.length, 'signal', 'signals')} across ${plural(
+          ticketCount,
+          'ticket',
+          'tickets',
+        )}. Not saved — reloading the page clears it.`;
 
   return (
     <>
@@ -821,12 +893,12 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
           Prepare the CSV in Atlassian Rovo with the prompt below, then open it here. SprintPulse never receives
           the file.
         </p>
-        <fieldset className="diag-field">
+        <fieldset className="diag-field" aria-describedby={variantHelpId}>
           <legend className="diag-field__label">Prompt for Rovo</legend>
           {(
             [
-              ['mid-sprint', 'Mid-Sprint check'],
-              ['retrospective', 'Retrospective (after the Sprint)'],
+              ['mid_sprint', 'Mid-Sprint check'],
+              ['retrospective_summary', 'Retrospective summary'],
             ] as const
           ).map(([value, label]) => (
             <label key={value} className="diag-field__label">
@@ -841,6 +913,11 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
             </label>
           ))}
         </fieldset>
+        <p id={variantHelpId} className="diag-section__body">
+          {promptVariant === 'mid_sprint'
+            ? 'Mid-Sprint check: one row per ticket and signal while the Sprint is active, with the ticket key and title.'
+            : 'Retrospective summary: one table of discussion points for the whole Sprint (Signal, Evidence, Question for the team).'}
+        </p>
         <div className="diag-next-steps">
           <button type="button" className="diag-btn" onClick={() => void copyPrompt()}>
             Copy prompt
@@ -897,7 +974,7 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
       </section>
 
       {/* ---- Retro (keys and category names only) ------------------------- */}
-      {signals && selected && (
+      {signals?.kind === 'tickets' && selected && (
         <StartRetroFromSignals
           key={loadedCount}
           experimentId={experimentId}
@@ -914,8 +991,10 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
             Email
           </h3>
           <p className="diag-section__body">
-            The email uses the signals currently shown (the category filter and search below). It is built in
-            this tab and copied to your clipboard only; nothing is sent or saved.
+            {isSummary
+              ? 'The email uses the discussion points currently shown (the search below). '
+              : 'The email uses the signals currently shown (the category filter and search below). '}
+            It is built in this tab and copied to your clipboard only; nothing is sent or saved.
           </p>
           <div className="diag-field">
             <label htmlFor={emailSubjectId} className="diag-field__label">
@@ -974,8 +1053,67 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
         </section>
       )}
 
+      {/* ---- Discussion points (retrospective summary file) --------------- */}
+      {signals?.kind === 'summary' && (
+        <section className="diag-section" aria-labelledby="diag-signals-list-heading">
+          <h3 id="diag-signals-list-heading" className="diag-section__heading">
+            Discussion points
+          </h3>
+          <div className="diag-signals__controls">
+            <div className="diag-field">
+              <label htmlFor={searchId} className="diag-field__label">
+                Search discussion points
+              </label>
+              <input
+                id={searchId}
+                type="search"
+                className="diag-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+          </div>
+          <p className="diag-section__body">
+            Showing {visibleSummaryRows.length} of {plural(summaryRows.length, 'discussion point', 'discussion points')}.
+          </p>
+          {summaryRows.length === 0 && (
+            <p className="diag-section__body">The file has a header row and no discussion points.</p>
+          )}
+          {summaryRows.length > 0 && visibleSummaryRows.length === 0 && (
+            <p className="diag-section__body">No discussion points match the search.</p>
+          )}
+          {visibleSummaryRows.length > 0 && (
+            <div className="diag-cmp__scroll" role="region" aria-label="Discussion points" tabIndex={0}>
+              <table className="diag-table diag-signals__table diag-signals__table--summary">
+                <caption className="diag-sr-live">
+                  Discussion points: {plural(visibleSummaryRows.length, 'point', 'points')}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Signal</th>
+                    <th scope="col">Evidence</th>
+                    <th scope="col">Question for the team</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleSummaryRows.map((row) => (
+                    <tr key={row.rowNumber}>
+                      <td>{row.signal}</td>
+                      <td>
+                        <LinkedKeys text={row.evidence} snapshot={snapshot} />
+                      </td>
+                      <td>{row.question}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* ---- Signals ----------------------------------------------------- */}
-      {signals && (
+      {signals?.kind === 'tickets' && (
         <section className="diag-section" aria-labelledby="diag-signals-list-heading">
           <h3 id="diag-signals-list-heading" className="diag-section__heading">
             Signals by category

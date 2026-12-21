@@ -1465,11 +1465,26 @@
   min-width: 48rem;
 }
 
-.diag-signals__table th:nth-child(1) { width: 11%; }
-.diag-signals__table th:nth-child(2) { width: 22%; }
-.diag-signals__table th:nth-child(3) { width: 22%; }
-.diag-signals__table th:nth-child(4) { width: 25%; }
-.diag-signals__table th:nth-child(5) { width: 20%; }
+.diag-signals__table th:nth-child(1) { width: 16%; }
+.diag-signals__table th:nth-child(2) { width: 21%; }
+.diag-signals__table th:nth-child(3) { width: 21%; }
+.diag-signals__table th:nth-child(4) { width: 24%; }
+.diag-signals__table th:nth-child(5) { width: 18%; }
+
+/* Retrospective summary: Signal, Evidence, Question for the team (R25). */
+.diag-signals__table--summary {
+  min-width: 40rem;
+}
+
+.diag-signals__table--summary th:nth-child(1) { width: 20%; }
+.diag-signals__table--summary th:nth-child(2) { width: 45%; }
+.diag-signals__table--summary th:nth-child(3) { width: 35%; }
+
+/* The Signal column holds prose, not a key, so it wraps like the others. */
+.diag-signals__table--summary td:first-child {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 
 .diag-signals__table td,
 .diag-signals__table th {
@@ -1492,6 +1507,12 @@
 
 .diag-signals__table td:first-child a {
   white-space: nowrap;
+}
+
+/* A ticket title wraps between words; only keys and link words stay unbroken. */
+.diag-signals__table .diag-signals__title-link {
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .diag-signals__links {

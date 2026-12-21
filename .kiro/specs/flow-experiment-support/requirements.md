@@ -325,7 +325,7 @@ Terms defined in the base spec (Facilitator, Connection, Scope, Connection_Scope
 
 **No people**
 
-6. THE page SHALL NOT render, store or count any column other than the six required columns. WHEN the file has other columns, THE page SHALL ignore their values and show a note that lists the ignored column names only.
+6. THE page SHALL NOT render, store or count any column other than the six required columns and the optional "Ticket title" column of Requirement 24. WHEN the file has other columns, THE page SHALL ignore their values and show a note that lists the ignored column names only.
 7. THE Rovo_Prompt SHALL instruct that no person's name, username, email address or account ID appears in any column.
 
 **CSV contract**
@@ -368,8 +368,8 @@ Terms defined in the base spec (Facilitator, Connection, Scope, Connection_Scope
 
 **Mid-Sprint prompt and Copy as email**
 
-34. THE Rovo_Prompt SHALL have two variants with the same structure, categories, columns, CSV format rules, no-names rule, neutral-question rule and data-gap rules, and the same placeholders `{sprintName}` and `{teamName}` only: "Retrospective (after the Sprint)" and "Mid-Sprint check". THE Mid-Sprint variant SHALL be worded for an active Sprint, SHALL scope to tickets that have not yet reached the supplied definition of Done as of the time the data was taken, SHALL ask for that as-of time in the evidence, and SHALL say "Do not predict whether a ticket will reach Done."
-35. THE page SHALL offer the variant as a labelled radio group, defaulting to Mid-Sprint check WHEN the selected Iteration is active and to Retrospective WHEN it is closed or its state is unknown. "Copy prompt" and the collapsible view SHALL use the chosen variant.
+34. (Variant names and the retrospective template are replaced by Requirement 25; the Mid-Sprint wording is unchanged apart from Requirement 24.) THE Rovo_Prompt SHALL have two variants with the same structure, categories, columns, CSV format rules, no-names rule, neutral-question rule and data-gap rules, and the same placeholders `{sprintName}` and `{teamName}` only: "Retrospective (after the Sprint)" and "Mid-Sprint check". THE Mid-Sprint variant SHALL be worded for an active Sprint, SHALL scope to tickets that have not yet reached the supplied definition of Done as of the time the data was taken, SHALL ask for that as-of time in the evidence, and SHALL say "Do not predict whether a ticket will reach Done."
+35. (Superseded by Requirement 25 criterion 3 for the names and the default.) THE page SHALL offer the variant as a labelled radio group, defaulting to Mid-Sprint check WHEN the selected Iteration is active and to Retrospective WHEN it is closed or its state is unknown. "Copy prompt" and the collapsible view SHALL use the chosen variant.
 36. WHEN a file is loaded, THE page SHALL offer "Copy as email", stating that it uses the signals currently shown (the category filter and search), and a read-only subject field "Discussion signals — <Sprint name> — <YYYY-MM-DD>" with its own "Copy subject" button.
 37. THE email SHALL hold a fixed intro (prompts for discussion, not conclusions; generated from Jira data), then for each category in the fixed order a heading with the count and a table with the columns Ticket, Factual observation, Discussion question, Evidence and Data gap, then a footer naming SprintPulse and the Sprint. Ticket keys SHALL be links only WHEN the key matches the ticket key pattern and a valid https link is available by the rule of criterion 20; otherwise plain text.
 38. THE page SHALL write the email to the clipboard with `navigator.clipboard.write` and a `ClipboardItem` holding both `text/html` (inline styles only, no images, no scripts) and `text/plain`. WHEN `ClipboardItem` is unavailable or the rich write fails, THE page SHALL fall back to `writeText` with the plain text. WHEN the clipboard is unavailable entirely, THE page SHALL show the plain text in a read-only text area with instructions to select and copy it. THE outcome SHALL be announced in the existing polite live region.
@@ -413,6 +413,55 @@ Terms defined in the base spec (Facilitator, Connection, Scope, Connection_Scope
 17. THE Definitions screen SHALL offer a "Retro point" group: "Retro is held" ("Before the Sprint's planned end (during its last days)", "After the Sprint's planned end (the Sprint is still open)" or "Not set"), "Working day" (0 to 9, with plain-words help for each anchor) and a time, each with an accessible label and a field-level error.
 18. BELOW the group THE screen SHALL show a read-only preview, "Retro point for recent Sprints", which computes the Retro_Point in the browser with the pure function for the Iterations of the scope's latest published Snapshots, using the stored Iteration name, start and end (no source request), or states why none can be computed.
 19. THE Snapshot detail page SHALL label As_Of mode `retro_point` as "Retro point".
+
+### Requirement 24: Ticket titles in signals
+
+**User Story:** As a Facilitator, I want the Mid-Sprint check to show each ticket's title as a link to Jira, so that the team reads what the work is, not an opaque key.
+
+#### Acceptance Criteria
+
+1. THE Mid-Sprint Rovo_Prompt SHALL ask for the CSV header row `"Ticket key","Ticket title","Signal category","Factual observation","Discussion question","Evidence fields or values","Uncertainty or data gap"` and SHALL say "Ticket title: the ticket's current Jira summary, copied exactly; leave it blank if you cannot see it."
+2. THE parser SHALL treat "Ticket title" as an OPTIONAL column, found by name after trimming and case-insensitively, with all other required columns unchanged. WHEN the column is absent or the cell is blank, THE row SHALL have no title. "Ticket title" SHALL NOT be listed as an ignored column.
+3. WHEN a row has a title, THE first column of the signals table SHALL show the title as the visible text. WHEN the key is valid and a https Jira link is available by the rule of Requirement 22 criterion 20, THE title SHALL be the Jira link text (new tab); the link SHALL carry the key as its `title` attribute, and its screen-reader text SHALL be "<title> (<KEY>), opens Jira in a new tab". OTHERWISE the title SHALL be plain text with the existing notes, and the key SHALL remain in the tooltip and screen-reader text.
+4. THE key SHALL NOT be shown as visible text of its own for a row with a title. THE Timeline, Measure and Prepare links SHALL still be keyed by the key and SHALL use the title in their screen-reader text.
+5. WHEN a row has no title, THE page SHALL show the key exactly as before Requirement 24.
+6. THE ticket column SHALL let a title wrap between words, and SHALL keep a key unbroken.
+7. THE text search SHALL also match the title.
+8. THE email SHALL use the title as the link text (HTML-escaped) and as plain text when no link is available. THE plain-text version SHALL read "Ticket: <title> (<url>)", or "Ticket: <title> (<KEY>)" when there is no URL, and SHALL fall back to the key when there is no title.
+9. "Start retro from these signals" SHALL be unchanged: it SHALL send only ticket keys and the fixed category names, and a title SHALL NOT appear in the request.
+10. A title SHALL follow the data policy of Requirement 22 criteria 1 to 3 and 13: browser only, plain React text, HTML-escaped in the email.
+
+### Requirement 25: Retrospective summary file
+
+**User Story:** As a Facilitator, I want a retrospective prompt that returns one short table of discussion points for the whole Sprint, and I want the page to read and show that table, so that the team can open and share it without any of its text reaching SprintPulse's servers.
+
+#### Acceptance Criteria
+
+**Prompt**
+
+1. THE Rovo_Prompt SHALL have the variants "Mid-Sprint check" and "Retrospective summary" (`RovoPromptVariant` = `mid_sprint` | `retrospective_summary`). THE per-ticket retrospective template of Requirement 22 criterion 34 SHALL be replaced by the summary template. THE summary template SHALL hold only the placeholders `{teamName}` and `{sprintName}`, SHALL ask for a 3-column table (Signal, Evidence, Question for the team) covering goal achievement and delivery timing, scope stability, board hygiene and delivery patterns, SHALL state these rules (use only visible data, flag gaps in Evidence, neutral questions, no person data, key then short description in brackets, dates as YYYY-MM-DD and times as YYYY-MM-DDTHH:MM:SSZ; no person's name, username, email or account ID, as in Requirement 22 criterion 7), and SHALL ask for a CSV named "Discussion points.csv" with the exact header row `"Signal","Evidence","Question for the team"`, every field quoted, no field starting with `=`, `+`, `-` or `@`, and only the header row when there is no supported signal.
+2. WHEN the measured time is known (Requirement 23 criterion 16), THE summary prompt SHALL gain the line "Use the state of the tickets as at {asOf} (business time) and ignore later changes." after its opening sentence.
+3. THE radio group SHALL default to "Mid-Sprint check" WHEN the selected Iteration is active, EXCEPT WHEN the Snapshot the page uses for it was measured at the retro point (As_Of mode `retro_point`); in that case, and WHEN the Iteration is closed or its state is unknown, it SHALL default to "Retrospective summary". A manual choice SHALL be kept until the Sprint changes.
+
+**File kinds**
+
+4. THE parser SHALL detect the file kind from the header. A file with the headers "Signal", "Evidence" and "Question for the team" (trimmed, case-insensitive, any order, extra columns ignored by name only, blank-header columns ignored silently) SHALL be a summary file with rows `{ signal, evidence, question }`. A file with every ticket column of Requirement 22 criterion 8 SHALL be a ticket file, even if it also has columns with the summary names. Ticket files written by the earlier retrospective prompt SHALL load and display as before.
+5. IF a file is neither kind, THEN THE page SHALL render an error that names the missing columns of BOTH formats and SHALL render no rows. THE limits of Requirement 22 criterion 11 SHALL apply, with at most 200 data rows for a summary file.
+
+**Page**
+
+6. WHEN a summary file is loaded, THE page SHALL show "Loaded <file name>: N discussion points. Not saved. Reloading clears it." in a polite live region and SHALL move focus to it.
+7. THE page SHALL show one table "Discussion points" with a caption, column headers with `scope="col"` (Signal, Evidence, Question for the team), fixed column widths of about 20, 45 and 35 percent that never break a header mid-word, and a horizontal scroll region with `tabindex="0"` at narrow widths. THE page SHALL offer the text search and a Clear button. THE page SHALL NOT group by category and SHALL NOT offer "Start retro from these signals" for a summary file.
+8. THE page SHALL turn each text that matches `\b[A-Z][A-Z0-9_]*-\d+\b` inside Evidence into a Jira link (new tab, with "(opens Jira in a new tab)" for screen readers) WHEN a https Jira origin is available from data the API already returned, by the rule of Requirement 22 criterion 20; OTHERWISE the key SHALL stay plain text. THE page SHALL build the nodes from split text as React elements and SHALL NOT inject HTML.
+
+**Email**
+
+9. WHEN a summary file is loaded, THE email SHALL have the subject "Retrospective discussion points — <Sprint name> — <YYYY-MM-DD>" with its own "Copy subject" button, the intro sentence "These are factual prompts for discussion, not conclusions; generated from Jira data.", one table with the three columns using inline styles only, a plain-text version with each point as "Signal", "Evidence" and "Question for the team" lines, and a footer naming SprintPulse and the Sprint. Keys inside Evidence SHALL be linked by the rule of criterion 8, with every value HTML-escaped. THE email SHALL respect the text search. "Preview email" SHALL show the plain text. THE clipboard formats and fallbacks of Requirement 22 criterion 38 SHALL apply.
+
+**Data policy**
+
+10. THE summary file's text SHALL follow Requirement 22 criteria 1 to 5 and 13 unchanged: read with the File API, held in React state only, never sent, stored, audited or logged, rendered as plain React text, and gone on reload. No route, model or audit action SHALL be added. Loading a summary file, linking keys, searching, "Copy subject", "Preview email" and "Copy as email" SHALL make no network request and SHALL NOT write to `localStorage`, `sessionStorage`, IndexedDB, cookies or any log.
+11. THE Rovo_Prompt wording is owner-approved and outside the prohibited-term scan of Requirement 22 criterion 24; the page's own fixed text SHALL remain inside it.
 
 ## Owner Decisions
 
