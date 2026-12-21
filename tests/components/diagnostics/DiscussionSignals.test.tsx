@@ -1279,3 +1279,90 @@ describe('summary, titles and linked keys never leave the browser (R22.1 to R22.
     expect(document.body.textContent).not.toContain(FILE_NAME);
   });
 });
+
+describe('Copy discussion points (R25)', () => {
+  const RECORDS = [
+    SUMMARY_HEADER,
+    ['Scope added mid-sprint', 'TST-1 and TST-2 were added after the start', 'What led to the additions?'],
+    ['Carryover', 'TST-3 rolled over from the previous Sprint', 'Which items rolled over, and why?'],
+  ];
+
+  it('is offered only for a summary file, not for a signals file', async () => {
+    await open([HEADER, signalRow('TST-1', 'Carryover')]);
+    await screen.findByText(/^Loaded /);
+    expect(screen.queryByRole('button', { name: 'Copy discussion points' })).toBeNull();
+  });
+
+  it('copies one "Signal: Question" line per point, without the evidence, and says how many', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await open(RECORDS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy discussion points' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toBe(
+      'Scope added mid-sprint: What led to the additions?\nCarryover: Which items rolled over, and why?',
+    );
+    expect(writeText.mock.calls[0]?.[0]).not.toContain('TST-1');
+    expect(await screen.findByText('2 discussion points copied, one per line.')).toBeInTheDocument();
+  });
+
+  it('copies only the points the search currently shows', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await open(RECORDS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.change(screen.getByLabelText('Search discussion points'), { target: { value: 'carryover' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy discussion points' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toBe('Carryover: Which items rolled over, and why?');
+    expect(await screen.findByText('1 discussion point copied, one per line.')).toBeInTheDocument();
+  });
+
+  it('says so when there is nothing to copy', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await open(RECORDS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.change(screen.getByLabelText('Search discussion points'), { target: { value: 'nothing matches this' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy discussion points' }));
+    expect(await screen.findByText('There are no discussion points to copy.')).toBeInTheDocument();
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('shows the lines in a read-only box when the clipboard refuses', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      configurable: true,
+    });
+    await open(RECORDS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy discussion points' }));
+    const box = (await screen.findByLabelText('Discussion points to copy by hand')) as HTMLTextAreaElement;
+    expect(box).toHaveAttribute('readonly');
+    expect(box.value).toContain('Carryover: Which items rolled over, and why?');
+    expect(await screen.findByText(/Copying failed/)).toBeInTheDocument();
+  });
+
+  it('copying makes no request and writes no storage or log', async () => {
+    const SECRET = 'SENTINEL-POINTS-TEXT-5521';
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchSpy);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const logSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation(() => undefined),
+    );
+    await open([SUMMARY_HEADER, [`Signal ${SECRET}`, 'evidence', `Question ${SECRET}?`]]);
+    await screen.findByText(/^Loaded /);
+    const getCallsBefore = api.get.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Copy discussion points' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(api.get.mock.calls.length).toBe(getCallsBefore);
+    for (const fn of [api.post, api.patch, api.request, api.del]) expect(fn).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    for (const spy of logSpies) expect(JSON.stringify(spy.mock.calls)).not.toContain(SECRET);
+  });
+});

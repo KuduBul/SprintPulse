@@ -53,6 +53,7 @@ import {
   type SummaryRow,
 } from '@/lib/diagnostics/signals/parseSignalsCsv';
 import { buildRovoPrompt, type RovoPromptVariant } from '@/lib/diagnostics/signals/rovoPrompt';
+import { buildDiscussionPointsText } from '@/lib/diagnostics/signals/discussionPointsText';
 import {
   buildEmail,
   buildEmailSubject,
@@ -413,11 +414,13 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
   const [pickedVariant, setPickedVariant] = useState<RovoPromptVariant | null>(null);
   const [showEmailPreview, setShowEmailPreview] = useState(false);
   const [emailFallback, setEmailFallback] = useState<string | null>(null);
+  const [pointsFallback, setPointsFallback] = useState<string | null>(null);
   const variantName = useId();
   const variantHelpId = useId();
   const emailSubjectId = useId();
   const emailPreviewId = useId();
   const emailFallbackId = useId();
+  const pointsFallbackId = useId();
 
   const statusRef = useRef<HTMLParagraphElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -532,6 +535,7 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
     if (!file) return;
     setSignals(null);
     setEmailFallback(null);
+    setPointsFallback(null);
     setShowEmailPreview(false);
     setFileError(null);
     setCategoryFilter('all');
@@ -566,6 +570,7 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
   function clearSignals() {
     setSignals(null);
     setEmailFallback(null);
+    setPointsFallback(null);
     setShowEmailPreview(false);
     setFileError(null);
     setCategoryFilter('all');
@@ -683,6 +688,29 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
         setEmailFallback(email.text);
         setPromptNote('Copying failed. Select the text in the box below and copy it.');
       }
+    }
+  }
+
+  // The discussion points go to the clipboard only, one line per point, so the
+  // facilitator can paste them into a retro board as cards. Nothing is stored.
+  async function copyDiscussionPoints() {
+    const built = buildDiscussionPointsText(visibleSummaryRows);
+    setPointsFallback(null);
+    if (built.count === 0) {
+      setPromptNote('There are no discussion points to copy.');
+      return;
+    }
+    const note =
+      `${plural(built.count, 'discussion point', 'discussion points')} copied, one per line.` +
+      (built.shortened > 0
+        ? ` ${plural(built.shortened, 'line was', 'lines were')} shortened to fit a retro card.`
+        : '');
+    try {
+      await navigator.clipboard.writeText(built.text);
+      setPromptNote(note);
+    } catch {
+      setPointsFallback(built.text);
+      setPromptNote('Copying failed. Select the text in the box below and copy it.');
     }
   }
 
@@ -1073,6 +1101,23 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
               />
             </div>
           </div>
+          <div className="diag-next-steps">
+            <button type="button" className="diag-btn" onClick={() => void copyDiscussionPoints()}>
+              Copy discussion points
+            </button>
+          </div>
+          <p className="diag-section__body">
+            Copies each point as one line (signal, then question) for the points currently shown. Paste them into a
+            SprintPulse retro board as cards. Copied to your clipboard only; nothing is sent or saved.
+          </p>
+          {pointsFallback !== null && (
+            <div className="diag-field">
+              <label htmlFor={pointsFallbackId} className="diag-field__label">
+                Discussion points to copy by hand
+              </label>
+              <textarea id={pointsFallbackId} readOnly rows={8} className="diag-input" value={pointsFallback} />
+            </div>
+          )}
           <p className="diag-section__body">
             Showing {visibleSummaryRows.length} of {plural(summaryRows.length, 'discussion point', 'discussion points')}.
           </p>

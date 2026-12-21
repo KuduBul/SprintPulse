@@ -413,5 +413,8 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Parser unit and property tests (both kinds, kind detection, optional title, blank-header column, limits, quotes and newlines, owner-style three columns plus an empty fourth); email unit and property tests (escaping, key fallback, linked keys only with a link base); component tests (title link, tooltip, sr-only, fallback, summary view, live region, linked keys, no Start retro, prompt defaults, Copy prompt for both variants); sentinel no-network, no-storage and no-log tests for the new paths; a title sentinel absent from the Start retro request
     - **Property FX-P21: both file kinds round-trip. Property FX-P22: titles and summary fields are escaped in the email HTML and unchanged in the text**
     - _Requirements: 24.1 to 24.10, 25.1 to 25.10_
+  - [x] 28.9 Copy discussion points for the retrospective summary file
+    - `buildDiscussionPointsText` (one "Signal: Question" line per point, 480-character card limit), the "Copy discussion points" button, clipboard-only with the read-only fallback box, tests including the no-network and no-storage checks
+    - _Requirements: 25.12_
   - [ ] 28.8 Checkpoint: titles and retrospective summary
     - `npx tsc --noEmit` and `npx vitest run tests/unit tests/components tests/integration tests/properties` pass. Owner-assisted: run both prompts in Rovo with the real board, load both files, and send one email.
