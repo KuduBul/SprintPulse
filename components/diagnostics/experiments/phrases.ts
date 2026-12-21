@@ -18,6 +18,8 @@ export const PHRASES = {
   notComparable: 'Not comparable: definitions changed',
   /** Iteration without a Snapshot. */
   noSnapshotYet: 'No snapshot yet',
+  /** Snapshot taken at another moment than the board's retro point. */
+  notAtRetroPoint: 'Not measured at the retro point',
   /** Active Iteration. */
   inProgress: 'In progress',
   /** Version 1 `completion_count`. */

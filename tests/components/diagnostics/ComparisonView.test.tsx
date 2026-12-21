@@ -201,7 +201,7 @@ describe('ComparisonView', () => {
     await renderView();
     fireEvent.click(screen.getAllByRole('button', { name: /Request a snapshot for Iteration e2/ })[0] as HTMLElement);
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith(`/api/diagnostics/connection-scopes/${SCOPE}/refresh`, { iterationId: 'e2' }),
+      expect(api.post).toHaveBeenCalledWith(`/api/diagnostics/connection-scopes/${SCOPE}/refresh`, { iterationId: 'e2', asOfMode: 'retro_point' }),
     );
     await waitFor(() => expect(api.push).toHaveBeenCalledWith('/admin/diagnostics/jobs/job-9'));
   });
@@ -322,5 +322,23 @@ describe('CoveragePanel', () => {
     api.get.mockResolvedValueOnce({ status: 404, error: { code: 'NOT_FOUND', message: 'Resource not found' } });
     render(<CoveragePanel experimentId="exp-1" />);
     expect((await screen.findByRole('alert')).textContent).toBe('Resource not found');
+  });
+});
+
+describe('ComparisonView with a retro point rule', () => {
+  it('shows when each column was measured and marks a Snapshot not at the retro point', async () => {
+    api.get.mockImplementation(async () => ({
+      status: 200,
+      data: dto([
+        makeColumn('b1', 'baseline', 1, snapshot('b1', 2, { asOfMode: 'retro_point', timezone: 'Africa/Johannesburg', asOf: '2030-01-17T09:00:00.000Z' }), 1),
+        makeColumn('b2', 'baseline', 2, snapshot('b2', 4, { asOfMode: 'completion', timezone: 'Africa/Johannesburg', notAtRetroPoint: true }), 2),
+        makeColumn('e1', 'experiment', 1, snapshot('e1', 6, { asOfMode: 'retro_point', timezone: 'Africa/Johannesburg' }), 3),
+      ]),
+    }));
+    await renderView();
+    expect(screen.getAllByText('Measured Thu 17 Jan 2030 11:00 (Africa/Johannesburg)').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(PHRASES.notAtRetroPoint).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1 not measured at the retro point left out/).length).toBeGreaterThan(0);
+    expect(findProhibited(document.body.textContent ?? '')).toBeNull();
   });
 });

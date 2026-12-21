@@ -326,6 +326,21 @@ export interface TeamConfiguration {
   readiness?: { readyStatusIds: string[]; notReadyStatusIds: string[] };
   qaRunway?: { lateWindowHours: number };
   coverageTargets?: { blockerCategory: number; classification: number };
+  /**
+   * When the retro for a Sprint is held, as a rule in the business timezone.
+   * Absent means Sprints are measured at completion (closed) or now (active).
+   */
+  retroPoint?: RetroPointRule;
+}
+/** Which end of the Sprint a retro point is counted from. */
+export type RetroAnchor = 'before_sprint_end' | 'after_sprint_end';
+/** A board's retro point rule (flow-experiment-support R23). */
+export interface RetroPointRule {
+  anchor: RetroAnchor;
+  /** 0..9 working days: back from the last working day, or forward from the first one after the end. */
+  workingDay: number;
+  /** Local wall-clock time `HH:MM` (24-hour) in the business timezone. */
+  time: string;
 }
 
 // ---------------------------------------------------------------------------

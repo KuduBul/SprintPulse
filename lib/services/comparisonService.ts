@@ -29,6 +29,10 @@ import { withDefaults } from '@/lib/validators/diagnostics';
  * For each assigned Iteration it uses the latest published revision built with
  * a default As_Of_Time mode (R17.5): completion, planned end or now. Offsets
  * and explicit instants are deliberate departures and are not picked up.
+ *
+ * When the board has a retro point rule (R23) the latest `retro_point` Snapshot
+ * is preferred per Iteration. A Snapshot measured at another moment is still
+ * shown but never counts in a period summary.
  */
 
 export interface ComparisonOptionsInput {
@@ -69,7 +73,7 @@ export interface ComparisonServiceDeps {
 }
 
 /** As_Of_Time modes that count as the default (R17.5). */
-export const DEFAULT_AS_OF_MODES = ['completion', 'planned_end', 'now'] as const;
+export const DEFAULT_AS_OF_MODES = ['completion', 'planned_end', 'now', 'retro_point'] as const;
 
 interface SnapshotRow {
   id: string;
@@ -126,7 +130,7 @@ function filled(config: unknown): TeamConfiguration | null {
   }
 }
 
-function toLoaded(row: SnapshotRow): LoadedSnapshot {
+function toLoaded(row: SnapshotRow, hasRetroRule: boolean): LoadedSnapshot {
   const iteration = (typeof row.iteration === 'object' && row.iteration !== null ? row.iteration : {}) as Partial<IterationSummary>;
   const config = filled(row.config);
   const definition = config
@@ -150,8 +154,12 @@ function toLoaded(row: SnapshotRow): LoadedSnapshot {
       closeLagHours: row.closeLagHours,
       cloneWarning: row.qualityIssues.some((q) => q.code === 'BULK_CLONED_ITEMS'),
       qualityState: row.qualityState as QualityState,
-      inProgress: iteration.state === 'active' || row.asOfMode === 'now',
+      // A retro-point Snapshot is the intended measurement even while the Sprint is open.
+      inProgress: row.asOfMode === 'retro_point' ? false : iteration.state === 'active' || row.asOfMode === 'now',
       measures,
+      asOfMode: row.asOfMode,
+      ...(config ? { timezone: config.timezone } : {}),
+      ...(hasRetroRule && row.asOfMode !== 'retro_point' ? { notAtRetroPoint: true } : {}),
     },
   };
 }
@@ -165,6 +173,7 @@ export function createComparisonService(deps: ComparisonServiceDeps = {}): Compa
     userId: string,
     connectionScopeId: string,
     iterationIds: string[],
+    hasRetroRule: boolean,
   ): Promise<Map<string, LoadedSnapshot>> {
     const result = new Map<string, LoadedSnapshot>();
     if (iterationIds.length === 0) return result;
@@ -198,27 +207,44 @@ export function createComparisonService(deps: ComparisonServiceDeps = {}): Compa
     })) as SnapshotRow[];
     // Rows arrive newest first, so the first row seen for an Iteration is the latest.
     for (const row of rows) {
-      if (!result.has(row.iterationId)) result.set(row.iterationId, toLoaded(row));
+      if (!result.has(row.iterationId)) result.set(row.iterationId, toLoaded(row, hasRetroRule));
+    }
+    if (hasRetroRule) {
+      // Prefer the latest retro-point revision over any newer default-mode one.
+      const seen = new Set<string>();
+      for (const row of rows) {
+        if (row.asOfMode !== 'retro_point' || seen.has(row.iterationId)) continue;
+        seen.add(row.iterationId);
+        result.set(row.iterationId, toLoaded(row, hasRetroRule));
+      }
     }
     return result;
   }
 
-  async function currentHash(userId: string, connectionScopeId: string): Promise<string | null> {
+  async function currentState(
+    userId: string,
+    connectionScopeId: string,
+  ): Promise<{ hash: string | null; hasRetroRule: boolean }> {
     try {
       const current = await configuration.current(userId, connectionScopeId);
       const config = filled(current.config);
-      return config ? definitionHash(config, MEASURE_SET_VERSION_2) : null;
+      return {
+        hash: config ? definitionHash(config, MEASURE_SET_VERSION_2) : null,
+        hasRetroRule: config?.retroPoint !== undefined,
+      };
     } catch {
-      return null;
+      return { hash: null, hasRetroRule: false };
     }
   }
 
   async function load(userId: string, experimentId: string, options: ComparisonOptionsInput) {
     const experiment = await experiments.get(userId, experimentId);
+    const { hash: currentDefinitionHash, hasRetroRule } = await currentState(userId, experiment.connectionScopeId);
     const snapshots = await latestSnapshots(
       userId,
       experiment.connectionScopeId,
       experiment.iterations.map((i) => i.iterationId),
+      hasRetroRule,
     );
     const columns: ComparisonColumnInput[] = experiment.iterations.map((assignment) => {
       const loaded = snapshots.get(assignment.iterationId);
@@ -234,7 +260,6 @@ export function createComparisonService(deps: ComparisonServiceDeps = {}): Compa
         snapshot: loaded?.summary ?? null,
       };
     });
-    const currentDefinitionHash = await currentHash(userId, experiment.connectionScopeId);
     const comparison = buildComparison(columns, {
       includeInProgress: options.includeInProgress ?? false,
       currentDefinitionHash,

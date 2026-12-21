@@ -239,7 +239,7 @@ describe('Backfill_Run single-active-run index (real database)', () => {
 
   it('estimates from recorded request counts, and says unknown without any', async () => {
     const service = createBackfillService({ discoveryService: discovery as never });
-    expect(await service.estimate(tenantKey, ids.scopeB, ['9001', '9002'])).toEqual({ requests: 'unknown', basedOnJobs: 0 });
+    expect(await service.estimate(tenantKey, ids.scopeB, ['9001', '9002'])).toEqual({ requests: 'unknown', basedOnJobs: 0, retroPoint: false });
     await prisma.extractionJob.update({
       where: { id: ids.job },
       data: { state: 'completed', requestCounts: { total: 10, byEndpoint: { search_jql: 10 } }, finishedAt: new Date() },
@@ -247,6 +247,7 @@ describe('Backfill_Run single-active-run index (real database)', () => {
     expect(await service.estimate(tenantKey, ids.scopeA, ['9001', '9002', '9003'])).toEqual({
       requests: 30,
       basedOnJobs: 1,
+      retroPoint: false,
     });
     await expect(service.estimate(otherTenant, ids.scopeA, ['9001'])).rejects.toThrow('Resource not found');
   }, SLOW);

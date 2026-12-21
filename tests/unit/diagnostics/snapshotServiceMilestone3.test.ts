@@ -47,6 +47,24 @@ beforeEach(() => {
   h.db.$transaction.mockImplementation(async (fn: (tx: typeof h.db) => unknown) => fn(h.db));
 });
 
+describe('list with retro-point Snapshots', () => {
+  it('prefers the retro-point Snapshot and reports mode, timezone and planned end', async () => {
+    h.db.connectionScope.findFirst.mockResolvedValue({ id: 'scope' });
+    h.db.evidenceSnapshot.findMany.mockResolvedValue([
+      snapshotRow({ id: 'a-retro', iterationId: 'a', revision: 1, asOfMode: 'retro_point', config: { timezone: 'Africa/Johannesburg' }, iteration: { name: 'Iter a', endTime: '2030-01-18T15:00:00Z' } }),
+      snapshotRow({ id: 'a-done', iterationId: 'a', revision: 3, asOfMode: 'completion' }),
+    ]);
+    const out = await service.list('user', 'scope');
+    expect(out.snapshots).toHaveLength(1);
+    expect(out.snapshots[0]).toMatchObject({
+      id: 'a-retro',
+      asOfMode: 'retro_point',
+      timezone: 'Africa/Johannesburg',
+      iterationEnd: '2030-01-18T15:00:00Z',
+    });
+  });
+});
+
 describe('list', () => {
   it('keeps the latest revision per iteration and derives gaps from closed iterations', async () => {
     h.db.connectionScope.findFirst.mockResolvedValue({ id: 'scope' });

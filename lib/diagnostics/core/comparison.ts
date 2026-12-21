@@ -106,6 +106,7 @@ export const DEFINITION_GROUP_OF_KEY: Readonly<Record<string, string>> = {
   timezone: 'Working calendar',
   holidays: 'Working calendar',
   workingWeekdays: 'Working calendar',
+  retroPoint: 'Retro point',
 };
 
 /** Shown when a Snapshot has no stored definition to compare. */
@@ -138,6 +139,15 @@ export interface SnapshotSummary {
   /** The Snapshot was built while the Iteration was active. */
   inProgress: boolean;
   measures: readonly Measure[];
+  /** How the As_Of_Time was chosen ("retro_point", "completion", …). Omitted when unknown. */
+  asOfMode?: string;
+  /** IANA timezone the Snapshot's configuration used, for showing when it was measured. */
+  timezone?: string;
+  /**
+   * The board has a retro point rule and this Snapshot was not measured at it.
+   * Such a Snapshot is shown but never counts in a period summary.
+   */
+  notAtRetroPoint?: boolean;
 }
 
 /** One Iteration column: its place in the experiment and its Snapshot, if any. */
@@ -208,6 +218,8 @@ export interface PeriodSummary {
   excludedNotComparable: number;
   /** Cells left out because the Snapshot is in progress. */
   excludedInProgress: number;
+  /** Cells left out because the Snapshot was not measured at the retro point. Present only when above 0. */
+  excludedNotAtRetroPoint?: number;
   /** The fixed note when fewer than 3 Iterations have a known value. */
   note: string | null;
 }
@@ -251,6 +263,12 @@ export interface ComparisonColumn {
   /** True when its values count in period summaries. */
   inSummary: boolean;
   differingGroups: string[];
+  /** How the As_Of_Time was chosen; present only when the Snapshot records it. */
+  asOfMode?: string;
+  /** Business timezone of the Snapshot's configuration; present only when recorded. */
+  asOfTimezone?: string;
+  /** True (present only then) when a retro rule exists and this Snapshot is not at it. */
+  notAtRetroPoint?: true;
 }
 
 export interface ComparisonGroup {
@@ -371,7 +389,9 @@ function chooseReference(
     (c): c is ComparisonColumnInput & { snapshot: SnapshotSummary } =>
       c.snapshot !== null && c.snapshot.definitionHash !== null,
   );
-  const counted = withHash.filter((c) => includeInProgress || !c.snapshot.inProgress);
+  const counted = withHash.filter(
+    (c) => !c.snapshot.notAtRetroPoint && (includeInProgress || !c.snapshot.inProgress),
+  );
   const pool = counted.length > 0 ? counted : withHash;
   let best: (typeof pool)[number] | null = null;
   for (const column of pool) {
@@ -406,7 +426,7 @@ function planColumns(
     return {
       input,
       comparable,
-      countable: comparable && (includeInProgress || !snapshot.inProgress),
+      countable: comparable && !snapshot.notAtRetroPoint && (includeInProgress || !snapshot.inProgress),
       differingGroups,
     };
   });
@@ -535,6 +555,7 @@ function summarise(
   let excludedUnknown = 0;
   let excludedNotComparable = 0;
   let excludedInProgress = 0;
+  let excludedNotAtRetroPoint = 0;
   cells.forEach((cell, index) => {
     const plan = plans[index];
     if (!plan || plan.input.period !== period) return;
@@ -548,7 +569,8 @@ function summarise(
     }
     if (cell.state !== 'value' || cell.value === null) return;
     if (!plan.countable) {
-      excludedInProgress += 1;
+      if (plan.input.snapshot?.notAtRetroPoint) excludedNotAtRetroPoint += 1;
+      else excludedInProgress += 1;
       return;
     }
     cell.inSummary = true;
@@ -564,6 +586,7 @@ function summarise(
     excludedUnknown,
     excludedNotComparable,
     excludedInProgress,
+    ...(excludedNotAtRetroPoint > 0 ? { excludedNotAtRetroPoint } : {}),
     note: values.length < FEW_SPRINTS_THRESHOLD ? PHRASES.fewSprints : null,
   };
 }
@@ -656,6 +679,9 @@ export function buildComparison(
       comparable: plan.comparable,
       inSummary: plan.countable,
       differingGroups: plan.differingGroups,
+      ...(snapshot?.asOfMode !== undefined ? { asOfMode: snapshot.asOfMode } : {}),
+      ...(snapshot?.timezone !== undefined ? { asOfTimezone: snapshot.timezone } : {}),
+      ...(snapshot?.notAtRetroPoint ? { notAtRetroPoint: true as const } : {}),
     };
   });
 

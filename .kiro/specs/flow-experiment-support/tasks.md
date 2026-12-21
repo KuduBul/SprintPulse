@@ -293,7 +293,7 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
 
 - [ ] 23. Checkpoint: comparison
   - Run `npx tsc --noEmit`, `npm test`, `npm run build` and `npm run test:smoke`. Ensure all tests pass, ask the user if questions arise.
-  - Owner-assisted: with a real baseline and at least one experiment Iteration, review the Comparison_View with the team and management, export CSV, and open it in a spreadsheet to confirm no formula executes.
+  - Owner-assisted: run the comparison on a retro day with every Sprint measured at its retro point, review the Comparison_View with the team and management, export CSV, and open it in a spreadsheet to confirm no formula executes.
 
 ### Milestone F: Hardening and documentation
 
@@ -368,3 +368,30 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - _Requirements: 22.34 to 22.41_
   - [ ] 26.8 Checkpoint: Discussion signals
     - `npx tsc --noEmit` and `npx vitest run tests/unit tests/components tests/integration tests/properties` pass. Owner-assisted: open the real CSV from Rovo on a real Sprint and check the drill-down links.
+### Milestone H: Retro-point measurement
+- [x] 27. Retro-point measurement
+  - [x] 27.1 Spec: Requirement 23, the design section and fixed phrases, and this task group
+    - _Requirements: 23.1 to 23.19_
+  - [x] 27.2 Pure rule: `core/retroPoint.ts`, working-day helpers in `workingDays.ts`, `retroPoint` in the configuration type, validator and `withDefaults` (absent stays absent)
+    - _Requirements: 23.1 to 23.6_
+  - [x]* 27.3 Unit and property tests for the rule
+    - Three example rules, weekend and holiday planned end, daylight-saving change in Europe/London, Africa/Johannesburg, instant before Iteration start; properties: working day in the business timezone, strict ordering by working day for each anchor, configured time of day, determinism
+    - _Requirements: 23.2 to 23.6_
+  - [x] 27.4 Definition_Hash, Definitions group helpers, group label "Retro point"
+    - Included only when present; existing hashes pinned unchanged
+    - _Requirements: 23.1, 23.11_
+  - [x] 27.5 `requestRefresh` As_Of mode `retro_point` with fallback reason; refresh route accepts the mode
+    - _Requirements: 23.7 to 23.10_
+  - [x] 27.6 Backfill in `retro_point` mode with a per-Iteration record; sentence on the setup page and backfill progress
+    - _Requirements: 23.12_
+  - [x] 27.7 Comparison preference, not-in-progress handling, "Not measured at the retro point", "Measured" line per column
+    - _Requirements: 23.13 to 23.15_
+  - [x] 27.8 Discussion signals: prefer the retro-point Snapshot, "Measured" line, as-of line in both prompt variants
+    - _Requirements: 23.16_
+  - [x] 27.9 Definitions screen group and preview; Snapshot detail label
+    - _Requirements: 23.17 to 23.19_
+  - [x]* 27.10 Service, route and component tests
+    - `requestRefresh` modes with mocks, backfill, comparison service and core, Definitions route round trip, Definitions form, Discussion signals, comparison view
+    - _Requirements: 23.7 to 23.19_
+  - [ ] 27.11 Checkpoint: retro-point measurement
+    - Owner-assisted: set the rule for a board, run a backfill, and check each Sprint is measured at the expected local time.

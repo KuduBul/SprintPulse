@@ -5,7 +5,7 @@
  * what a definition-sensitive Measure means, plus the Measure_Set_Version:
  * `deliveryItemTypes`, `excludedItemTypes`, `excludeClonedItems`, the status ID
  * sets and Stage ranks, `backlogStatusIds`, `demandClassification`,
- * `blockerCategory`, `readiness`, `qaRunway`, the business timezone, the holiday
+ * `blockerCategory`, `readiness`, `qaRunway`, `retroPoint` (only when set), the business timezone, the holiday
  * calendar and the working weekdays (R14.1).
  *
  * Two Snapshots are comparable for a definition-sensitive Measure only when
@@ -48,6 +48,7 @@ export type DefinitionConfig = Pick<
       | 'blockerCategory'
       | 'readiness'
       | 'qaRunway'
+      | 'retroPoint'
     >
   >;
 
@@ -113,6 +114,16 @@ export function canonicalDefinition(
     timezone: config.timezone,
     holidays: sortedCopy(config.holidays),
     workingWeekdays: sortedCopy(config.workingWeekdays),
+    // Present only when set, so every configuration without a retro point keeps its existing hash.
+    ...(config.retroPoint
+      ? {
+          retroPoint: {
+            anchor: config.retroPoint.anchor,
+            workingDay: config.retroPoint.workingDay,
+            time: config.retroPoint.time,
+          },
+        }
+      : {}),
   };
 }
 

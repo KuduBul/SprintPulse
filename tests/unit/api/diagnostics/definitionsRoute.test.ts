@@ -200,3 +200,31 @@ describe('PUT', () => {
     expect(body.error.details.currentVersion).toBe(6);
   });
 });
+describe('retro point', () => {
+  const rule = { anchor: 'after_sprint_end', workingDay: 0, time: '09:15' };
+  it('round-trips through PUT into the saved configuration and back out of GET', async () => {
+    const res = await PUT(put({ baseVersion: 4, definitions: { retroPoint: rule } }), ctx);
+    expect(res.status).toBe(200);
+    const saved = h.svc.save.mock.calls[0]?.[3];
+    expect(saved.retroPoint).toEqual(rule);
+    const body = await res.json();
+    expect(body.definitions.retroPoint).toEqual(rule);
+    expect(body.timezone).toBe('UTC');
+    expect(body.workingWeekdays).toEqual([1, 2, 3, 4, 5]);
+    expect(body.holidays).toEqual([]);
+  });
+  it('clears the retro point when the group is saved without it', async () => {
+    h.svc.current.mockResolvedValue({ ...dto, config: { ...config, retroPoint: rule } });
+    const res = await PUT(put({ baseVersion: 4, definitions: {} }), ctx);
+    expect(res.status).toBe(200);
+    expect('retroPoint' in h.svc.save.mock.calls[0]?.[3]).toBe(false);
+  });
+  it('names the field for an invalid time or day', async () => {
+    const bad = await PUT(put({ baseVersion: 4, definitions: { retroPoint: { ...rule, time: '9:5' } } }), ctx);
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error.details[0].path).toEqual(['definitions', 'retroPoint', 'time']);
+    const day = await PUT(put({ baseVersion: 4, definitions: { retroPoint: { ...rule, workingDay: 10 } } }), ctx);
+    expect(day.status).toBe(400);
+    expect(h.svc.save).not.toHaveBeenCalled();
+  });
+});

@@ -377,6 +377,43 @@ Terms defined in the base spec (Facilitator, Connection, Scope, Connection_Scope
 40. THE page SHALL offer "Preview email", which shows the PLAIN-TEXT version in a read-only text area.
 41. "Copy as email", "Copy subject" and "Preview email" SHALL make no network request and SHALL NOT write to `localStorage`, `sessionStorage`, IndexedDB, cookies or any log. The clipboard is the only destination for file text.
 
+### Requirement 23: Retro-point measurement
+
+**User Story:** As a Facilitator, I want every Sprint on a board measured at the same relative moment, the moment the team holds its retro, so that a comparison does not mix Sprints measured after end-of-Sprint clean-up with a Sprint measured earlier.
+
+#### Acceptance Criteria
+
+**Rule shape and meaning**
+1. THE Team_Configuration SHALL accept an optional `retroPoint` of the form `{ anchor, workingDay, time }`, where `anchor` is `before_sprint_end` or `after_sprint_end`, `workingDay` is an integer from 0 to 9 and `time` is a 24-hour `HH:MM`. ANY other field, a missing field, an unknown anchor, a fractional or out-of-range day or a malformed time SHALL be rejected with a field-level error. WHEN `retroPoint` is absent, `withDefaults` SHALL NOT add it.
+2. WHEN the anchor is `before_sprint_end`, THE Retro_Point SHALL be the working day that is `workingDay` working days before the last working day on or before the Iteration's planned end date (0 is that last working day, 1 the second-last, and so on).
+3. WHEN the anchor is `after_sprint_end`, THE Retro_Point SHALL be the working day that is `workingDay` working days after the first working day strictly after the calendar day of the planned end (0 is the first working day after the end, which is the first day of the next Sprint, 1 the second, and so on). The planned end day itself SHALL NOT be counted, even when it is a working day.
+4. THE rule SHALL express at least these moments: 11:00 on the second-last working day of the Sprint, 11:30 on the last working day of the Sprint, and 09:15 on the first working day of the next Sprint.
+5. THE day and the time SHALL be evaluated in the configuration's business timezone, using its working weekdays and holiday calendar. A planned end on a weekend or a holiday SHALL count from the nearest working day in the direction the anchor names. A wall-clock time that a daylight-saving change skips SHALL resolve to the first valid instant after it.
+6. THE computation SHALL be a pure function of the rule, the planned end, the Iteration start and the calendar. IT SHALL return no instant, with a reason, WHEN the rule is invalid, the planned end is unknown, the calendar has no working day, or the instant falls before the Iteration start.
+
+**Measuring at the Retro_Point**
+7. WHEN a refresh asks for As_Of mode `retro_point` and the scope's current configuration has a `retroPoint`, THE Snapshot_Service SHALL compute the Retro_Point and, WHEN it is at or before the request receipt time and not before the Iteration start, SHALL use it as an explicit As_Of_Time (the existing explicit-As_Of validation applying) and store the As_Of mode `retro_point`. This applies to closed and active Iterations.
+8. WHEN the Retro_Point is later than the request receipt time, or cannot be computed, THE Snapshot_Service SHALL use the existing default (now for an active Iteration, completion for a closed one) and SHALL return the reason to the caller, with the plain-words text "Retro point not reached yet; measured now" for the first case.
+9. WHEN the board has no `retroPoint`, a request for the mode `retro_point` SHALL behave exactly as a request without it.
+10. A Retro_Point request SHALL create a new revision under its own identity and SHALL NOT alter any published Snapshot. A repeat request for the same Retro_Point SHALL return the existing published Snapshot, and a re-pull SHALL still enqueue a new job.
+11. THE Definition_Hash SHALL include `retroPoint` only when present, so every configuration without one keeps its existing hash. Two configurations that differ only in `retroPoint` SHALL hash differently. THE comparison SHALL name the group "Retro point" when this is the group that differs.
+
+**Backfill**
+12. WHEN the board's configuration has a `retroPoint`, THE Backfill_Service SHALL request each Iteration with As_Of mode `retro_point`, SHALL NOT reuse existing completion-mode Snapshots, and SHALL record for each Iteration whether the Retro_Point was used or a fallback applied, with the reason. Sequential, resumable behaviour and the audit rules SHALL be unchanged. THE setup page and the backfill progress SHALL state in one sentence that each Sprint is measured at its retro point.
+
+**Comparison**
+13. WHEN the board has a `retroPoint`, THE Comparison_Service SHALL prefer, per Iteration, the latest published Snapshot with As_Of mode `retro_point`. A `retro_point` Snapshot SHALL NOT be in progress, so it counts in period summaries by default even for an Iteration that is still active.
+14. WHEN the board has a `retroPoint`, a Snapshot not measured at the retro point (completion, planned end or now) SHALL be shown but SHALL NOT count in a period summary, and SHALL carry the fixed phrase "Not measured at the retro point". THE phrase SHALL contain no verdict word.
+15. EACH column with a recorded timezone SHALL show "Measured <weekday date time> (<timezone>)". WHEN the board has no `retroPoint`, the comparison SHALL behave as before.
+
+**Discussion signals**
+16. THE Discussion signals page SHALL prefer the latest `retro_point` Snapshot of the Sprint and SHALL show "Measured <date time> (<timezone>)" in the Snapshot summary. WHEN the measured time is known, BOTH Rovo prompt variants SHALL gain, in the scope list, the line "Use the state of the tickets as at {asOf} (business time) and ignore later changes." and SHALL NOT gain it otherwise.
+
+**Definitions screen**
+17. THE Definitions screen SHALL offer a "Retro point" group: "Counted from" ("Back from the end of the Sprint", "Forward from the end of the Sprint" or "Not set"), "Working day" (0 to 9, with plain-words help for each anchor) and a time, each with an accessible label and a field-level error.
+18. BELOW the group THE screen SHALL show a read-only preview, "Retro point for recent Sprints", which computes the Retro_Point in the browser with the pure function for the Iterations of the scope's latest published Snapshots, using the stored Iteration name, start and end (no source request), or states why none can be computed.
+19. THE Snapshot detail page SHALL label As_Of mode `retro_point` as "Retro point".
+
 ## Owner Decisions
 
 1. **Started** means the Work_Item is no longer in a Backlog status. The clock for age, cycle time and WIP runs from that moment until the Work_Item reaches Done, including time blocked or waiting (Glossary: Started_Instant; Requirements 5, 6).

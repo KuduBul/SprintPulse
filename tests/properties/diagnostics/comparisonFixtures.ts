@@ -39,6 +39,10 @@ export interface SnapshotSpec {
   blockingSignal?: 'recorded' | 'absent' | null;
   closeLagHours?: number | null;
   thresholdSignature?: string;
+  asOf?: string;
+  asOfMode?: string;
+  timezone?: string;
+  notAtRetroPoint?: boolean;
 }
 
 export function makeSnapshot(id: string, spec: SnapshotSpec = {}): SnapshotSummary {
@@ -46,7 +50,7 @@ export function makeSnapshot(id: string, spec: SnapshotSpec = {}): SnapshotSumma
   return {
     snapshotId: `snapshot-${id}`,
     revision: 1,
-    asOf: '2030-01-15T10:00:00.000Z',
+    asOf: spec.asOf ?? '2030-01-15T10:00:00.000Z',
     measureSetVersion: 2,
     definitionHash: hash,
     definition: spec.definition === undefined ? { sets: ['a'], backlogStatusIds: [] } : spec.definition,
@@ -57,6 +61,9 @@ export function makeSnapshot(id: string, spec: SnapshotSpec = {}): SnapshotSumma
     qualityState: 'complete',
     inProgress: spec.inProgress ?? false,
     measures: spec.measures ?? [],
+    ...(spec.asOfMode !== undefined ? { asOfMode: spec.asOfMode } : {}),
+    ...(spec.timezone !== undefined ? { timezone: spec.timezone } : {}),
+    ...(spec.notAtRetroPoint ? { notAtRetroPoint: true } : {}),
   };
 }
 

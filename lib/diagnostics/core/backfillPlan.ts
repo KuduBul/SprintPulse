@@ -21,6 +21,11 @@ export interface BackfillEntry {
   reasonCode?: string;
   /** Source requests the Iteration's job sent, once it is terminal. */
   requests?: number;
+  /**
+   * Present only when the board has a retro point rule: whether this Iteration
+   * is measured at it, or the default moment applied (with the reason).
+   */
+  retroPoint?: { used: boolean; fallbackReason?: string };
 }
 
 export type BackfillAction =

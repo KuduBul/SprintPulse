@@ -126,7 +126,7 @@ describe('comparisonService.get', () => {
       connectionScopeId: SCOPE,
       status: 'published',
       iterationId: { in: ['9001', '9002', '9003'] },
-      asOfMode: { in: ['completion', 'planned_end', 'now'] },
+      asOfMode: { in: ['completion', 'planned_end', 'now', 'retro_point'] },
     });
     // Only summary columns are selected: no Work_Item rows.
     const select = (h.lastQuery as { select: Record<string, unknown> }).select;
@@ -252,5 +252,53 @@ describe('exportService', () => {
     const log = vi.fn();
     await expect(exporter({ log }).export(USER, EXP, 'csv')).rejects.toBeInstanceOf(NotFoundError);
     expect(log).not.toHaveBeenCalled();
+  });
+});
+
+describe('comparisonService with a retro point rule', () => {
+  const rule = { anchor: 'before_sprint_end', workingDay: 1, time: '11:00' };
+  const withRule = () =>
+    configurationService.current.mockResolvedValue({ version: 2, config: { ...config, retroPoint: rule } });
+  const retroRow = (id: string, iterationId: string, extra: Record<string, unknown> = {}) =>
+    row(id, iterationId, { asOfMode: 'retro_point', config: { ...config, retroPoint: rule }, ...extra }, [makeMeasure('done_count', 3)]);
+
+  it('prefers the latest retro-point Snapshot over a newer completion Snapshot', async () => {
+    withRule();
+    // Rows arrive newest first: the completion row is newer.
+    h.rows = [
+      row('s-completion', '9001', {}, [makeMeasure('done_count', 9)]),
+      retroRow('s-retro', '9001'),
+    ];
+    const result = await service().get(USER, EXP);
+    expect(result.columns.find((c) => c.iterationId === '9001')?.snapshotId).toBe('s-retro');
+  });
+
+  it('shows a completion-only Iteration but keeps it out of the summary', async () => {
+    withRule();
+    h.rows = [row('s-completion', '9001', {}, [makeMeasure('done_count', 9)])];
+    const result = await service().get(USER, EXP);
+    const column = result.columns.find((c) => c.iterationId === '9001')!;
+    expect(column).toMatchObject({ snapshotId: 's-completion', notAtRetroPoint: true, inSummary: false });
+  });
+
+  it('a retro-point Snapshot of an active Sprint is not in progress and counts by default', async () => {
+    withRule();
+    h.rows = [
+      retroRow('s-retro', '9001', {
+        iteration: { id: '9001', name: 'Iteration 9001', state: 'active', startTime: '2030-01-01T08:00:00.000Z', scopeId: 'S' },
+      }),
+    ];
+    const result = await service().get(USER, EXP);
+    const column = result.columns.find((c) => c.iterationId === '9001')!;
+    expect(column).toMatchObject({ inProgress: false, inSummary: true, asOfMode: 'retro_point', asOfTimezone: 'UTC' });
+  });
+
+  it('without a rule a completion Snapshot is a normal column', async () => {
+    configurationService.current.mockResolvedValue({ version: 2, config });
+    h.rows = [row('s-completion', '9001', {}, [makeMeasure('done_count', 9)])];
+    const result = await service().get(USER, EXP);
+    const column = result.columns.find((c) => c.iterationId === '9001')!;
+    expect(column.notAtRetroPoint).toBeUndefined();
+    expect(column.inSummary).toBe(true);
   });
 });

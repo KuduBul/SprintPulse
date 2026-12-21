@@ -39,6 +39,7 @@ import type {
 import { ConfidenceLabel, QualityStateLabel, UnknownValue } from '@/components/diagnostics/labels';
 import { RebuildAction } from './RebuildAction';
 import { PHRASES } from './phrases';
+import { formatInstantInZone } from '@/lib/diagnostics/retroPointFormat';
 import { formatUtcDate, describeApiError } from './format';
 import {
   GROUP_HELP,
@@ -170,7 +171,7 @@ function RefreshRequest({
     setError(null);
     const res = await post<{ jobId?: string; snapshotId?: string }>(
       `/api/diagnostics/connection-scopes/${connectionScopeId}/refresh`,
-      { iterationId: column.iterationId },
+      { iterationId: column.iterationId, asOfMode: 'retro_point' },
     );
     if (res.data?.jobId) {
       router.push(`/admin/diagnostics/jobs/${res.data.jobId}`);
@@ -271,7 +272,10 @@ function CellView({
           </p>
           {cell.confidence !== null && <ConfidenceLabel confidence={cell.confidence} />}{' '}
           {cell.qualityState !== null && <QualityStateLabel qualityState={cell.qualityState} />}
-          {!cell.inSummary && column.inProgress && (
+          {!cell.inSummary && column.notAtRetroPoint && (
+            <p className="diag-section__body">{PHRASES.notAtRetroPoint}</p>
+          )}
+          {!cell.inSummary && !column.notAtRetroPoint && column.inProgress && (
             <p className="diag-section__body">Left out of the period summary while in progress</p>
           )}
           <CellDetail row={row} cell={cell} />
@@ -299,6 +303,11 @@ function SummaryView({ summary }: { summary: PeriodSummary | null }) {
       {summary.excludedInProgress > 0 && (
         <p className="diag-section__body">{summary.excludedInProgress} {PHRASES.inProgress.toLowerCase()} left out</p>
       )}
+      {(summary.excludedNotAtRetroPoint ?? 0) > 0 && (
+        <p className="diag-section__body">
+          {summary.excludedNotAtRetroPoint} {PHRASES.notAtRetroPoint.toLowerCase()} left out
+        </p>
+      )}
       {summary.note && <p className="diag-section__body">{summary.note}</p>}
     </>
   );
@@ -322,6 +331,11 @@ function ColumnHeader({
         {formatUtcDate(column.startTime)} to {formatUtcDate(column.endTime)}
       </span>
       {column.inProgress && <span className="diag-badge">{PHRASES.inProgress}</span>}
+      {column.asOf !== null && column.asOfTimezone !== undefined && (
+        <span className="diag-section__body">
+          Measured {formatInstantInZone(Date.parse(column.asOf), column.asOfTimezone)} ({column.asOfTimezone})
+        </span>
+      )}
       {column.snapshotId !== null && column.isCurrentDefinition === false && (
         <details className="diag-cmp__details">
           <summary>Built with other definitions</summary>

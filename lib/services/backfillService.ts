@@ -33,6 +33,8 @@ import {
   type BackfillEntry,
   type JobOutcomeState,
 } from '@/lib/diagnostics/core/backfillPlan';
+import { configurationService as defaultConfigurationService } from '@/lib/services/configurationService';
+import type { ConfigurationService } from '@/lib/services/configurationService';
 import { BackfillRuleError } from '@/lib/services/experimentErrors';
 
 /**
@@ -96,6 +98,8 @@ export interface BackfillEstimate {
   requests: number | 'unknown';
   /** Earlier jobs the estimate is based on. */
   basedOnJobs: number;
+  /** The board has a retro point rule, so each Sprint is measured at it. */
+  retroPoint: boolean;
 }
 
 export interface BackfillService {
@@ -120,6 +124,7 @@ export interface BackfillServiceDeps {
   discoveryService?: Pick<DiscoveryService, 'listIterations'>;
   snapshotService?: Pick<SnapshotService, 'requestRefresh'>;
   jobRunner?: Pick<ExtractionJobRunner, 'step' | 'get' | 'cancel'>;
+  configurationService?: Pick<ConfigurationService, 'current'>;
 }
 
 const ACTIVE_STATUSES = ['queued', 'running'] as const;
@@ -139,6 +144,7 @@ export function createBackfillService(deps: BackfillServiceDeps = {}): BackfillS
   const discovery = deps.discoveryService ?? defaultDiscoveryService;
   const snapshots = deps.snapshotService ?? defaultSnapshotService;
   const runner = deps.jobRunner ?? defaultJobRunner;
+  const configuration = deps.configurationService ?? defaultConfigurationService;
 
   async function findOwned(userId: string, id: string): Promise<BackfillRun> {
     const row = await prisma.backfillRun.findFirst({
@@ -208,6 +214,15 @@ export function createBackfillService(deps: BackfillServiceDeps = {}): BackfillS
     return scope;
   }
 
+  /** Whether the scope's current configuration has a retro point rule; false when none is saved. */
+  async function hasRetroRule(userId: string, connectionScopeId: string): Promise<boolean> {
+    try {
+      return (await configuration.current(userId, connectionScopeId)).config.retroPoint !== undefined;
+    } catch (error) {
+      if (error instanceof NotFoundError) return false;
+      throw error;
+    }
+  }
   async function currentJob(userId: string, run: BackfillRun): Promise<BackfillCurrentJobDTO | null> {
     if (!isActive(run.status)) return null;
     const entries = readEntries(run);
@@ -242,9 +257,10 @@ export function createBackfillService(deps: BackfillServiceDeps = {}): BackfillS
       const totals = jobs
         .map((j) => totalOf(j.requestCounts))
         .filter((n): n is number => n !== null);
-      if (totals.length === 0) return { requests: 'unknown', basedOnJobs: 0 };
+      const retroPoint = await hasRetroRule(userId, scope.id);
+      if (totals.length === 0) return { requests: 'unknown', basedOnJobs: 0, retroPoint };
       const average = totals.reduce((a, b) => a + b, 0) / totals.length;
-      return { requests: Math.ceil(average * iterationIds.length), basedOnJobs: totals.length };
+      return { requests: Math.ceil(average * iterationIds.length), basedOnJobs: totals.length, retroPoint };
     },
 
     async start(userId, connectionScopeId, iterationIds) {
@@ -413,19 +429,27 @@ export function createBackfillService(deps: BackfillServiceDeps = {}): BackfillS
     try {
       const iterations = await discovery.listIterations(userId, run.connectionScopeId);
       const iteration = iterations.find((it) => it.id === entry.iterationId) ?? null;
+      // A board with a retro point rule measures every Iteration at it; the
+      // refresh falls back to the default moment (and says why) when it cannot.
+      const retroRule = await hasRetroRule(userId, run.connectionScopeId);
       const result = await snapshots.requestRefresh(userId, {
         connectionScopeId: run.connectionScopeId,
         iteration,
+        ...(retroRule ? { asOfMode: 'retro_point' as const } : {}),
       });
+      const fallback = result.retroPointFallback;
+      const retroPoint = retroRule
+        ? { retroPoint: { used: fallback === undefined, ...(fallback ? { fallbackReason: fallback.code } : {}) } }
+        : {};
       if ('snapshotId' in result) {
-        return { ...entry, state: 'completed', snapshotId: result.snapshotId, requests: 0 };
+        return { ...entry, ...retroPoint, state: 'completed', snapshotId: result.snapshotId, requests: 0 };
       }
       // Tag the job with its run. Safe to repeat: the job id is stable.
       await prisma.extractionJob.updateMany({
         where: { id: result.jobId, tenantKey: userId },
         data: { backfillRunId: run.id },
       });
-      return { ...entry, state: 'running', jobId: result.jobId };
+      return { ...entry, ...retroPoint, state: 'running', jobId: result.jobId };
     } catch (error) {
       const reasonCode = recordableReason(error);
       if (reasonCode === null) throw error;

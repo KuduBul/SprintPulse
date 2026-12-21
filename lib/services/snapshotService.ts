@@ -22,6 +22,8 @@ import type {
 import { loadRuleSet, RULE_SET_VERSION } from '@/lib/diagnostics/core/ruleSet';
 import { evaluateEvidence } from '@/lib/diagnostics/core';
 import { definitionHash } from '@/lib/diagnostics/core/definitionHash';
+import { computeRetroPoint, RETRO_POINT_FAILURE_TEXT } from '@/lib/diagnostics/core/retroPoint';
+import { workingCalendarFrom } from '@/lib/diagnostics/core/workingDays';
 import { MEASURE_SET_VERSION_2 } from '@/lib/diagnostics/core/measures';
 import {
   deriveRequestOptions,
@@ -135,6 +137,13 @@ export interface RefreshInput {
   iteration: IterationSummary | null;
   /** Optional explicit As_Of_Time, UTC ISO 8601 with offset (R9.11). */
   asOf?: string;
+  /**
+   * `retro_point`: measure at the board's retro point (flow-experiment-support
+   * R23) when its configuration has a rule. When the moment is not reached yet
+   * or cannot be computed, the default As_Of applies and the reason is returned
+   * in `retroPointFallback`.
+   */
+  asOfMode?: 'retro_point';
   /** Re-pull: always enqueue a fresh job even when a published Snapshot exists. */
   repull?: boolean;
   /**
@@ -146,7 +155,19 @@ export interface RefreshInput {
 }
 
 /** `requestRefresh` either enqueued a job or resolved an existing Snapshot. */
-export type RefreshResult = { jobId: string } | { snapshotId: string };
+export type RefreshResult = ({ jobId: string } | { snapshotId: string }) & {
+  /** Present only when `asOfMode: 'retro_point'` was asked for but the default As_Of applied. */
+  retroPointFallback?: RetroPointFallback;
+};
+export type RetroPointFallbackCode =
+  | 'RETRO_POINT_NOT_REACHED'
+  | 'RETRO_POINT_BEFORE_ITERATION_START'
+  | 'RETRO_POINT_NOT_COMPUTABLE';
+export interface RetroPointFallback {
+  code: RetroPointFallbackCode;
+  /** Plain words for the UI. */
+  message: string;
+}
 
 /** The seven hash components that define a Snapshot's identity (design). */
 interface IdempotencyComponents {
@@ -315,8 +336,14 @@ export interface SnapshotSummaryDTO {
   iterationId: string;
   iterationName: string;
   iterationStart: string | null;
+  /** Planned end of the Iteration as stored on the Snapshot; null when unknown. */
+  iterationEnd: string | null;
   revision: number | null;
   asOf: string;
+  /** How the As_Of_Time was chosen: "retro_point", "completion", "now", … */
+  asOfMode: string;
+  /** Business timezone of the Snapshot's configuration, when readable. */
+  timezone: string | null;
   qualityState: string;
   continuityFlags: string[];
   publishedAt: string | null;
@@ -479,13 +506,39 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
 
       // R9.1-9.3, R9.11: resolve the As_Of_Time with the pure core selector.
       // No clock and no source request — all instants are supplied.
-      const selection = resolveAsOf(iteration, offsetMinutes, input.asOf, receivedAt);
+      let retroPointFallback: RetroPointFallback | undefined;
+      let retroAsOf: string | undefined;
+      const retroRule = currentConfig.config.retroPoint;
+      if (input.asOfMode === 'retro_point' && input.asOf === undefined) {
+        // Without a rule the request is an ordinary one: no fallback to report.
+        if (retroRule) {
+          const plannedEndMs = iteration.endTime ? Date.parse(iteration.endTime) : Number.NaN;
+          const startMs = iteration.startTime ? Date.parse(iteration.startTime) : Number.NaN;
+          const computed = computeRetroPoint({
+            rule: retroRule,
+            plannedEndMs,
+            sprintStartMs: Number.isNaN(startMs) ? null : startMs,
+            calendar: workingCalendarFrom(withDefaults(currentConfig.config as unknown as Parameters<typeof withDefaults>[0])),
+          });
+          if (!computed.ok) {
+            retroPointFallback = {
+              code: computed.reason === 'BEFORE_SPRINT_START' ? 'RETRO_POINT_BEFORE_ITERATION_START' : 'RETRO_POINT_NOT_COMPUTABLE',
+              message: `${RETRO_POINT_FAILURE_TEXT[computed.reason]}; measured at the default moment`,
+            };
+          } else if (computed.asOfMs > receivedAt.getTime()) {
+            retroPointFallback = { code: 'RETRO_POINT_NOT_REACHED', message: 'Retro point not reached yet; measured now' };
+          } else {
+            retroAsOf = new Date(computed.asOfMs).toISOString();
+          }
+        }
+      }
+      const selection = resolveAsOf(iteration, offsetMinutes, retroAsOf ?? input.asOf, receivedAt);
       if (!selection.ok) {
         throw new AsOfOutOfRangeError(selection.code, selection.message);
       }
       const asOfDate = new Date(selection.asOf);
       const asOfIso = asOfDate.toISOString();
-      const asOfMode = asOfModeFor(selection, offsetMinutes);
+      const asOfMode = retroAsOf !== undefined ? 'retro_point' : asOfModeFor(selection, offsetMinutes);
 
       // Deterministic identity hash over the seven components (design).
       const idempotencyHash = computeIdempotencyHash({
@@ -504,7 +557,7 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
       // for this identity if one already exists. No job is enqueued.
       if (!input.repull) {
         const published = await findPublishedSnapshot(tenantKey, idempotencyHash);
-        if (published) return { snapshotId: published.id };
+        if (published) return { snapshotId: published.id, ...(retroPointFallback ? { retroPointFallback } : {}) };
       }
 
       // Enqueue: INSERT … ON CONFLICT DO NOTHING on the partial unique index over
@@ -556,7 +609,7 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
         return open;
       });
 
-      return { jobId: job.id };
+      return { jobId: job.id, ...(retroPointFallback ? { retroPointFallback } : {}) };
     },
 
     async restage(userId: string, snapshotId: string): Promise<{ jobId: string }> {
@@ -681,17 +734,26 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
           iteration: true,
           revision: true,
           asOf: true,
+          asOfMode: true,
+          config: true,
           qualityState: true,
           continuityFlags: true,
           publishedAt: true,
         },
       });
 
-      // Latest revision per Iteration.
+      // Latest revision per Iteration; a retro-point Snapshot wins over any other mode.
       const latest = new Map<string, (typeof rows)[number]>();
+      const rank = (r: (typeof rows)[number]): number => (r.asOfMode === 'retro_point' ? 1 : 0);
       for (const row of rows) {
         const current = latest.get(row.iterationId);
-        if (!current || (row.revision ?? 0) > (current.revision ?? 0)) latest.set(row.iterationId, row);
+        if (
+          !current ||
+          rank(row) > rank(current) ||
+          (rank(row) === rank(current) && (row.revision ?? 0) > (current.revision ?? 0))
+        ) {
+          latest.set(row.iterationId, row);
+        }
       }
       const series = [...latest.values()].sort(
         (a, b) =>
@@ -725,14 +787,18 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
       return {
         gapsAvailable,
         snapshots: series.map((s) => {
-          const iteration = (s.iteration ?? {}) as { name?: unknown };
+          const iteration = (s.iteration ?? {}) as { name?: unknown; endTime?: unknown };
+          const zone = (s.config as { timezone?: unknown } | null)?.timezone;
           return {
             id: s.id,
             iterationId: s.iterationId,
             iterationName: typeof iteration.name === 'string' ? iteration.name : s.iterationId,
             iterationStart: s.iterationStart ? s.iterationStart.toISOString() : null,
+            iterationEnd: typeof iteration.endTime === 'string' ? iteration.endTime : null,
             revision: s.revision,
             asOf: s.asOf.toISOString(),
+            asOfMode: s.asOfMode,
+            timezone: typeof zone === 'string' ? zone : null,
             qualityState: s.qualityState,
             continuityFlags: presentContinuityFlags(s.continuityFlags, annotationCounts.get(s.id) ?? 0),
             publishedAt: s.publishedAt ? s.publishedAt.toISOString() : null,

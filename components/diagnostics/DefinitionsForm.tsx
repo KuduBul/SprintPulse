@@ -22,6 +22,10 @@ import Link from 'next/link';
 import { PHRASES } from '@/components/diagnostics/experiments/phrases';
 import { useApi } from '@/lib/hooks/useApi';
 import { DEFINITION_KEYS, type DefinitionStatus, type Definitions } from '@/lib/diagnostics/definitions';
+import { computeRetroPoint, RETRO_POINT_FAILURE_TEXT } from '@/lib/diagnostics/core/retroPoint';
+import { formatInstantInZone } from '@/lib/diagnostics/retroPointFormat';
+import type { IsoWeekday, RetroAnchor } from '@/lib/diagnostics/core/types';
+import type { SnapshotListDTO } from '@/lib/services';
 import { errorText } from '@/components/diagnostics/errorText';
 import { Breadcrumbs, boardCrumbs, withCurrent } from '@/components/diagnostics/Breadcrumbs';
 import { useBoardContext } from '@/components/diagnostics/useBoardContext';
@@ -35,6 +39,9 @@ interface DefinitionsResponse {
   version: number;
   definitions: Definitions;
   statuses: DefinitionStatus[];
+  timezone?: string;
+  workingWeekdays?: IsoWeekday[];
+  holidays?: string[];
 }
 
 interface ApiFieldError {
@@ -75,6 +82,10 @@ interface Draft {
   lateWindowHours: string;
   targetBlocker: string;
   targetClassification: string;
+  /** '' means "Not set". */
+  retroAnchor: RetroAnchor | '';
+  retroDay: string;
+  retroTime: string;
 }
 
 const MAX_CATEGORIES = 12;
@@ -113,6 +124,9 @@ function toDraft(defs: Definitions): Draft {
     lateWindowHours: defs.qaRunway?.lateWindowHours?.toString() ?? '',
     targetBlocker: defs.coverageTargets?.blockerCategory?.toString() ?? '',
     targetClassification: defs.coverageTargets?.classification?.toString() ?? '',
+    retroAnchor: defs.retroPoint?.anchor ?? '',
+    retroDay: defs.retroPoint?.workingDay?.toString() ?? '',
+    retroTime: defs.retroPoint?.time ?? '',
   };
 }
 
@@ -162,6 +176,14 @@ function toDefinitions(d: Draft): Record<string, unknown> {
   if (d.targetBlocker.trim() !== '') targets.blockerCategory = Number(d.targetBlocker);
   if (d.targetClassification.trim() !== '') targets.classification = Number(d.targetClassification);
   if (Object.keys(targets).length > 0) out.coverageTargets = targets;
+  if (d.retroAnchor !== '') {
+    // A blank day or time is left out so the server names the missing field.
+    out.retroPoint = {
+      anchor: d.retroAnchor,
+      ...(d.retroDay.trim() !== '' ? { workingDay: Number(d.retroDay) } : {}),
+      ...(d.retroTime.trim() !== '' ? { time: d.retroTime.trim() } : {}),
+    };
+  }
   return out;
 }
 
@@ -190,7 +212,7 @@ function DefinitionsFormBody({ scopeId }: DefinitionsFormProps) {
   const [conflictVersion, setConflictVersion] = useState<number | null>(null);
 
   const url = `/api/diagnostics/connection-scopes/${scopeId}/definitions`;
-
+  const [recent, setRecent] = useState<SnapshotListDTO['snapshots']>([]);
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -213,6 +235,18 @@ function DefinitionsFormBody({ scopeId }: DefinitionsFormProps) {
   useEffect(() => {
     load();
   }, [load]);
+  // Stored Sprint names and dates from saved Snapshots feed the preview; Jira is not called.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const res = await get<SnapshotListDTO>(`/api/diagnostics/connection-scopes/${scopeId}/snapshots`);
+      if (cancelled || res.error || !Array.isArray(res.data?.snapshots)) return;
+      setRecent(res.data.snapshots);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [get, scopeId]);
 
   const errorsFor = useCallback(
     (prefix: string): ApiFieldError[] =>
@@ -628,6 +662,72 @@ function DefinitionsFormBody({ scopeId }: DefinitionsFormProps) {
           />
         </fieldset>
 
+        {/* ---- Retro point ---------------------------------------------- */}
+        <fieldset className="diag-card">
+          <legend className="diag-subheading">Retro point</legend>
+          <p className="diag-field__hint">
+            When the team holds its retro, as a rule. Every Sprint on this board is measured at its own
+            retro point, so Sprints compare like for like. Leave it as Not set to measure closed Sprints at
+            completion and active Sprints now.
+          </p>
+          <div className="diag-field">
+            <label className="diag-field__label" htmlFor="def-retro-anchor">
+              Counted from
+            </label>
+            <select
+              id="def-retro-anchor"
+              className="diag-input"
+              value={draft.retroAnchor}
+              aria-invalid={errorsFor('retroPoint.anchor').length > 0}
+              aria-describedby={describedBy('def-retro-anchor', errorsFor('retroPoint.anchor').length > 0)}
+              onChange={(e) => update({ retroAnchor: e.target.value as RetroAnchor | '' })}
+            >
+              <option value="">Not set</option>
+              <option value="before_sprint_end">Back from the end of the Sprint</option>
+              <option value="after_sprint_end">Forward from the end of the Sprint</option>
+            </select>
+            <p id="def-retro-anchor-help" className="diag-field__hint">
+              Working days and holidays follow the board's working calendar.
+            </p>
+            <FieldErrors id="def-retro-anchor-error" errors={errorsFor('retroPoint.anchor')} />
+          </div>
+          {draft.retroAnchor !== '' && (
+            <>
+              <TextInput
+                id="def-retro-day"
+                label="Working day"
+                help={
+                  draft.retroAnchor === 'before_sprint_end'
+                    ? 'A whole number from 0 to 9. 0 = the last working day of the Sprint, 1 = the second-last, and so on.'
+                    : 'A whole number from 0 to 9. 0 = the first working day after the Sprint end, i.e. the first day of the next Sprint, 1 = the second, and so on.'
+                }
+                value={draft.retroDay}
+                onChange={(v) => update({ retroDay: v })}
+                errors={errorsFor('retroPoint.workingDay')}
+                inputMode="numeric"
+              />
+              <div className="diag-field">
+                <label className="diag-field__label" htmlFor="def-retro-time">
+                  Time
+                </label>
+                <input
+                  id="def-retro-time"
+                  type="time"
+                  className="diag-input"
+                  value={draft.retroTime}
+                  aria-invalid={errorsFor('retroPoint.time').length > 0}
+                  aria-describedby={describedBy('def-retro-time', errorsFor('retroPoint.time').length > 0)}
+                  onChange={(e) => update({ retroTime: e.target.value })}
+                />
+                <p id="def-retro-time-help" className="diag-field__hint">
+                  24-hour time (HH:MM) in the board's business timezone{loaded.timezone ? `, ${loaded.timezone}` : ''}.
+                </p>
+                <FieldErrors id="def-retro-time-error" errors={errorsFor('retroPoint.time')} />
+              </div>
+            </>
+          )}
+          <RetroPointPreview draft={draft} loaded={loaded} recent={recent} />
+        </fieldset>
         {/* Errors on fields outside the Definitions group (for example a status in two sets). */}
         <FieldErrors
           id="def-other-errors"
@@ -645,6 +745,81 @@ function DefinitionsFormBody({ scopeId }: DefinitionsFormProps) {
         </div>
       </form>
     </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Retro point preview
+// ---------------------------------------------------------------------------
+const PREVIEW_LIMIT = 6;
+/** Read-only: the computed retro point for the board's latest saved Snapshots. */
+function RetroPointPreview({
+  draft,
+  loaded,
+  recent,
+}: {
+  draft: Draft;
+  loaded: DefinitionsResponse;
+  recent: SnapshotListDTO['snapshots'];
+}) {
+  const heading = <h3 className="diag-subheading">Retro point for recent Sprints</h3>;
+  const time = draft.retroTime.trim();
+  const day = draft.retroDay.trim();
+  if (draft.retroAnchor === '') {
+    return (
+      <div>
+        {heading}
+        <p className="diag-section__body">Not set. Sprints are measured at completion (closed) or now (active).</p>
+      </div>
+    );
+  }
+  if (day === '' || time === '' || !loaded.timezone || !loaded.workingWeekdays) {
+    return (
+      <div>
+        {heading}
+        <p className="diag-section__body">Enter the working day and time to see the preview.</p>
+      </div>
+    );
+  }
+  const rule = { anchor: draft.retroAnchor, workingDay: Number(day), time };
+  const calendar = {
+    tz: loaded.timezone,
+    workingWeekdays: loaded.workingWeekdays,
+    holidays: loaded.holidays ?? [],
+  };
+  const sprints = recent.slice(-PREVIEW_LIMIT);
+  if (sprints.length === 0) {
+    return (
+      <div>
+        {heading}
+        <p className="diag-section__body">No saved Snapshots yet, so there are no Sprints to preview.</p>
+      </div>
+    );
+  }
+  return (
+    <div>
+      {heading}
+      <ul className="diag-list diag-list--plain">
+        {sprints.map((s) => {
+          const endMs = s.iterationEnd ? Date.parse(s.iterationEnd) : Number.NaN;
+          const startMs = s.iterationStart ? Date.parse(s.iterationStart) : Number.NaN;
+          const result = computeRetroPoint({
+            rule,
+            plannedEndMs: endMs,
+            sprintStartMs: Number.isNaN(startMs) ? null : startMs,
+            calendar,
+          });
+          return (
+            <li key={s.id}>
+              {s.iterationName}:{' '}
+              {result.ok
+                ? `${formatInstantInZone(result.asOfMs, calendar.tz)} (${calendar.tz})`
+                : `${RETRO_POINT_FAILURE_TEXT[result.reason]}; measured at the default moment`}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

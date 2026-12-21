@@ -599,6 +599,11 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
                 }.`}
           </p>
         )}
+        {estimate?.retroPoint && (
+          <p className="diag-section__body">
+            This board has a retro point, so the backfill measures each Sprint at its retro point.
+          </p>
+        )}
         {backfillError && (
           <p role="alert" className="diag-alert diag-alert--error">
             {backfillError}

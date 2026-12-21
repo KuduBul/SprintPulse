@@ -360,6 +360,9 @@ export function BackfillProgress({ backfillId, experimentId = null }: BackfillPr
           )}
         </div>
 
+        {run.entries.some((e) => e.retroPoint !== undefined) && (
+          <p className="diag-section__body">This backfill measures each Sprint at its retro point.</p>
+        )}
         <dl className="diag-job-stats">
           <div className="diag-job-stats__row">
             <dt className="diag-job-stats__key">State</dt>
@@ -456,6 +459,13 @@ export function BackfillProgress({ backfillId, experimentId = null }: BackfillPr
                       <Link href={`/admin/diagnostics/snapshots/${entry.snapshotId}`}>
                         View snapshot
                       </Link>
+                    )}
+                    {entry.retroPoint && (
+                      <span>
+                        {entry.retroPoint.used
+                          ? 'Measured at the retro point. '
+                          : `Retro point not used (${entry.retroPoint.fallbackReason ?? 'fallback'}); measured at the default moment. `}
+                      </span>
                     )}
                     {entry.reasonCode && (
                       <span>

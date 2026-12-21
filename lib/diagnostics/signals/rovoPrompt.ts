@@ -80,12 +80,18 @@ export type RovoPromptVariant = 'mid-sprint' | 'retrospective';
  * placeholder or a `$` is inserted literally.
  */
 export function buildRovoPrompt(
-  values: { sprintName: string; teamName: string },
+  values: { sprintName: string; teamName: string; asOf?: string },
   variant: RovoPromptVariant = 'retrospective',
 ): string {
   const template = variant === 'mid-sprint' ? ROVO_MID_SPRINT_PROMPT_TEMPLATE : ROVO_PROMPT_TEMPLATE;
-  return template.replace(
+  const filled = template.replace(
     /\{(sprintName|teamName)\}/g,
     (_match, key: 'sprintName' | 'teamName') => values[key],
   );
+  if (!values.asOf) return filled;
+  // The as-of line closes the "Sources and scope" list, before the analysis rules.
+  const line = `- Use the state of the tickets as at ${values.asOf} (business time) and ignore later changes.`;
+  const marker = '\nAnalysis instructions';
+  const at = filled.indexOf(marker);
+  return at === -1 ? `${filled}\n${line}` : `${filled.slice(0, at)}\n${line}${filled.slice(at)}`;
 }

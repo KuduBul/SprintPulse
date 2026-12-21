@@ -49,7 +49,7 @@ export const POST = withDiagnosticsFlag(
     if (!parsed.success) return validationError(formatZodError(parsed.error));
 
     const scopeId = parsedParams.data.id;
-    const { iterationId, asOf, repull } = parsed.data;
+    const { iterationId, asOf, repull, asOfMode } = parsed.data;
 
     try {
       // Resolve the single Iteration from Discovery (tenant/ownership checked
@@ -63,6 +63,7 @@ export const POST = withDiagnosticsFlag(
         iteration,
         ...(asOf !== undefined ? { asOf } : {}),
         ...(repull !== undefined ? { repull } : {}),
+        ...(asOfMode !== undefined ? { asOfMode } : {}),
       });
 
       // A newly enqueued job is a 202 (accepted, work ongoing); an already

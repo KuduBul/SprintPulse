@@ -108,6 +108,12 @@ const typeNameList = z.array(matchValue).max(20);
 const matchList = z.array(matchValue).max(20);
 const ratio = z.number().min(0).max(1);
 
+/** Retro point rule (flow-experiment-support R23.1). `time` is 24-hour HH:MM in the business timezone. */
+export const retroPointSchema = z.strictObject({
+  anchor: z.enum(['before_sprint_end', 'after_sprint_end']),
+  workingDay: z.int().min(0).max(9),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: 'Time must be HH:MM (24-hour)' }),
+});
 const blockerCategorySchema = z.strictObject({
   source: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('field'), fieldName: z.string().min(1).max(100) }),
@@ -191,6 +197,7 @@ const teamConfigurationObject = z.object({
   coverageTargets: z
     .strictObject({ blockerCategory: ratio.optional(), classification: ratio.optional() })
     .optional(),
+  retroPoint: retroPointSchema.optional(),
 });
 
 type TeamConfigurationShape = z.output<typeof teamConfigurationObject>;
@@ -424,6 +431,9 @@ function optionalExperimentFields(input: TeamConfigurationInput): Partial<TeamCo
   if (input.blockerCategory !== undefined) out.blockerCategory = input.blockerCategory;
   if (input.demandClassification !== undefined) out.demandClassification = input.demandClassification;
   if (input.readiness !== undefined) out.readiness = input.readiness;
+  // Never defaulted: absent means "measure at completion / now", and adding it
+  // would change every existing Definition_Hash.
+  if (input.retroPoint !== undefined) out.retroPoint = input.retroPoint;
   return out;
 }
 
@@ -525,6 +535,7 @@ export const definitionsFieldsSchema = teamConfigurationObject
     readiness: true,
     qaRunway: true,
     coverageTargets: true,
+    retroPoint: true,
   })
   .strict();
 
@@ -538,6 +549,8 @@ export const refreshSchema = z.object({
   iterationId: sourceId,
   asOf: z.iso.datetime({ offset: true }).optional(),
   repull: z.boolean().optional(),
+  /** Measure at the board's retro point when it has one (R23). */
+  asOfMode: z.literal('retro_point').optional(),
 });
 
 /** GET /api/diagnostics/snapshots/[snapshotId]/items/[sourceId] query. */

@@ -7,6 +7,7 @@ import {
   saveDefinitionsSchema,
   teamConfigurationSchema,
 } from '@/lib/validators/diagnostics';
+import type { IsoWeekday } from '@/lib/diagnostics/core/types';
 import { stageForStatus } from '@/lib/diagnostics/core/asOfReconstructor';
 import {
   extractDefinitions,
@@ -31,6 +32,9 @@ interface DefinitionsDTO {
   statuses: DefinitionStatus[];
   /** Business timezone, so the screen can state dates the way the engine reads them. */
   timezone: string;
+  /** Working weekdays (ISO, Mon = 1) and holidays, so the screen can preview the retro point. */
+  workingWeekdays: IsoWeekday[];
+  holidays: string[];
 }
 
 /**
@@ -84,6 +88,8 @@ function toDto(
     definitions: extractDefinitions(config),
     statuses,
     timezone: config.timezone,
+    workingWeekdays: [...config.workingWeekdays],
+    holidays: [...config.holidays],
   };
 }
 

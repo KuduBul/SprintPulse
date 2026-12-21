@@ -101,3 +101,130 @@ describe('DefinitionsForm', () => {
     expect(screen.getByRole('link', { name: 'Go to mapping' })).toBeInTheDocument();
   });
 });
+
+describe('DefinitionsForm retro point', () => {
+  const calendar = { timezone: 'Africa/Johannesburg', workingWeekdays: [1, 2, 3, 4, 5], holidays: [] as string[] };
+  const snapshotList = {
+    snapshots: [
+      {
+        id: 'snap-1',
+        iterationId: '9001',
+        iterationName: 'Synthetic Sprint One',
+        iterationStart: '2026-11-23T06:00:00.000Z',
+        iterationEnd: '2026-12-04T15:00:00.000Z',
+        revision: 1,
+        asOf: '2026-12-04T09:00:00.000Z',
+        asOfMode: 'completion',
+        timezone: 'Africa/Johannesburg',
+        qualityState: 'complete',
+        continuityFlags: [],
+        publishedAt: null,
+        gapBefore: null,
+      },
+    ],
+    gapsAvailable: true,
+  };
+  function serve(definitions: Record<string, unknown> = {}) {
+    api.get.mockImplementation(async (url: string) =>
+      url.endsWith('/snapshots')
+        ? { status: 200, data: snapshotList }
+        : { status: 200, data: { ...loaded, ...calendar, definitions } },
+    );
+  }
+
+  it('starts as Not set, with no day or time fields, and sends no retro point', async () => {
+    serve();
+    api.request.mockResolvedValue({ status: 200, data: { ...loaded, version: 4 } });
+    render(<DefinitionsForm scopeId="scope-1" />);
+    const select = (await screen.findByLabelText('Counted from')) as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(screen.getByRole('option', { name: 'Not set' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Working day')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save definitions' }));
+    await waitFor(() => expect(api.request).toHaveBeenCalled());
+    expect(JSON.parse(api.request.mock.calls[0]?.[1].body).definitions).not.toHaveProperty('retroPoint');
+  });
+
+  it('sets a rule, explains the day in plain words and saves it', async () => {
+    serve();
+    api.request.mockResolvedValue({ status: 200, data: { ...loaded, version: 4 } });
+    render(<DefinitionsForm scopeId="scope-1" />);
+    fireEvent.change(await screen.findByLabelText('Counted from'), { target: { value: 'before_sprint_end' } });
+    expect(screen.getByText(/0 = the last working day/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Working day'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '11:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save definitions' }));
+    await waitFor(() => expect(api.request).toHaveBeenCalled());
+    expect(JSON.parse(api.request.mock.calls[0]?.[1].body).definitions.retroPoint).toEqual({
+      anchor: 'before_sprint_end',
+      workingDay: 1,
+      time: '11:00',
+    });
+  });
+
+  it('uses the next-Sprint wording for the forward anchor', async () => {
+    serve();
+    render(<DefinitionsForm scopeId="scope-1" />);
+    fireEvent.change(await screen.findByLabelText('Counted from'), { target: { value: 'after_sprint_end' } });
+    expect(
+      screen.getByText(/0 = the first working day after the Sprint end, i.e. the first day of the next Sprint/),
+    ).toBeInTheDocument();
+  });
+
+  it('clears a saved rule by choosing Not set', async () => {
+    serve({ retroPoint: { anchor: 'after_sprint_end', workingDay: 0, time: '09:15' } });
+    api.request.mockResolvedValue({ status: 200, data: { ...loaded, version: 4 } });
+    render(<DefinitionsForm scopeId="scope-1" />);
+    const select = (await screen.findByLabelText('Counted from')) as HTMLSelectElement;
+    expect(select.value).toBe('after_sprint_end');
+    expect((screen.getByLabelText('Working day') as HTMLInputElement).value).toBe('0');
+    fireEvent.change(select, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save definitions' }));
+    await waitFor(() => expect(api.request).toHaveBeenCalled());
+    expect(JSON.parse(api.request.mock.calls[0]?.[1].body).definitions).not.toHaveProperty('retroPoint');
+  });
+
+  it('shows field-level errors next to the day and the time', async () => {
+    serve({ retroPoint: { anchor: 'before_sprint_end', workingDay: 1, time: '11:00' } });
+    api.request.mockResolvedValue({
+      status: 400,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid input',
+        details: [
+          { path: ['retroPoint', 'workingDay'], message: 'Working day must be 0 to 9' },
+          { path: ['retroPoint', 'time'], message: 'Time must be HH:MM (24-hour)' },
+        ],
+      },
+    });
+    render(<DefinitionsForm scopeId="scope-1" />);
+    fireEvent.change(await screen.findByLabelText('Working day'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save definitions' }));
+    await waitFor(() => expect(screen.getByLabelText('Working day')).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByLabelText('Time')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Working day must be 0 to 9')).toBeInTheDocument();
+    expect(screen.getByText('Time must be HH:MM (24-hour)')).toBeInTheDocument();
+  });
+
+  it('previews the retro point for recent Sprints from stored dates, in the business timezone', async () => {
+    serve({ retroPoint: { anchor: 'before_sprint_end', workingDay: 1, time: '11:00' } });
+    render(<DefinitionsForm scopeId="scope-1" />);
+    expect(await screen.findByText('Retro point for recent Sprints')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Synthetic Sprint One: Thu 3 Dec 2026 11:00 (Africa/Johannesburg)'),
+    ).toBeInTheDocument();
+  });
+
+  it('previews the fallback reason when the retro point is before the Sprint start', async () => {
+    serve({ retroPoint: { anchor: 'before_sprint_end', workingDay: 9, time: '11:00' } });
+    api.get.mockImplementation(async (url: string) =>
+      url.endsWith('/snapshots')
+        ? { status: 200, data: { ...snapshotList, snapshots: [{ ...snapshotList.snapshots[0], iterationStart: '2026-12-02T06:00:00.000Z' }] } }
+        : { status: 200, data: { ...loaded, ...calendar, definitions: { retroPoint: { anchor: 'before_sprint_end', workingDay: 9, time: '11:00' } } } },
+    );
+    render(<DefinitionsForm scopeId="scope-1" />);
+    expect(
+      await screen.findByText(/Synthetic Sprint One: The retro point is before the Sprint started/),
+    ).toBeInTheDocument();
+  });
+});

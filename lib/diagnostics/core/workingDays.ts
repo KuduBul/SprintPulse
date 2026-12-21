@@ -95,6 +95,12 @@ export function nextDateKey(key: string): string {
   return toKey(y + 1, 1, 1);
 }
 
+export function previousDateKey(key: string): string {
+  const [y, m, d] = parseKey(key);
+  if (d > 1) return toKey(y, m, d - 1);
+  if (m > 1) return toKey(y, m - 1, daysInMonth(y, m - 1));
+  return toKey(y - 1, 12, 31);
+}
 /** ISO weekday (Mon = 1 … Sun = 7) of a date key. 1970-01-01 was a Thursday. */
 export function isoWeekday(key: string): IsoWeekday {
   const [y, m, d] = parseKey(key);
@@ -174,4 +180,46 @@ export function workingDays(aMs: number, bMs: number, cal: WorkingCalendar): Tri
   return known(
     sum(fr.value.filter((f) => weekdays.has(isoWeekday(f.date)) && !holidays.has(f.date)).map((f) => f.fraction)),
   );
+}
+
+/** Longest run of non-working days searched before giving up (a year plus slack). */
+const MAX_DAY_SEARCH = 800;
+/**
+ * The working day `back` working days before the last working day on or before
+ * `dateKey` (`back` = 0 gives that last working day itself). `null` when the
+ * calendar has no working day within the search window.
+ */
+export function workingDayOnOrBefore(dateKey: string, back: number, cal: WorkingCalendar): string | null {
+  let remaining = back;
+  let day = dateKey;
+  for (let i = 0; i < MAX_DAY_SEARCH + back * 8; i += 1) {
+    if (isWorkingDay(day, cal)) {
+      if (remaining === 0) return day;
+      remaining -= 1;
+    }
+    day = previousDateKey(day);
+  }
+  return null;
+}
+/**
+ * The working day `forward` working days after the first working day strictly
+ * after `dateKey` (`forward` = 0 gives that first working day). `null` when the
+ * calendar has no working day within the search window.
+ */
+export function workingDayAfter(dateKey: string, forward: number, cal: WorkingCalendar): string | null {
+  let remaining = forward;
+  let day = nextDateKey(dateKey);
+  for (let i = 0; i < MAX_DAY_SEARCH + forward * 8; i += 1) {
+    if (isWorkingDay(day, cal)) {
+      if (remaining === 0) return day;
+      remaining -= 1;
+    }
+    day = nextDateKey(day);
+  }
+  return null;
+}
+/** Local wall-clock `HH:MM` on a date key as a UTC instant; a skipped time resolves forward. */
+export function localTimeOnDate(dateKey: string, hour: number, minute: number, tz: string): number {
+  const [y, m, d] = parseKey(dateKey);
+  return new TZDate(y, m - 1, d, hour, minute, 0, 0, tz).getTime();
 }

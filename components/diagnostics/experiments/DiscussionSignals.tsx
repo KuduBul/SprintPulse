@@ -48,6 +48,7 @@ import {
 } from '@/lib/diagnostics/signals/parseSignalsCsv';
 import { buildRovoPrompt, type RovoPromptVariant } from '@/lib/diagnostics/signals/rovoPrompt';
 import { buildEmail, buildEmailSubject } from '@/lib/diagnostics/signals/emailBody';
+import { formatInstantInZone } from '@/lib/diagnostics/retroPointFormat';
 import { describeApiError, formatUtcDate } from './format';
 import { StartRetroFromSignals } from './StartRetroFromSignals';
 
@@ -82,6 +83,8 @@ interface SnapshotSummary {
   jiraOrigin: string | null;
   /** Measure id → known numeric value, or null when unknown. Absent = not computed. */
   measures: ReadonlyMap<string, number | null>;
+  /** When and how the Snapshot was measured (from the Snapshot list). */
+  measuredAt: { asOf: string; asOfMode: string; timezone: string | null } | null;
 }
 
 type SnapshotState =
@@ -90,7 +93,7 @@ type SnapshotState =
   | { status: 'error'; message: string }
   | { status: 'ready'; summary: SnapshotSummary };
 
-function summarise(payload: SnapshotPayload): SnapshotSummary {
+function summarise(payload: SnapshotPayload, measuredAt: SnapshotSummary['measuredAt']): SnapshotSummary {
   const tickets = new Map<string, TicketRef>();
   let jiraOrigin: string | null = null;
   for (const wi of payload.workItems ?? []) {
@@ -112,7 +115,7 @@ function summarise(payload: SnapshotPayload): SnapshotSummary {
     const value = row.data?.value;
     measures.set(id, value?.known === true && typeof value.value === 'number' ? value.value : null);
   }
-  return { id: payload.id, tickets, jiraOrigin, measures };
+  return { id: payload.id, tickets, jiraOrigin, measures, measuredAt };
 }
 
 const SUMMARY_MEASURES: ReadonlyArray<{ id: string; label: string }> = [
@@ -434,7 +437,10 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
         return;
       }
       const matches = list.data.snapshots.filter((s) => s.iterationId === selectedId);
-      const latest = matches.reduce<(typeof matches)[number] | null>(
+      // A retro-point Snapshot is preferred; otherwise the latest revision.
+      const retro = matches.filter((s) => s.asOfMode === 'retro_point');
+      const candidates = retro.length > 0 ? retro : matches;
+      const latest = candidates.reduce<(typeof matches)[number] | null>(
         (best, s) => (best === null || (s.revision ?? -1) > (best.revision ?? -1) ? s : best),
         null,
       );
@@ -448,7 +454,14 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
         setSnapshot({ status: 'error', message: describeApiError(detail.error, 'The snapshot could not be loaded.') });
         return;
       }
-      setSnapshot({ status: 'ready', summary: summarise(detail.data) });
+      setSnapshot({
+        status: 'ready',
+        summary: summarise(detail.data, {
+          asOf: latest.asOf,
+          asOfMode: latest.asOfMode,
+          timezone: latest.timezone,
+        }),
+      });
     })();
   }, [get, scopeId, selectedId]);
 
@@ -507,16 +520,23 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
   const iterationState = iterations.find((it) => it.id === selectedId)?.state;
   const promptVariant: RovoPromptVariant =
     pickedVariant ?? (iterationState === 'active' ? 'mid-sprint' : 'retrospective');
+  const measuredAt = snapshot.status === 'ready' ? snapshot.summary.measuredAt : null;
+  const measuredText = measuredAt && Number.isFinite(Date.parse(measuredAt.asOf))
+    ? measuredAt.timezone
+      ? `${formatInstantInZone(Date.parse(measuredAt.asOf), measuredAt.timezone)} (${measuredAt.timezone})`
+      : measuredAt.asOf
+    : null;
   const promptText = useMemo(
     () =>
       buildRovoPrompt(
         {
           sprintName: selected?.name ?? '[Sprint name]',
           teamName: board.boardName ?? '[team name]',
+          ...(measuredText !== null ? { asOf: measuredText } : {}),
         },
         promptVariant,
       ),
-    [selected, board.boardName, promptVariant],
+    [selected, board.boardName, promptVariant, measuredText],
   );
 
   async function copyPrompt() {
@@ -757,6 +777,7 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
         )}
         {summary && (
           <>
+            {measuredText !== null && <p className="diag-section__body">Measured {measuredText}</p>}
             <dl className="diag-kv">
               {SUMMARY_MEASURES.map((m) => {
                 const value = summary.measures.get(m.id);

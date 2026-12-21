@@ -450,6 +450,37 @@ The announcement uses the existing polite live region. The HTML is never rendere
 
 **Data flow:** file → parsed rows in React state → `buildEmail` (browser) → `navigator.clipboard` → the user's mail client. No request, storage or log is involved; the sentinel tests cover the new actions.
 
+## Retro-point measurement (R23)
+
+Teams hold the retro before the Sprint is closed in the source system, so a retrospective always runs on an open Sprint. Measuring closed Sprints at completion and the open one now mixes moments. Each board therefore states a retro point, and every Sprint, closed or active, is measured at its own.
+
+**Rule:** `retroPoint?: { anchor: 'before_sprint_end' | 'after_sprint_end'; workingDay: 0..9; time: 'HH:MM' }` in the Team_Configuration, in the business timezone, with the configuration's working weekdays and holidays.
+- `before_sprint_end`: day 0 is the last working day on or before the planned end day; day n is n working days earlier.
+- `after_sprint_end`: day 0 is the first working day strictly after the planned end day; day n is n working days later.
+
+**Examples (synthetic Sprint ending Friday 18 January 2030, Africa/Johannesburg):**
+
+| Team moment | Rule | Result |
+|-------------|------|--------|
+| 11:00 on the second-last working day | `{ before_sprint_end, 1, '11:00' }` | Thu 17 Jan 2030 11:00 |
+| 11:30 on the last working day | `{ before_sprint_end, 0, '11:30' }` | Fri 18 Jan 2030 11:30 |
+| 09:15 on the first working day of the next Sprint | `{ after_sprint_end, 0, '09:15' }` | Mon 21 Jan 2030 09:15 |
+
+**Pure function:** `core/retroPoint.ts` `computeRetroPoint({ rule, plannedEndMs, sprintStartMs, calendar })` returns `{ ok: true, asOfMs }` or `{ ok: false, reason }`. It reuses `workingCalendarFrom` and the date-key helpers of `workingDays.ts` (`workingDayOnOrBefore`, `workingDayAfter`, `localTimeOnDate`). Display formatting (`formatInstantInZone`) lives outside `core/`.
+
+**Data flow:**
+1. A refresh or backfill step passes `asOfMode: 'retro_point'` to `snapshotService.requestRefresh`. `asOfMode` is a plain text column, so no schema change is needed.
+2. The service reads the current configuration. With a rule it computes the instant. When the instant is at or before the receipt time and not before the Iteration start it becomes the explicit As_Of and the stored mode is `retro_point`. Otherwise the existing default applies and `retroPointFallback { code, message }` is returned (`RETRO_POINT_NOT_REACHED`, `RETRO_POINT_BEFORE_ITERATION_START`, `RETRO_POINT_NOT_COMPUTABLE`).
+3. The idempotency hash already holds the As_Of and the Definition_Hash, so a Retro_Point request has its own identity: a new revision, never an edit of a published Snapshot.
+4. The Backfill_Service asks for `retro_point` for every Iteration when the rule exists and stores `retroPoint: { used, fallbackReason? }` on each entry.
+5. The Comparison_Service adds `retro_point` to the default modes, prefers the latest such Snapshot per Iteration, treats it as not in progress, and flags other modes as `notAtRetroPoint` (shown, excluded from summaries, phrase "Not measured at the retro point"). Each column shows "Measured <date time> (<timezone>)".
+6. The Discussion signals page prefers the `retro_point` Snapshot and passes the measured time to the prompt builders.
+7. The Definitions screen previews the Retro_Point for recent Sprints from stored Snapshot data, in the browser.
+
+The Definition_Hash includes `retroPoint` only when present, so existing hashes and golden fixtures do not change. The comparison names "Retro point" as a differing group.
+
+**Owner decision:** baseline figures measured at the retro point are lower than close-of-Sprint figures. That is intended: every Sprint is measured at the same relative moment as the experiment Sprint.
+
 ## Correctness Properties
 
 - **FX-P1 Population partition**: size plus excluded-by-type plus excluded-as-clones equals the member count.
@@ -511,5 +542,7 @@ Every user-facing fixed string in the experiment screens comes from one constant
 | Backlog set help | "Tick every status that means work has not started. The clock for age and cycle time starts when an item leaves these statuses." |
 | `blockingRecordedSince` offer | "Iterations starting on or after this date will show blocking as recorded, including real zeros. Earlier Iterations keep showing 'Blocking not recorded'. You can change this date later in Definitions." |
 | Unknown values | "Unknown — <reason>" (existing component) |
+| Snapshot not measured at the retro point (board has a retro rule) | "Not measured at the retro point" |
+| Retro point still in the future when a Snapshot is requested | "Retro point not reached yet; measured now" |
 
 Prohibited-term additions (case-insensitive whole words, appended to the base list): improved, worsened, better, worse, significant, success, failure, winner, loser. The base list already prohibits words such as problem, issue, bad, poor, blame and fault.

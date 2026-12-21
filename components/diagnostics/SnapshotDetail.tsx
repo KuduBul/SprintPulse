@@ -1032,6 +1032,11 @@ export function SnapshotDetail({ snapshotId }: SnapshotDetailProps) {
           <h2 id="diag-snap-heading" className="diag-section__heading">
             Snapshot detail
           </h2>
+          {snapshot.asOfMode === 'retro_point' && (
+            <span className="diag-badge" aria-label="Measured at the retro point">
+              Retro point
+            </span>
+          )}
           {asOfNow && (
             <span className="diag-badge diag-asofnow" aria-label="As of now">
               as_of_now

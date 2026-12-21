@@ -815,3 +815,28 @@ describe('route page', () => {
     expect(await screen.findByLabelText('Sprint')).toBeInTheDocument();
   });
 });
+
+describe('retro point Snapshot (R23)', () => {
+  it('prefers the retro-point Snapshot, shows when it was measured and adds the as-of line to the prompt', async () => {
+    const list = {
+      gapsAvailable: true,
+      snapshots: [
+        { id: 'snap-2b', iterationId: 'it-2', iterationName: 'Sprint B', revision: 2, asOf: '2030-01-20T10:00:00.000Z', asOfMode: 'completion', timezone: 'Africa/Johannesburg' },
+        { id: 'snap-2r', iterationId: 'it-2', iterationName: 'Sprint B', revision: 1, asOf: '2030-01-17T09:00:00.000Z', asOfMode: 'retro_point', timezone: 'Africa/Johannesburg' },
+      ],
+    };
+    installApi({
+      '/api/diagnostics/connection-scopes/scope-1/snapshots': { status: 200, data: list },
+      '/api/diagnostics/snapshots/snap-2r': { status: 200, data: { ...SNAPSHOT, id: 'snap-2r' } },
+    });
+    render(<DiscussionSignals experimentId="exp-1" />);
+    fireEvent.change(await screen.findByLabelText('Sprint'), { target: { value: 'it-2' } });
+    expect(await screen.findByText('Measured Thu 17 Jan 2030 11:00 (Africa/Johannesburg)')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the snapshot' })).toHaveAttribute('href', '/admin/diagnostics/snapshots/snap-2r');
+    await waitFor(() =>
+      expect(screen.getByLabelText('Rovo prompt text')).toHaveTextContent(
+        'Use the state of the tickets as at Thu 17 Jan 2030 11:00 (Africa/Johannesburg) (business time) and ignore later changes.',
+      ),
+    );
+  });
+});

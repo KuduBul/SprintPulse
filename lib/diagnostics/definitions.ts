@@ -27,6 +27,7 @@ export const DEFINITION_KEYS = [
   'readiness',
   'qaRunway',
   'coverageTargets',
+  'retroPoint',
 ] as const;
 
 export type DefinitionKey = (typeof DEFINITION_KEYS)[number];
