@@ -141,10 +141,17 @@ export function unionPages<T>(
 // Deterministic changelog batching (R10.2)
 // ---------------------------------------------------------------------------
 
-/** Inclusive bounds on a changelog batch size (R10.2). */
-export const MIN_BATCH_SIZE = 250;
+/**
+ * Inclusive bounds on a changelog batch size (R10.2).
+ *
+ * The default is deliberately small: one bulk changelog request for a busy
+ * board's 500 tickets can take Jira longer than the 60 s serverless function
+ * limit, and a request that never fits is retried with the same batch forever.
+ * 50 keeps each request well inside the limit; replay determinism is unchanged.
+ */
+export const MIN_BATCH_SIZE = 25;
 export const MAX_BATCH_SIZE = 500;
-export const DEFAULT_BATCH_SIZE = MAX_BATCH_SIZE;
+export const DEFAULT_BATCH_SIZE = 50;
 
 /**
  * Split Work_Item source IDs into deterministic changelog batches (R10.2).
@@ -153,13 +160,13 @@ export const DEFAULT_BATCH_SIZE = MAX_BATCH_SIZE;
  * in any order always yields the same batches — a replay rebuilds identical
  * `hist:bulk:{batchNo}` sequences (design "Page plan and ledger", R11.10).
  *
- * Batch size is clamped to `[MIN_BATCH_SIZE, MAX_BATCH_SIZE]` (default 500).
+ * Batch size is clamped to `[MIN_BATCH_SIZE, MAX_BATCH_SIZE]` (default 50).
  * Each batch except possibly the last holds exactly `size` IDs; the final
- * batch holds the remainder, so 1–500 IDs produce a single batch (R10.2). An
+ * batch holds the remainder, so 1–50 IDs produce a single batch by default (R10.2). An
  * empty ID set yields no batches.
  *
  * @param ids - Work_Item source IDs (any order, duplicates tolerated).
- * @param size - Desired batch size; clamped to [250, 500]. Defaults to 500.
+ * @param size - Desired batch size; clamped to [25, 500]. Defaults to 50.
  * @returns Batches of sorted IDs, in order; every batch has 1..size IDs.
  */
 export function batchChangelogIds(
@@ -178,7 +185,7 @@ export function batchChangelogIds(
   return batches;
 }
 
-/** Clamp a requested batch size into the configured [250, 500] window (R10.2). */
+/** Clamp a requested batch size into the configured [25, 500] window (R10.2). */
 export function clampBatchSize(size: number): number {
   if (!Number.isFinite(size)) return DEFAULT_BATCH_SIZE;
   const floored = Math.floor(size);

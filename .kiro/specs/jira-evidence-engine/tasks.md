@@ -311,7 +311,7 @@ Build order follows the design's "Phased build order". Milestone 1 is the API-to
     - **Property 29: Backoff bounds**
     - **Validates: Requirements 12.3**
   - [x] 9.4 Implement `core/pagination.ts`, changelog batching and history classification
-    - Cursor/offset page union with cursor-loop detection; deterministic batches of 250–500 sorted IDs; Full_History / partial classification from ledger states including the "failed pages after complete pages" rule
+    - Cursor/offset page union with cursor-loop detection; deterministic batches of 25–500 sorted IDs (default 50); Full_History / partial classification from ledger states including the "failed pages after complete pages" rule
     - _Requirements: 7.1, 7.3, 10.1, 10.2, 10.3, 10.7, 10.8, 10.9, 10.11_
   - [ ]* 9.5 Write property test for pagination union
     - **Property 15: Pagination returns the union exactly once**

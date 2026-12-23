@@ -110,6 +110,27 @@ import {
 } from '@/lib/diagnostics/connectors/jira/requestOptions';
 import { batchChangelogIds } from '@/lib/diagnostics/core/pagination';
 
+/** Wait before re-trying a page whose request timed out or failed at the network level. */
+const TRANSIENT_RETRY_DELAY_MS = 5_000;
+
+/**
+ * True for a request that timed out (the HTTP client's AbortController fires an
+ * `AbortError` / `TimeoutError`) or failed at the network level (`fetch` throws a
+ * `TypeError`, often "fetch failed", with a socket/DNS `cause`). Such a failure
+ * says nothing about the data, so the page is retried rather than the step
+ * failing. Programming errors (validation, allow-list guard) are not transient.
+ */
+export function isTransientRequestError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === 'AbortError' || error.name === 'TimeoutError') return true;
+  if (error.name === 'TypeError' && /fetch failed|network|socket|ECONNRESET|ETIMEDOUT|terminated/i.test(error.message)) {
+    return true;
+  }
+  const cause = (error as { cause?: { code?: unknown } }).cause;
+  const code = typeof cause?.code === 'string' ? cause.code : '';
+  return /^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|UND_ERR_[A-Z_]+)$/.test(code);
+}
+
 // ---------------------------------------------------------------------------
 // Constants: phase order and ledger sequence keys
 // ---------------------------------------------------------------------------
@@ -497,7 +518,17 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
       return { kind: 'park', resumeAt: acquired.resumeAt, reason: acquired.reason };
     }
 
-    const page = await fetch();
+    let page: Page<T>;
+    try {
+      page = await fetch();
+    } catch (error) {
+      // A request that timed out (the HTTP client aborts after its timeout) or
+      // failed at the network level is TRANSIENT: back off and retry the same
+      // page, exactly like a 503 without Retry-After, instead of failing the
+      // whole step. Anything else is a real defect and still propagates.
+      if (!isTransientRequestError(error)) throw error;
+      return { kind: 'retry', delayMs: TRANSIENT_RETRY_DELAY_MS };
+    }
 
     const decision: RetryDecision = await limiter.recordResponse(
       { tenantKey: ctx.tenantKey, siteId: ctx.siteId, connectionId: ctx.connectionId },

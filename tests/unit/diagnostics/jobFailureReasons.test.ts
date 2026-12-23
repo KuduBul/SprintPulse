@@ -108,3 +108,59 @@ describe('runner records the reason', () => {
     },
   );
 });
+
+describe('step budget: never start a piece of work that would not fit', () => {
+  const counter = { liveCounts: vi.fn(async () => ({ total: 0, byEndpoint: {} })), finalizeToJob: vi.fn(async () => undefined) };
+
+  function installRawHandler() {
+    fakeDb.rawHandler = (sql) => {
+      if (sql.includes("'JOB_TIMEOUT'")) return [];
+      if (sql.includes('RETURNING j.*')) return [{ ...job, phase: 'SEARCH' }];
+      if (sql.includes('"leaseOwner" = NULL')) return [{ ...job, phase: 'SEARCH' }];
+      return [];
+    };
+  }
+
+  /** A fake clock; each piece of work advances it by `pieceMs`. */
+  function runnerWith(pieceMs: number) {
+    let now = 0;
+    const runPhaseStep = vi.fn(async () => {
+      now += pieceMs;
+      return { kind: 'continue', progressed: true } as PhaseStepOutcome;
+    });
+    const runner = createExtractionJobRunner({
+      requestCounter: counter as never,
+      isApiTokenModeEnabled: () => true,
+      now: () => now,
+      runPhaseStep,
+    });
+    return { runner, runPhaseStep, elapsed: () => now };
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('DIAGNOSTICS_STEP_BUDGET_SECONDS', '30');
+    vi.stubEnv('DIAGNOSTICS_LEASE_SECONDS', '75');
+    installRawHandler();
+  });
+
+  it('stops before a piece that would overrun the budget (12 s pieces: 2 run, not 3)', async () => {
+    const { runner, runPhaseStep, elapsed } = runnerWith(12_000);
+    await runner.step(TENANT, JOB_ID);
+    // After 2 pieces 24 s have passed; a third 12 s piece would end at 36 s > 30 s.
+    expect(runPhaseStep).toHaveBeenCalledTimes(2);
+    expect(elapsed()).toBeLessThanOrEqual(30_000);
+  });
+
+  it('still runs many short pieces within the budget', async () => {
+    const { runner, runPhaseStep, elapsed } = runnerWith(1_000);
+    await runner.step(TENANT, JOB_ID);
+    expect(runPhaseStep).toHaveBeenCalledTimes(29);
+    expect(elapsed()).toBeLessThanOrEqual(30_000);
+  });
+
+  it('always runs at least one piece, even if that piece alone is long', async () => {
+    const { runner, runPhaseStep } = runnerWith(40_000);
+    await runner.step(TENANT, JOB_ID);
+    expect(runPhaseStep).toHaveBeenCalledTimes(1);
+  });
+});

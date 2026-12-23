@@ -25,6 +25,12 @@ const RATE_HEADER_NAMES = [
 
 /** 10 s timeout for the `myself` health check (R5.2 derivation needs a bounded probe). */
 const MYSELF_TIMEOUT_MS = 10_000;
+/**
+ * Default timeout for every other request. A single Jira call must never be able
+ * to run the whole serverless function past its 60 s limit: a slow call is cut
+ * off and fails like any network error, so the ledger retries it cleanly.
+ */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 25_000;
 
 /** Credentials for API-token (Basic auth) mode. Values are never logged. */
 export interface ApiTokenCredentials {
@@ -45,7 +51,7 @@ export interface JiraRequest {
   body?: unknown;
   /** Extra non-auth headers (e.g. Accept). Auth headers are set internally. */
   headers?: Record<string, string>;
-  /** Override the per-request timeout (ms). Defaults to no timeout, except `myself`. */
+  /** Override the per-request timeout (ms). Defaults to 25 s, or 10 s for `myself`. */
   timeoutMs?: number;
 }
 
@@ -179,7 +185,7 @@ export function createJiraHttpClient(options: JiraHttpClientOptions): JiraHttpCl
     };
     if (def.method === 'POST') headers['Content-Type'] = 'application/json';
 
-    const timeoutMs = req.timeoutMs ?? (req.endpoint === 'myself' ? MYSELF_TIMEOUT_MS : undefined);
+    const timeoutMs = req.timeoutMs ?? (req.endpoint === 'myself' ? MYSELF_TIMEOUT_MS : DEFAULT_REQUEST_TIMEOUT_MS);
     const controller = timeoutMs !== undefined ? new AbortController() : undefined;
     const timer =
       controller && timeoutMs !== undefined

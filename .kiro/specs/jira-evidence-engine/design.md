@@ -285,7 +285,7 @@ Base URL: OAuth → `https://api.atlassian.com/ex/jira/{cloudId}`; API-token →
 | fetch_work_items (members) | `POST /rest/api/3/search/jql` | `nextPageToken` until absent (R10.1) | JQL `"<sprintFieldClause>" = <iterationId>`, no other restriction (R8.1). `fields` limited to summary, issuetype, status, created, updated, resolutiondate, assignee, project, sprint field, flagged field |
 | fetch_work_items (supplementary) | `POST /rest/api/3/search/jql` | `nextPageToken` | See "Supplementary discovery pass" |
 | fetch_work_items (by_ids) | `POST /rest/api/3/search/jql` with `id in (...)` | `nextPageToken` | R14.7 recheck; a single-item `GET /rest/api/3/issue/{id}` is used when the JQL returns nothing, to observe 404/403 per item |
-| fetch_flow_events (bulk) | `POST /rest/api/3/changelog/bulkfetch` | `nextPageToken` until absent (R10.3) | Body: `issueIdsOrKeys` (batch 250–500, default 500), `fieldIds` [status, sprint field, flagged field, assignee] |
+| fetch_flow_events (bulk) | `POST /rest/api/3/changelog/bulkfetch` | `nextPageToken` until absent (R10.3) | Body: `issueIdsOrKeys` (batch 25–500, default 50), `fieldIds` [status, sprint field, flagged field, assignee] |
 | fetch_flow_events (fallback) | `GET /rest/api/3/issue/{key}/changelog` | `startAt`/`isLast` | Used on 404/403 from bulk or failed bulk batch (R10.4) |
 
 `expand=changelog` never appears: the http client rejects any URL or body containing `expand` with `changelog` (R10.5), and a contract test asserts it.
@@ -1542,7 +1542,7 @@ Each property below is implemented as one fast-check test (minimum 100 runs) aga
 
 ### Property 24: Bulk changelog batching
 
-*For any* list of Work_Item IDs and batch size in 250 to 500, the batches cover every ID exactly once, no batch exceeds the batch size, a list no longer than the batch size forms a single batch, and the batching is the same on every call for the same input.
+*For any* list of Work_Item IDs and batch size in 25 to 500, the batches cover every ID exactly once, no batch exceeds the batch size, a list no longer than the batch size forms a single batch, and the batching is the same on every call for the same input.
 
 **Validates: Requirements 10.2**
 

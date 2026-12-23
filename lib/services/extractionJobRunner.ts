@@ -309,8 +309,14 @@ export function createExtractionJobRunner(
       const budgetMs =
         Math.min(jobEnv.stepBudgetSeconds, opts?.stepBudgetSeconds ?? Number.POSITIVE_INFINITY) * 1_000;
       const startMs = monotonicNow();
+      // Do not START another piece of work unless there is time for one about as
+      // long as the slowest so far: a piece already started always runs to the
+      // end (one source page plus its ledger and database writes), so checking
+      // only the elapsed time let a late piece run the function past its limit.
+      let slowestPieceMs = 0;
 
-      while (monotonicNow() - startMs < budgetMs) {
+      while (monotonicNow() - startMs + slowestPieceMs < budgetMs) {
+        const pieceStartMs = monotonicNow();
         // Safe-point cancel check: a cancel flipped the flag mid-loop → stop and
         // mark cancelled before the next page (R11.12).
         const cancelFlag = await readCancelFlag(job.id, tenantKey);
@@ -350,7 +356,8 @@ export function createExtractionJobRunner(
           // End this invocation; the next claim resumes after resumeAt.
           break;
         }
-        // kind === 'continue': loop again while budget remains.
+        // kind === 'continue': loop again while budget remains for another piece.
+        slowestPieceMs = Math.max(slowestPieceMs, monotonicNow() - pieceStartMs);
       }
 
       // Release the lease and persist progress. We keep the state as-is (the
