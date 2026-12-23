@@ -310,7 +310,10 @@ describe('Property 26: Audit log retention purge', () => {
   it('purge deletes only audit logs older than 365 days and leaves newer ones intact', async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.array(fc.integer({ min: 0, max: 500 }), { minLength: 1, maxLength: 20 }),
+        // Exactly 365 days sits ON the cutoff: whether it is kept then depends on
+        // the milliseconds between building the data and running the purge, so
+        // the test would be flaky. The boundary itself is covered by unit tests.
+        fc.array(fc.integer({ min: 0, max: 500 }).filter((d) => d !== 365), { minLength: 1, maxLength: 20 }),
         async (ages) => {
           resetStore();
 
