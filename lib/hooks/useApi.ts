@@ -39,10 +39,30 @@ export function useApi() {
           return { status, data: undefined };
         }
 
-        const body = await response.json();
+        let body: { error?: { code: string; message: string } } | undefined;
+        try {
+          body = await response.json();
+        } catch {
+          // Not JSON: typically the platform's own plain-text page when a function
+          // ran past its time limit or crashed ("An error occurred with your
+          // deployment"). Say what happened instead of showing a parser message.
+          const timedOut = status === 502 || status === 503 || status === 504;
+          return {
+            status,
+            error: timedOut
+              ? {
+                  code: 'SERVER_TIMEOUT',
+                  message: `The server did not answer in time (HTTP ${status}). Automatic steps are retried.`,
+                }
+              : {
+                  code: 'BAD_RESPONSE',
+                  message: `The server sent a response that could not be read (HTTP ${status}).`,
+                },
+          };
+        }
 
         if (!response.ok) {
-          return { status, error: body.error };
+          return { status, error: body?.error };
         }
 
         return { status, data: body as T };

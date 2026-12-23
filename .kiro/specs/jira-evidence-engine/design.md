@@ -597,7 +597,7 @@ RETURNING *;
 
 Zero rows → return current progress without processing (R11.4). Tenant mismatch and non-existence both produce the same 404 (R11.7), because the tenant filter is in the `WHERE` and a follow-up read also filters by tenant. `progressMarker` is the count of completed ledger entries plus phase index; when `stepAttempts > DIAGNOSTICS_JOB_MAX_STEP_ATTEMPTS` (default 5) the job fails with `JOB_ATTEMPTS_EXHAUSTED`. Before each page and at claim, `now - createdAt - rateWaitMs > DIAGNOSTICS_JOB_MAX_MINUTES` (default 30) → `JOB_TIMEOUT`.
 
-Step budget: `DIAGNOSTICS_STEP_BUDGET_SECONDS` (default 45), `DIAGNOSTICS_LEASE_SECONDS` (default 90), `DIAGNOSTICS_FUNCTION_MAX_SECONDS` (default 60, mirrors `export const maxDuration = 60` on the step and cron routes). `lib/diagnostics/env.ts` validates `stepBudget <= functionMax - 10` and `lease > stepBudget` on first use and throws a configuration error otherwise (R11.2).
+Step budget: `DIAGNOSTICS_STEP_BUDGET_SECONDS` (default 30), `DIAGNOSTICS_LEASE_SECONDS` (default 75), `DIAGNOSTICS_FUNCTION_MAX_SECONDS` (default 60, mirrors `export const maxDuration = 60` on the step and cron routes). `lib/diagnostics/env.ts` validates `stepBudget <= functionMax - 10` and `lease > stepBudget` on first use and throws a configuration error otherwise (R11.2).
 
 Cancellation: `cancel` sets `cancelRequestedAt` and, if no unexpired lease is held, sets `state='cancelled'` immediately. A running step checks `cancelRequestedAt` before each page and sets `cancelled` on exit. Claims never succeed on terminal states (R11.12). Revoking a Connection cancels its non-terminal jobs in the same transaction (R2.9).
 

@@ -188,11 +188,18 @@ export interface JobEnv {
   supplementaryMaxItems: number;
 }
 
-/** Validates `stepBudget <= functionMax - 10` and `lease > stepBudget` (R11.2). */
+/**
+ * Validates `stepBudget <= functionMax - 10` and `lease > stepBudget` (R11.2).
+ *
+ * Defaults leave headroom: a step stops STARTING new work after 30 s, so one slow
+ * source page or database write after that still finishes inside the 60 s
+ * function limit; the 75 s lease outlasts a function that is killed, so a retry
+ * is not blocked for long.
+ */
 export function getJobEnv(env: Env = process.env): JobEnv {
   const functionMaxSeconds = readInt(env, 'DIAGNOSTICS_FUNCTION_MAX_SECONDS', 60, 11);
-  const stepBudgetSeconds = readInt(env, 'DIAGNOSTICS_STEP_BUDGET_SECONDS', 45, 1);
-  const leaseSeconds = readInt(env, 'DIAGNOSTICS_LEASE_SECONDS', 90, 1);
+  const stepBudgetSeconds = readInt(env, 'DIAGNOSTICS_STEP_BUDGET_SECONDS', 30, 1);
+  const leaseSeconds = readInt(env, 'DIAGNOSTICS_LEASE_SECONDS', 75, 1);
   if (stepBudgetSeconds > functionMaxSeconds - 10) {
     throw new DiagnosticsConfigError('DIAGNOSTICS_STEP_BUDGET_SECONDS');
   }
