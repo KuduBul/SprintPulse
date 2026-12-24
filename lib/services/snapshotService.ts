@@ -1013,6 +1013,10 @@ export function createSnapshotService(deps: SnapshotServiceDeps = {}): SnapshotS
         ledgerRows,
         fieldIds,
         pseudonymize,
+        // Only the candidates the supplementary pass KEPT (under the cap) are
+        // Work_Items; the rest of the page the cap stopped on were never given a
+        // changelog, so they must not enter the Snapshot with unknown membership.
+        cursor.supplementaryIds ? new Set(cursor.supplementaryIds) : undefined,
       );
 
       const normalized = normalize({ items, histories, config });
@@ -1506,6 +1510,7 @@ function reconstructSources(
   ledger: readonly LedgerRow[],
   fields: FieldIds,
   pseudonymize: (raw: string) => string,
+  keptSupplementary?: ReadonlySet<string>,
 ): ReconstructedSources {
   const itemById = new Map<string, SourceItem>();
   const historyById = new Map<string, SourceHistory>();
@@ -1533,6 +1538,10 @@ function reconstructSources(
       if (row.status === 'completed') {
         for (const raw of extractIssues(body)) {
           const mapped = mapJiraIssue(raw, fields, pseudonymize);
+          // A supplementary candidate past the cap was never kept (R8.10).
+          if (row.sequenceKey === 'supp' && keptSupplementary && mapped.sourceId && !keptSupplementary.has(mapped.sourceId)) {
+            continue;
+          }
           if (mapped.sourceId && !itemById.has(mapped.sourceId)) {
             itemById.set(mapped.sourceId, mapped);
           }

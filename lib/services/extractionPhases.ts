@@ -207,6 +207,12 @@ interface PhaseCursor {
   supplementaryCapReached: boolean;
   /** Item IDs to recheck by ID from the previous published Snapshot (R14.7). */
   recheckIds: string[];
+  /**
+   * Recheck IDs that the by-ID search FOUND (sorted). Their changelog is fetched
+   * in HISTORY like any other retrieved Work_Item, so their membership is known
+   * instead of staying unknown (absent on cursors written before this field).
+   */
+  recheckFoundIds?: string[];
 }
 
 function emptyCursor(scopeId: string, siteId: string): PhaseCursor {
@@ -1050,12 +1056,16 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
       const outcome = await gatedFetch(gate, true, 0, () =>
         adapter.fetch_work_items(ctx, cursor.scopeId, { kind: 'by_ids', ids: [id] }, req),
       );
-      const done = await handlePageOutcome(job, 'SUPPLEMENTARY', seq, 0, outcome, (page) => ({
-        items: page.items.length,
-        nextCursor: null,
-        payload: page.rawPayload,
-      }));
+      let resolved = false;
+      const done = await handlePageOutcome(job, 'SUPPLEMENTARY', seq, 0, outcome, (page) => {
+        resolved = page.items.some((it) => it.sourceId === id);
+        return { items: page.items.length, nextCursor: null, payload: page.rawPayload };
+      });
       if (done.kind !== 'advanced') return { kind: 'stopped', outcome: done.outcome };
+      if (resolved) {
+        cursor.recheckFoundIds = mergeSortedIds(cursor.recheckFoundIds ?? [], [id]);
+        await saveCursor(job.id, cursor, 'SUPPLEMENTARY');
+      }
       return { kind: 'advanced', lastItem: i === missing.length - 1 };
     }
     return { kind: 'advanced', lastItem: true };
@@ -1085,7 +1095,13 @@ export function createExtractionPhases(deps: ExtractionPhasesDeps = {}): PhaseSt
     // histories were fetched during the Sprint changelog filter, but HISTORY
     // re-batches the union so classification has one ledger per item. Batches are
     // built from the sorted union so a replay is identical (R10.2, R11.10).
-    const allIds = mergeSortedIds(cursor.memberIds, cursor.supplementaryIds);
+    // Found recheck items (R14.7) are retrieved Work_Items too: without their
+    // changelog their membership would stay unknown and they would wrongly stay
+    // in the Snapshot (R8.7) on every later pull.
+    const allIds = mergeSortedIds(
+      mergeSortedIds(cursor.memberIds, cursor.supplementaryIds),
+      cursor.recheckFoundIds ?? [],
+    );
     const batches = batchChangelogIds(allIds);
     if (batches.length === 0) {
       await advancePhase(job.id, FIRST_STAGING_PHASE);
