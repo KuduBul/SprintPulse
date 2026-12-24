@@ -112,6 +112,7 @@ export interface BackfillService {
     userId: string,
     connectionScopeId: string,
     iterationIds: readonly string[],
+    options?: { repull?: boolean },
   ): Promise<BackfillDTO>;
   /** Advances the run by at most one job step. */
   step(userId: string, id: string): Promise<BackfillDTO>;
@@ -263,7 +264,7 @@ export function createBackfillService(deps: BackfillServiceDeps = {}): BackfillS
       return { requests: Math.ceil(average * iterationIds.length), basedOnJobs: totals.length, retroPoint };
     },
 
-    async start(userId, connectionScopeId, iterationIds) {
+    async start(userId, connectionScopeId, iterationIds, options) {
       const scope = await validateRequest(userId, connectionScopeId, iterationIds);
 
       const active = await prisma.backfillRun.findFirst({
@@ -275,6 +276,7 @@ export function createBackfillService(deps: BackfillServiceDeps = {}): BackfillS
       const entries: BackfillEntry[] = iterationIds.map((iterationId) => ({
         iterationId,
         state: 'pending',
+        ...(options?.repull ? { repull: true } : {}),
       }));
       let run: BackfillRun;
       try {
@@ -436,6 +438,7 @@ export function createBackfillService(deps: BackfillServiceDeps = {}): BackfillS
         connectionScopeId: run.connectionScopeId,
         iteration,
         ...(retroRule ? { asOfMode: 'retro_point' as const } : {}),
+        ...(entry.repull ? { repull: true } : {}),
       });
       const fallback = result.retroPointFallback;
       const retroPoint = retroRule

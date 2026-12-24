@@ -93,6 +93,7 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
   const [backfillBusy, setBackfillBusy] = useState(false);
   const [backfillError, setBackfillError] = useState<string | null>(null);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [repull, setRepull] = useState(false);
 
   // Delete
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -273,6 +274,7 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
     const res = await post<BackfillDTO>('/api/diagnostics/backfills', {
       connectionScopeId: experiment.connectionScopeId,
       iterationIds: backfillIds,
+      ...(repull ? { repull: true } : {}),
     });
     if (res.error || !res.data) {
       setBackfillBusy(false);
@@ -586,6 +588,20 @@ export function ExperimentSetup({ experimentId }: ExperimentSetupProps) {
             })}
             <p className="diag-field__hint">
               {backfillIds.length} selected, at most {MAX_BACKFILL}.
+            </p>
+            <div>
+              <input
+                id="diag-exp-backfill-repull"
+                type="checkbox"
+                checked={repull}
+                onChange={(e) => setRepull(e.target.checked)}
+              />{' '}
+              <label htmlFor="diag-exp-backfill-repull">
+                Pull fresh from Jira, even if a snapshot already exists
+              </label>
+            </div>
+            <p className="diag-field__hint">
+              Use this to re-measure Sprints after a fix. It takes as long as the first backfill.
             </p>
           </fieldset>
         )}

@@ -26,6 +26,8 @@ export interface BackfillEntry {
    * is measured at it, or the default moment applied (with the reason).
    */
   retroPoint?: { used: boolean; fallbackReason?: string };
+  /** Pull fresh from the source even when a matching published Snapshot exists. */
+  repull?: boolean;
 }
 
 export type BackfillAction =

@@ -175,4 +175,20 @@ describe('ExperimentSetup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start backfill' }));
     await waitFor(() => expect(api.push).toHaveBeenCalledWith('/admin/diagnostics/backfills/run-10?experimentId=exp-1'));
   });
+
+  it('asks for a fresh pull from Jira when the box is ticked (off by default)', async () => {
+    api.post.mockResolvedValue({ status: 201, data: { id: 'run-11' } });
+    await renderSetup();
+    fireEvent.click(screen.getByLabelText(/Iteration 1 \(starts/));
+    expect(screen.getByLabelText('Pull fresh from Jira, even if a snapshot already exists')).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText('Pull fresh from Jira, even if a snapshot already exists'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start backfill' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenLastCalledWith('/api/diagnostics/backfills', {
+        connectionScopeId: 'scope-1',
+        iterationIds: ['9001'],
+        repull: true,
+      }),
+    );
+  });
 });

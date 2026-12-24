@@ -611,6 +611,8 @@ export const assignIterationsSchema = z.strictObject({
 export const backfillRequestSchema = z.strictObject({
   connectionScopeId: z.uuid(),
   iterationIds: z.array(sourceId).min(1).max(12),
+  /** Pull every Iteration fresh from the source, even when a Snapshot exists. */
+  repull: z.boolean().optional(),
 });
 
 // Inferred TypeScript types

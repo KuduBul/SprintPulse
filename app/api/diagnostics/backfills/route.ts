@@ -32,6 +32,7 @@ export const POST = withDiagnosticsFlag(
           context.userId,
           parsed.data.connectionScopeId,
           parsed.data.iterationIds,
+          { repull: parsed.data.repull === true },
         );
         return NextResponse.json(run, { status: 201 });
       } catch (error) {

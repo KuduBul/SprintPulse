@@ -264,7 +264,17 @@ describe('backfills', () => {
       {},
     );
     expect(res.status).toBe(201);
-    expect(h.backfills.start).toHaveBeenCalledWith('user-1', SCOPE, ['9001', '9002']);
+    expect(h.backfills.start).toHaveBeenCalledWith('user-1', SCOPE, ['9001', '9002'], { repull: false });
+  });
+
+  it('passes repull through when asked to pull fresh from Jira', async () => {
+    h.backfills.start.mockResolvedValue(run);
+    const res = await backfillsRoute.POST(
+      json(`${BASE}/backfills`, 'POST', { connectionScopeId: SCOPE, iterationIds: ['9001'], repull: true }),
+      {},
+    );
+    expect(res.status).toBe(201);
+    expect(h.backfills.start).toHaveBeenCalledWith('user-1', SCOPE, ['9001'], { repull: true });
   });
 
   it('accepts 12 Iterations and rejects 0 and 13', async () => {

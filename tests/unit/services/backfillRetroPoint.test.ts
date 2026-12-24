@@ -108,3 +108,19 @@ describe('backfill estimate', () => {
     expect((await service().estimate('user-1', SCOPE, ['9001'])).retroPoint).toBe(false);
   });
 });
+
+describe('backfill repull (pull fresh from Jira)', () => {
+  it('passes repull to the refresh request only for entries started with it', async () => {
+    configuration.current.mockResolvedValue({ version: 2, config: {} });
+    snapshots.requestRefresh.mockResolvedValue({ jobId: 'job-1' });
+    h.run!.results = [{ iterationId: '9001', state: 'pending', repull: true }];
+    await service().step('user-1', 'run-1');
+    expect(snapshots.requestRefresh).toHaveBeenCalledWith('user-1', expect.objectContaining({ repull: true }));
+
+    freshRun();
+    snapshots.requestRefresh.mockClear();
+    await service().step('user-1', 'run-1');
+    const input = snapshots.requestRefresh.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect('repull' in input).toBe(false);
+  });
+});
