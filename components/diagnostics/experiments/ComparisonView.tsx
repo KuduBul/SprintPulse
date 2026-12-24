@@ -327,14 +327,18 @@ function ColumnHeader({
   return (
     <th scope="col" className="diag-cmp__colhead">
       <span className="diag-cmp__colname">{column.iterationName}</span>
-      <span className="diag-section__body">
+      <div className="diag-section__body">
         {formatUtcDate(column.startTime)} to {formatUtcDate(column.endTime)}
-      </span>
-      {column.inProgress && <span className="diag-badge">{PHRASES.inProgress}</span>}
+      </div>
+      {column.inProgress && (
+        <div>
+          <span className="diag-badge">{PHRASES.inProgress}</span>
+        </div>
+      )}
       {column.asOf !== null && column.asOfTimezone !== undefined && (
-        <span className="diag-section__body">
+        <div className="diag-section__body">
           Measured {formatInstantInZone(Date.parse(column.asOf), column.asOfTimezone)} ({column.asOfTimezone})
-        </span>
+        </div>
       )}
       {column.snapshotId !== null && column.isCurrentDefinition === false && (
         <details className="diag-cmp__details">
@@ -347,7 +351,7 @@ function ColumnHeader({
         </details>
       )}
       {column.snapshotId !== null && column.isCurrentDefinition === true && (
-        <span className="diag-section__body">Built with the current definitions</span>
+        <div className="diag-section__body">Built with the current definitions</div>
       )}
     </th>
   );

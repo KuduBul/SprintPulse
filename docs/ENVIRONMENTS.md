@@ -13,6 +13,15 @@ which is critical — the production instance is actively in use on Vercel.
 | Used by | Vercel production deploys | Local `npm run dev` and all local tooling |
 | Retro feature flag | off | `NEXT_PUBLIC_RETRO_ENABLED=true` |
 
+### Vercel function region
+
+`vercel.json` pins serverless functions to `fra1` (Frankfurt), next to the
+production database in eu-central-1. With the Vercel default (`iad1`,
+Washington) every database round trip crossed the Atlantic, and backfill
+pages took 16–22 s each instead of about 1 s. If the production database ever
+moves, move the region with it. The `X-Vercel-Id` response header shows the
+region that served a request (for example `…::fra1::…`).
+
 ## How env resolution works (and the trap)
 
 - **Next.js** (the app / `npm run dev`) loads `.env` first, then **`.env.local`

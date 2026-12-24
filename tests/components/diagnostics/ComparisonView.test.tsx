@@ -341,4 +341,22 @@ describe('ComparisonView with a retro point rule', () => {
     expect(screen.getAllByText(/1 not measured at the retro point left out/).length).toBeGreaterThan(0);
     expect(findProhibited(document.body.textContent ?? '')).toBeNull();
   });
+
+  it('puts the dates, the measured time and the definitions note on separate lines', async () => {
+    api.get.mockImplementation(async () => ({
+      status: 200,
+      data: dto([
+        makeColumn('b1', 'baseline', 1, snapshot('b1', 2, { asOfMode: 'retro_point', timezone: 'Africa/Johannesburg', asOf: '2030-01-17T09:00:00.000Z' }), 1),
+      ]),
+    }));
+    await renderView();
+    const measured = screen.getAllByText('Measured Thu 17 Jan 2030 11:00 (Africa/Johannesburg)')[0];
+    const head = measured.closest('th') as HTMLElement;
+    // Each line is its own block element directly in the header cell, so the
+    // text never runs together ("…2030-01-14Measured…").
+    for (const child of Array.from(head.children).slice(1)) {
+      expect(['DIV', 'DETAILS']).toContain(child.tagName);
+    }
+    expect(measured.tagName).toBe('DIV');
+  });
 });
