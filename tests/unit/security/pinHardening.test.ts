@@ -75,6 +75,9 @@ describe('security headers', () => {
     expect(byKey['Content-Security-Policy']).toContain("frame-ancestors 'self'");
     expect(byKey['Content-Security-Policy']).not.toContain('script-src');
     expect(byKey['Content-Security-Policy-Report-Only']).toContain("default-src 'self'");
+    // The app loads Inter from Google Fonts (found by the report-only policy on the live site).
+    expect(byKey['Content-Security-Policy-Report-Only']).toContain('https://fonts.googleapis.com');
+    expect(byKey['Content-Security-Policy-Report-Only']).toContain('https://fonts.gstatic.com');
     expect(config.poweredByHeader).toBe(false);
   });
 });
