@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { InteractiveRetroBoardView } from '../InteractiveRetroBoardView';
 import { BoardView, BoardLaneView, BoardCardView } from '@/lib/services/retroService';
