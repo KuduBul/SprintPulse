@@ -291,9 +291,10 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Three baseline and three experiment Iterations, one definition change, one absent Blocking_Signal, one in-progress Iteration; expected comparison JSON recorded from the pipeline
     - _Requirements: 21.3, 21.4_
 
-- [ ] 23. Checkpoint: comparison
+- [x] 23. Checkpoint: comparison
   - Run `npx tsc --noEmit`, `npm test`, `npm run build` and `npm run test:smoke`. Ensure all tests pass, ask the user if questions arise.
   - Owner-assisted: run the comparison on a retro day with every Sprint measured at its retro point, review the Comparison_View with the team and management, export CSV, and open it in a spreadsheet to confirm no formula executes.
+  - Done: gate passed; owner reviewed the Comparison_View after re-measuring S1 to S4, and the CSV spreadsheet check passed (no formula executed).
 
 ### Milestone F: Hardening and documentation
 
