@@ -1,3 +1,4 @@
+import { withRateLimit } from '@/middleware/rateLimit';
 import { NextResponse } from 'next/server';
 import { tokenService } from '@/lib/services';
 import { AccessTokenParamSchema } from '@/lib/validators/schemas';
@@ -20,7 +21,7 @@ export const runtime = 'nodejs';
  * No authentication required.
  * Returns 404 if token not found or poll deleted, 410 if token expired.
  */
-export async function GET(_request: Request, context: any) {
+export const GET = withRateLimit(async (_request: Request, context: any) => {
   try {
     const { token } = await context.params;
 
@@ -54,4 +55,4 @@ export async function GET(_request: Request, context: any) {
   } catch (error) {
     return internalError();
   }
-}
+}, { maxRequests: 120 });

@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Team, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/client';
 
@@ -6,7 +7,6 @@ import { prisma } from '@/lib/db/client';
  * Excludes ambiguous characters: I, O, 0, 1 for readability during verbal sharing.
  */
 const PIN_CHARSET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const PIN_MIN_LENGTH = 4;
 const PIN_MAX_LENGTH = 6;
 const MAX_PIN_ATTEMPTS = 10;
 
@@ -110,13 +110,13 @@ export function createTeamService(): TeamService {
 
     async generateUniquePin(): Promise<string> {
       for (let attempt = 0; attempt < MAX_PIN_ATTEMPTS; attempt++) {
-        // Generate a random length between 4 and 6
-        const length = PIN_MIN_LENGTH + Math.floor(Math.random() * (PIN_MAX_LENGTH - PIN_MIN_LENGTH + 1));
+        // New PINs are always PIN_MAX_LENGTH characters from a CSPRNG: a 4 character
+        // PIN from 32 symbols has only about 1 million values, which an unauthenticated
+        // caller could enumerate. Older 4 and 5 character PINs still validate.
         let pin = '';
-        for (let i = 0; i < length; i++) {
-          pin += PIN_CHARSET[Math.floor(Math.random() * PIN_CHARSET.length)];
+        for (let i = 0; i < PIN_MAX_LENGTH; i++) {
+          pin += PIN_CHARSET[randomInt(PIN_CHARSET.length)];
         }
-
         // Check if PIN already exists
         const existing = await prisma.team.findFirst({
           where: { pin },

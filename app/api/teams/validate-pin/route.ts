@@ -1,3 +1,4 @@
+import { withRateLimit } from '@/middleware/rateLimit';
 import { NextResponse } from 'next/server';
 import { teamService } from '@/lib/services';
 import { ValidatePinSchema } from '@/lib/validators/schemas';
@@ -8,7 +9,7 @@ import { validationError, notFoundError, internalError, formatZodError } from '@
  * Body: { pin: string }
  * Returns: { teamId: string, teamName: string } on success, 404 on failure.
  */
-export async function POST(request: Request) {
+export const POST = withRateLimit(async (request: Request) => {
   try {
     const body = await request.json();
     const result = ValidatePinSchema.safeParse(body);
@@ -27,4 +28,4 @@ export async function POST(request: Request) {
   } catch (error) {
     return internalError();
   }
-}
+}, { maxRequests: 10 });

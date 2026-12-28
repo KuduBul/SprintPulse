@@ -140,6 +140,20 @@ Experiments need both the Diagnostics flag and the experiments flag.
   30 to 90 (default 60; anything else uses 60 and is noted in the audit row).
 - `DIAGNOSTICS_SWEEP_MAX_JOBS` — jobs advanced one step per sweep (default 3).
 
+## Security hardening notes
+
+- **Team PINs** are 6 characters from a cryptographic random source (`crypto.randomInt`).
+  Older 4 and 5 character PINs still work until the team is re-created or its PIN is replaced.
+- **Rate limits** (`middleware/rateLimit.ts`) count per server instance, so on Vercel they slow
+  abuse but are not an exact global limit. `/api/teams/validate-pin` allows 10 attempts a minute
+  per address. For an exact, shared limit add a Vercel Firewall rule: Project, Firewall,
+  Rules, rate limit `/api/teams/validate-pin` to 10 requests per minute per IP, action Deny.
+- **Security headers** are set in `next.config.js`. The Content-Security-Policy that is
+  enforced only covers framing, `<base>`, forms and plugins. The full policy is sent as
+  `Content-Security-Policy-Report-Only`. After a deploy, open the live site with the browser
+  console open. If no "Content Security Policy" messages appear on the main screens
+  (landing, poll, retro board, admin, diagnostics), move the full policy into the enforced header.
+
 ## Production-safety guarantees in place
 
 - `.env` and `.env.local` are git-ignored; no DB credentials are committed.

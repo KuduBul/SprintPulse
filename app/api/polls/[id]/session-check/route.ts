@@ -1,3 +1,4 @@
+import { withRateLimit } from '@/middleware/rateLimit';
 import { NextResponse } from 'next/server';
 import { responseService } from '@/lib/services';
 import { internalError } from '@/lib/api/errors';
@@ -9,7 +10,7 @@ import { internalError } from '@/lib/api/errors';
  * Body: { sessionToken: string }
  * Returns: { submitted: boolean }
  */
-export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+export const POST = withRateLimit(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   try {
     const { id } = await context.params;
     const body = await request.json();
@@ -24,4 +25,4 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   } catch (error) {
     return internalError();
   }
-}
+}, { maxRequests: 30 });

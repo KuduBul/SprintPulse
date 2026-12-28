@@ -24,7 +24,20 @@ const DEFAULT_CONFIG: RateLimitConfig = {
  * In-memory store of request timestamps keyed by IP address.
  * Each IP maps to an array of timestamps (ms) representing recent requests.
  */
+// NOTE: this store lives in one server instance. On Vercel each instance counts on its
+// own, so it slows abuse but is not an exact global limit. A Vercel Firewall rate-limit
+// rule on /api/teams/validate-pin gives a shared, exact limit (see docs/ENVIRONMENTS.md).
 const requestStore = new Map<string, number[]>();
+
+/** Above this many tracked clients, idle ones are dropped so the store cannot grow without bound. */
+const MAX_TRACKED_CLIENTS = 10_000;
+
+function sweepIdleClients(windowStart: number): void {
+  if (requestStore.size < MAX_TRACKED_CLIENTS) return;
+  for (const [key, stamps] of requestStore) {
+    if (stamps.length === 0 || stamps[stamps.length - 1] <= windowStart) requestStore.delete(key);
+  }
+}
 
 /**
  * Extracts the client IP address from request headers.
@@ -66,6 +79,7 @@ export function withRateLimit(
     const ip = getClientIp(request);
     const now = Date.now();
     const windowStart = now - windowMs;
+    sweepIdleClients(windowStart);
 
     // Get existing timestamps for this IP, or initialize empty array
     const timestamps = requestStore.get(ip) || [];

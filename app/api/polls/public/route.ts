@@ -1,3 +1,4 @@
+import { withRateLimit } from '@/middleware/rateLimit';
 import { NextResponse } from 'next/server';
 import { pollService } from '@/lib/services';
 import { internalError } from '@/lib/api/errors';
@@ -17,7 +18,7 @@ export const runtime = 'nodejs';
  * For retro polls, the session is considered "open" when the board phase is
  * "gather" or "vote" (not "closed"). For pulse polls, it uses facilitatorState.votingOpen.
  */
-export async function GET(request: Request) {
+export const GET = withRateLimit(async (request: Request) => {
   try {
     const { searchParams } = new URL(request.url);
     const teamId = searchParams.get('teamId');
@@ -72,4 +73,4 @@ export async function GET(request: Request) {
   } catch (error) {
     return internalError();
   }
-}
+}, { maxRequests: 120 });
