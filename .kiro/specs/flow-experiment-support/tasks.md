@@ -316,8 +316,9 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - Done: operator note on the SQL file and the flags in `docs/ENVIRONMENTS.md`.
     - Done: "Running a Flow Experiment" section in `docs/User-Guide-Facilitator.md`, shown on `/help/facilitator` only when both diagnostics flags are on (R1.3). `docs/User-Guide-Facilitator.pdf` is not regenerated.
 
-- [ ] 25. Final checkpoint
+- [x] 25. Final checkpoint
   - Run the full verification gate: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm test` with both flags unset, `npm run test:smoke`. Ask the user if questions arise.
+  - Done: gate passed on the code now live (tsc, npm test with flags on and off, build, smoke); owner signed off.
 
 ### Milestone G: Discussion signals (browser-only)
 - [ ] 26. Discussion signals
