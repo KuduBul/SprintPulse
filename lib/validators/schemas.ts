@@ -1,3 +1,4 @@
+import { MAX_LANES } from '@/lib/utils/retroLanes';
 import { z } from 'zod';
 
 /**
@@ -47,7 +48,7 @@ export const CreatePollSchema = z.object({
   type: z.enum(['pulse', 'retro']).optional(),
   /** Retro-specific fields (required when type is "retro"). */
   template: z.enum(['start_stop_continue', '4ls', 'mad_sad_glad', 'custom']).optional(),
-  lanes: z.array(z.string().min(1).max(100)).min(1).max(8).optional(),
+  lanes: z.array(z.string().min(1).max(100)).min(1).max(MAX_LANES).optional(),
   votesPerUser: z.number().int().positive().optional(),
 });
 

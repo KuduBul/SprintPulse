@@ -20,11 +20,11 @@ describe('buildLaneTitlesText', () => {
     expect(out.shortened).toBe(1);
   });
 
-  it('stops at 8 lanes and says how many points were left out', () => {
-    const rows = Array.from({ length: 11 }, (_, i) => row(`Signal ${i + 1}`));
+  it('stops at 12 lanes and says how many points were left out', () => {
+    const rows = Array.from({ length: 15 }, (_, i) => row(`Signal ${i + 1}`));
     const out = buildLaneTitlesText(rows);
     expect(out.count).toBe(MAX_LANES);
-    expect(out.text.split('\n')).toHaveLength(8);
+    expect(out.text.split('\n')).toHaveLength(12);
     expect(out.omitted).toBe(3);
   });
 
@@ -35,11 +35,11 @@ describe('buildLaneTitlesText', () => {
 });
 
 describe('splitPastedLaneTitles', () => {
-  it('makes one title per non-empty line, trimmed, at most 8', () => {
-    const pasted = `  One \r\n\nTwo\n${Array.from({ length: 10 }, (_, i) => `L${i}`).join('\n')}`;
+  it('makes one title per non-empty line, trimmed, at most 12', () => {
+    const pasted = `  One \r\n\nTwo\n${Array.from({ length: 14 }, (_, i) => `L${i}`).join('\n')}`;
     const titles = splitPastedLaneTitles(pasted);
     expect(titles.slice(0, 2)).toEqual(['One', 'Two']);
-    expect(titles).toHaveLength(8);
+    expect(titles).toHaveLength(12);
   });
 
   it('cuts a line longer than a lane allows', () => {

@@ -10,9 +10,9 @@ import * as fc from 'fast-check';
  * SHALL fail with a validation error (MIN_LANES_REQUIRED), ensuring the board
  * always has at least 1 lane.
  *
- * Property 5: For any board with exactly 8 lanes, attempting to add another lane
+ * Property 5: For any board with exactly 12 lanes, attempting to add another lane
  * SHALL fail with a validation error (LANE_LIMIT_EXCEEDED), ensuring the board
- * never exceeds 8 lanes.
+ * never exceeds 12 lanes.
  *
  * **Validates: Requirements 5.3, 5.4, 6.7, 6.8**
  */
@@ -302,7 +302,7 @@ describe('Feature: retro-enhancements-phase-2b, Property 5: Lane count maximum e
     vi.clearAllMocks();
   });
 
-  it('adding a lane to a board with exactly 8 lanes fails with LANE_LIMIT_EXCEEDED', async () => {
+  it('adding a lane to a board with exactly 12 lanes fails with LANE_LIMIT_EXCEEDED', async () => {
     await fc.assert(
       fc.asyncProperty(
         laneTitleArb,
@@ -312,8 +312,8 @@ describe('Feature: retro-enhancements-phase-2b, Property 5: Lane count maximum e
           store = createMockStore();
           const board = seedBoard();
 
-          // Seed exactly 8 lanes
-          for (let i = 0; i < 8; i++) {
+          // Seed exactly 12 lanes
+          for (let i = 0; i < 12; i++) {
             seedLane(board.id, { title: `Lane ${i + 1}`, displayOrder: i });
           }
 
@@ -329,16 +329,16 @@ describe('Feature: retro-enhancements-phase-2b, Property 5: Lane count maximum e
           expect(result.error).toBeDefined();
           expect(result.error.code).toBe('LANE_LIMIT_EXCEEDED');
 
-          // The board must still have exactly 8 lanes (not 9)
+          // The board must still have exactly 12 lanes (not 13)
           const boardLanes = store.retroLanes.filter((l: any) => l.boardId === board.id);
-          expect(boardLanes.length).toBe(8);
+          expect(boardLanes.length).toBe(12);
         },
       ),
       { numRuns: 100 },
     );
   });
 
-  it('the board never exceeds 8 lanes after a rejected addition attempt', async () => {
+  it('the board never exceeds 12 lanes after a rejected addition attempt', async () => {
     await fc.assert(
       fc.asyncProperty(
         laneTitleArb,
@@ -346,17 +346,17 @@ describe('Feature: retro-enhancements-phase-2b, Property 5: Lane count maximum e
           store = createMockStore();
           const board = seedBoard();
 
-          // Seed exactly 8 lanes
-          for (let i = 0; i < 8; i++) {
+          // Seed exactly 12 lanes
+          for (let i = 0; i < 12; i++) {
             seedLane(board.id, { title: `Lane ${i + 1}`, displayOrder: i });
           }
 
           const service = createRetroService();
           await runOp(() => service.addLane(board.id, { title: newTitle }));
 
-          // Board must never have more than 8 lanes
+          // Board must never have more than 12 lanes
           const boardLanes = store.retroLanes.filter((l: any) => l.boardId === board.id);
-          expect(boardLanes.length).toBeLessThanOrEqual(8);
+          expect(boardLanes.length).toBeLessThanOrEqual(12);
         },
       ),
       { numRuns: 100 },

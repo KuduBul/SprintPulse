@@ -19,7 +19,7 @@ export const runtime = 'nodejs';
  *
  * Facilitator-only (authenticated via withAuth).
  * Returns 201 with the created lane on success.
- * Returns 400 LANE_LIMIT_EXCEEDED if the board already has 8 lanes.
+ * Returns 400 LANE_LIMIT_EXCEEDED if the board already has 12 lanes.
  * Returns 404 when RETRO_ENABLED is false (feature invisible).
  *
  * Requirements: 6.1, 6.2

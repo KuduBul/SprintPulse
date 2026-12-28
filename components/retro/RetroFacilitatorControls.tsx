@@ -1,5 +1,8 @@
 'use client';
 
+import { MAX_LANES } from '@/lib/utils/retroLanes';
+import { EXPERIMENTS_NAV_ENABLED } from '@/lib/diagnostics/flag';
+import { RetroDiscussionPanel } from './RetroDiscussionPanel';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useApi } from '@/lib/hooks/useApi';
 import { BoardView, BoardLaneView } from '@/lib/services/retroService';
@@ -38,7 +41,6 @@ const NEXT_PHASE: Record<RetroPhase, RetroPhase | null> = {
   closed: null,
 };
 
-const MAX_LANES = 8;
 const EMOJI_OPTIONS = ['📝', '💡', '🚀', '⭐', '🎯', '❤️', '🔥', '✅', '⚡', '🌟', '🛑', '⚓', '🏝️', '🎉', '😊', '😢', '😡'];
 
 // --------------------------------------------------------------------------
@@ -576,6 +578,12 @@ export function RetroFacilitatorControls({
         )}
       </section>
 
+      {/* Discussion points for lanes that are discussion topics (Delivery Diagnostics, flag-gated) */}
+      {EXPERIMENTS_NAV_ENABLED && lanes.length > 0 && (
+        <RetroDiscussionPanel
+          lanes={[...lanes].sort((a, b) => a.displayOrder - b.displayOrder).map((lane) => ({ id: lane.id, title: lane.title }))}
+        />
+      )}
       {/* Board Cards View (read-only overview) */}
       <section aria-label="Retro board cards" style={{ padding: 'var(--space-6)', border: '1px solid var(--color-border-default)', borderRadius: 'var(--radius-lg)', backgroundColor: 'var(--color-bg-secondary)', marginBottom: 'var(--space-6)' }}>
         <h2 style={{ fontSize: 'var(--font-size-lg)', fontWeight: 'var(--font-weight-semibold)', marginBottom: 'var(--space-4)' }}>

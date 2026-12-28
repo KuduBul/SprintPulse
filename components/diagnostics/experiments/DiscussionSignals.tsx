@@ -53,6 +53,7 @@ import {
   type SummaryRow,
 } from '@/lib/diagnostics/signals/parseSignalsCsv';
 import { buildRovoPrompt, type RovoPromptVariant } from '@/lib/diagnostics/signals/rovoPrompt';
+import { MAX_LANES } from '@/lib/utils/retroLanes';
 import { buildDiscussionPointsText, buildLaneTitlesText } from '@/lib/diagnostics/signals/discussionPointsText';
 import {
   buildEmail,
@@ -724,7 +725,7 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
     const note =
       `${plural(built.count, 'lane title', 'lane titles')} copied, one per line.` +
       (built.omitted > 0
-        ? ` ${plural(built.omitted, 'point was', 'points were')} left out: a retro has at most 8 lanes. Use the search to choose which points to copy.`
+        ? ` ${plural(built.omitted, 'point was', 'points were')} left out: a retro has at most ${MAX_LANES} lanes. Use the search to choose which points to copy.`
         : '') +
       (built.shortened > 0 ? ` ${plural(built.shortened, 'title was', 'titles were')} shortened to 100 characters.` : '');
     try {
@@ -1133,7 +1134,7 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
           </div>
           <p className="diag-section__body">
             Copies each point as one line (signal, then question) for the points currently shown. Paste them into a
-            SprintPulse retro board as cards (up to 480 characters each). To make each point a lane instead, use Copy as lane titles: the signal name only, at most 8 lanes of 100 characters, pasted into the first lane of a Custom retro. Copied to your clipboard only; nothing is sent or saved.
+            SprintPulse retro board as cards (up to 480 characters each). To make each point a lane instead, use Copy as lane titles: the signal name only, at most 12 lanes of 100 characters, pasted into the first lane of a Custom retro. Copied to your clipboard only; nothing is sent or saved.
           </p>
           {pointsFallback !== null && (
             <div className="diag-field">

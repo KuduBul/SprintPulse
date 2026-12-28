@@ -450,6 +450,17 @@ From the loaded file you can:
 - **Copy discussion points**: copies each point as one line (signal, then question) to paste into a SprintPulse retro board as cards. Nothing is stored.
 - **Retro from these signals**: creates a retro board with one column per category and one card per ticket key (at most 500). Only ticket keys and category names are sent to SprintPulse.
 
+### Running a Discussion Retro from the Retrospective Summary
+
+Use this when the team should discuss each Signal from the summary and add their tickets under the matching topic.
+
+1. On **Discussion signals**, open the **Retrospective summary** file, use the search to choose the points to discuss (a retro has at most 12 lanes), and click **Copy as lane titles**. This copies only the Signal names, one per line, each cut to 100 characters.
+2. Create a retro with the **Custom** template and paste into the first lane. Each line fills its own lane.
+3. Open the retro's **Facilitate** page. Under **Discussion points**, open the same summary file. Each lane that matches a Signal shows its **Evidence** and **Question for the team**. Use **Previous lane** and **Next lane**, or **Present on screen** for a large view with Escape to close.
+4. Participants see only the lane titles. They find the topic you are showing, read the Evidence and Question on the room screen, and add their tickets as cards in that lane.
+
+The Evidence and the Question stay in your browser tab. They are not sent to SprintPulse, saved or logged, and reloading the page clears them. Only the lane titles (short topic labels) are stored with the retro.
+
 ### Deleting an Experiment
 
 At the bottom of **Setup**, **Delete this experiment** hides it from your list. Snapshots are not changed.

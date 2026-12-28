@@ -200,11 +200,11 @@ describe('RetroService.createBoard', () => {
     ).rejects.toThrow(/empty/i);
   });
 
-  it('rejects a custom board with more than 8 lanes', async () => {
-    const tooMany = Array.from({ length: 9 }, (_, i) => `Lane ${i}`);
+  it('rejects a custom board with more than 12 lanes', async () => {
+    const tooMany = Array.from({ length: 13 }, (_, i) => `Lane ${i}`);
     await expect(
       retroService.createBoard(POLL_ID, { template: 'custom', lanes: tooMany }),
-    ).rejects.toThrow(/between 1 and 8/i);
+    ).rejects.toThrow(/between 1 and 12/i);
   });
 
   it('rejects a lane title longer than 100 characters', async () => {
@@ -1139,12 +1139,12 @@ describe('RetroService lane CRUD (addLane / updateLane / deleteLane / reorderLan
     expect(newLane.color).toBeNull();
   });
 
-  it('addLane rejects when the board has 8 lanes (LANE_LIMIT_EXCEEDED)', async () => {
+  it('addLane rejects when the board has 12 lanes (LANE_LIMIT_EXCEEDED)', async () => {
     mockPrisma.retroBoard.findUnique.mockResolvedValue(board());
-    mockPrisma.retroLane.count.mockResolvedValue(8);
+    mockPrisma.retroLane.count.mockResolvedValue(12);
 
     await expect(
-      retroService.addLane(BOARD_ID, { title: 'Ninth lane' }),
+      retroService.addLane(BOARD_ID, { title: 'Thirteenth lane' }),
     ).rejects.toMatchObject({ code: 'LANE_LIMIT_EXCEEDED' });
     expect(mockPrisma.retroLane.create).not.toHaveBeenCalled();
   });

@@ -1,5 +1,6 @@
 'use client';
 
+import { MAX_LANES } from '@/lib/utils/retroLanes';
 import { useState, useEffect, useCallback } from 'react';
 import { useApi } from '@/lib/hooks/useApi';
 
@@ -24,7 +25,6 @@ interface RetroSettingsEditorProps {
 }
 
 const MIN_LANES = 1;
-const MAX_LANES = 8;
 const EMOJI_CHOICES = ['📝', '🚀', '🛑', '✅', '❤️', '📚', '⭐', '😡', '😢', '😊', '💨', '⚓', '🪨', '🏝️', '🎯', '💡', '🔥', '🎉'];
 
 /**

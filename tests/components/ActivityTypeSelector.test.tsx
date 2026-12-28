@@ -112,18 +112,18 @@ describe('ActivityTypeSelector', () => {
       expect(screen.queryByLabelText(/lane 1 title/i)).not.toBeInTheDocument();
     });
 
-    it('allows adding lanes up to 8', () => {
-      const lanes = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+    it('allows adding lanes up to 12', () => {
+      const lanes = Array.from({ length: 11 }, (_, i) => `Lane ${i}`);
       renderSelector({
         activityType: 'retro',
         retroConfig: { ...defaultRetroConfig, template: 'custom', customLanes: lanes },
       });
-      // Should show the "Add Lane" button since we have 7 lanes (< 8)
+      // Should show the "Add Lane" button since we have 11 lanes (< 12)
       expect(screen.getByText('+ Add Lane')).toBeInTheDocument();
     });
 
-    it('hides Add Lane button at 8 lanes', () => {
-      const lanes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    it('hides Add Lane button at 12 lanes', () => {
+      const lanes = Array.from({ length: 12 }, (_, i) => `Lane ${i}`);
       renderSelector({
         activityType: 'retro',
         retroConfig: { ...defaultRetroConfig, template: 'custom', customLanes: lanes },

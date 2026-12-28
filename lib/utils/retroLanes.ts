@@ -1,9 +1,9 @@
 /**
  * Limits and helpers for retro lane titles. A retro lane title holds at most 100
- * characters and a retro has at most 8 lanes (see lib/validators/schemas.ts).
+ * characters and a retro has at most 12 lanes (see lib/validators/schemas.ts).
  */
 export const MAX_LANE_CHARACTERS = 100;
-export const MAX_LANES = 8;
+export const MAX_LANES = 12;
 
 function oneLine(value: string): string {
   return value.replace(/\s+/g, ' ').trim();

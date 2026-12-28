@@ -17,8 +17,8 @@ import { createRetroService, STARTER_AUTHOR_TOKEN } from '@/lib/services/retroSe
 beforeEach(() => vi.clearAllMocks());
 
 describe('createBoard limits and starter cards', () => {
-  it('still refuses more than 8 lanes unless the caller raises maxLanes', async () => {
-    const lanes = Array.from({ length: 9 }, (_, i) => `L${i}`);
+  it('still refuses more than 12 lanes unless the caller raises maxLanes', async () => {
+    const lanes = Array.from({ length: 13 }, (_, i) => `L${i}`);
     await expect(createRetroService().createBoard('p', { template: 'custom', lanes })).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
     });

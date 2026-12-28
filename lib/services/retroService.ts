@@ -1,3 +1,4 @@
+import { MAX_LANES as SHARED_MAX_LANES } from '@/lib/utils/retroLanes';
 import { RetroBoard, RetroCard, RetroLane, RetroActionItem } from '@prisma/client';
 import { prisma } from '@/lib/db/client';
 import { auditLogger, PrismaTransactionClient } from './auditLogger';
@@ -223,7 +224,7 @@ const DEFAULT_VOTES_PER_USER = 3;
 
 /** Lane count bounds enforced on every board (Requirement 3.4). */
 const MIN_LANES = 1;
-const MAX_LANES = 8;
+const MAX_LANES = SHARED_MAX_LANES;
 /** Hard ceiling for callers that opt in via `maxLanes` (the fixed signal category list). */
 export const ABSOLUTE_MAX_LANES = 15;
 
@@ -304,7 +305,7 @@ function resolveTemplateColumns(input: CreateBoardInput): TemplateColumnDef[] | 
 }
 
 /**
- * Validates and normalises lane titles: enforces the 1–8 lane count and that
+ * Validates and normalises lane titles: enforces the 1–12 lane count and that
  * each title is non-empty and at most 100 characters after trimming
  * (Requirement 3.4, 3.5). Returns the trimmed titles.
  */
@@ -887,7 +888,7 @@ export function createRetroService(): RetroService {
     // ────────────────────────────────────────────────────────────────────────
 
     /**
-     * Adds a new lane to an existing board. Validates the max lane cap (8) and
+     * Adds a new lane to an existing board. Validates the max lane cap (12) and
      * the lane title (non-empty, ≤100 chars). The new lane receives the next
      * displayOrder (appended to the end). (Requirements 6.1, 6.2, 6.8)
      */

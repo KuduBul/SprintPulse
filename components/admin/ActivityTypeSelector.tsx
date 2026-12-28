@@ -1,6 +1,6 @@
 'use client';
 
-import { splitPastedLaneTitles } from '@/lib/utils/retroLanes';
+import { MAX_LANES, splitPastedLaneTitles } from '@/lib/utils/retroLanes';
 import { RETRO_ENABLED } from '@/lib/featureFlags';
 
 export type ActivityType = 'pulse' | 'retro';
@@ -60,13 +60,13 @@ export function ActivityTypeSelector({
     event.preventDefault();
     const updated = [...retroConfig.customLanes];
     titles.forEach((title, offset) => {
-      if (index + offset < 8) updated[index + offset] = title;
+      if (index + offset < MAX_LANES) updated[index + offset] = title;
     });
-    onRetroConfigChange({ ...retroConfig, customLanes: updated.slice(0, 8) });
+    onRetroConfigChange({ ...retroConfig, customLanes: updated.slice(0, MAX_LANES) });
   }
 
   function addCustomLane() {
-    if (retroConfig.customLanes.length >= 8) return;
+    if (retroConfig.customLanes.length >= MAX_LANES) return;
     onRetroConfigChange({
       ...retroConfig,
       customLanes: [...retroConfig.customLanes, ''],
@@ -211,7 +211,7 @@ export function ActivityTypeSelector({
                   marginBottom: 'var(--space-2)',
                 }}
               >
-                Lanes (1–8) <span aria-hidden="true">*</span>
+                Lanes (1–{MAX_LANES}) <span aria-hidden="true">*</span>
               </label>
               {retroConfig.customLanes.map((lane, index) => (
                 <div
@@ -259,7 +259,7 @@ export function ActivityTypeSelector({
                   )}
                 </div>
               ))}
-              {retroConfig.customLanes.length < 8 && (
+              {retroConfig.customLanes.length < MAX_LANES && (
                 <button
                   type="button"
                   onClick={addCustomLane}
