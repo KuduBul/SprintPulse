@@ -390,6 +390,71 @@ Share the retro with your team using either method:
 
 ---
 
+<!-- experiments:start -->
+## Running a Flow Experiment
+
+A flow experiment compares how a team's delivery flow looked in the Sprints **before** a change (the baseline) with the Sprints **after** it. The comparison describes team flow, not individual performance. Open it from **Diagnostics** in the navigation bar, then **Experiments**. Your board must already be connected and linked under Diagnostics.
+
+### Creating an Experiment
+
+1. Click **Experiments**, then create a new experiment.
+2. Choose the board, and enter a **Name** and an optional **Description**.
+3. Set **Planned experiment Iterations** (a whole number from 1 to 12; the default is 3).
+
+### Choosing the Baseline and Experiment Sprints
+
+On the **Setup** tab, under **Baseline and experiment Iterations**, assign each Sprint as baseline or experiment.
+
+- A baseline Sprint must be closed.
+- Every baseline Sprint must start before the first experiment Sprint.
+- Use **Experiment status** to mark the experiment as running. Changing the status never changes a snapshot.
+
+### Setting the Retro Point
+
+Retros usually happen before the Sprint closes, so a Sprint is best measured at the moment of its retro. Under **Diagnostics → Definitions → Retro point**, set when the team holds its retro, for example "11:00 on the second-last working day" or "09:15 on the first day of the new Sprint". Working days and holidays follow the board's working calendar. Each Sprint is then measured at its own retro point. A Sprint that has not reached its retro point yet shows **In progress** and is left out of the period summary.
+
+### Backfilling Past Sprints
+
+Under **Backfill closed Iterations**, tick the past Sprints to measure (at most 12).
+
+1. Click **Estimate requests** to see roughly how many Jira requests it will take.
+2. Click **Start backfill**. The Sprints are built one at a time, and a progress page shows each one.
+3. Tick **Pull fresh from Jira, even if a snapshot already exists** only when you want to re-measure Sprints that already have a snapshot, for example after a fix. It takes as long as the first backfill.
+
+### Reading the Comparison
+
+The **Comparison** tab shows one column per Sprint, then a summary for the baseline period and the experiment period.
+
+- Each column shows the Sprint dates, **In progress** if it is still open, when it was **Measured**, and whether it was built with the current definitions.
+- A summary shows the median, the lowest and the highest value, and how many Sprints it covers. With fewer than 3 known Sprints it warns that differences may reflect normal variation.
+- Sprints left out of a summary are counted underneath: **unknown left out** (value could not be determined), **not comparable left out** (definitions changed), or in progress.
+- **Not measured at the retro point** marks a snapshot taken at another moment.
+- **Not comparable: definitions changed** means the Sprint was built with other definitions. Open **Built with other definitions** and click **Rebuild with current definitions** to fix it.
+- **Blocking not recorded for this Sprint** means blocking was not tracked for that Sprint, so it is not shown as zero.
+- **Export CSV** and **Export JSON** download the comparison. Open a CSV in a spreadsheet you trust.
+
+The **Coverage** tab shows how completely the experiment is being recorded. Its targets are for reference only.
+
+### Discussion Signals
+
+The **Discussion signals** tab gives the team factual prompts to discuss in a Sprint. They are not conclusions about causes. The signals come from Jira comments, so SprintPulse never receives them: you prepare them yourself in Atlassian Rovo.
+
+1. Choose the **Sprint**.
+2. Choose the prompt: **Mid-Sprint check** (one row per ticket and signal, with ticket key and title as a Jira link) or **Retrospective summary** (one table with Signal, Evidence and Question for the team).
+3. Click **Copy prompt** and run it in Rovo.
+4. Open the CSV that Rovo produced under **Open a Discussion signals file**. The file stays in your browser tab. It is not sent, saved or logged, and reloading the page clears it.
+
+From the loaded file you can:
+
+- **Copy as email**: builds an email in the browser from the rows shown.
+- **Copy discussion points**: copies each point as one line (signal, then question) to paste into a SprintPulse retro board as cards. Nothing is stored.
+- **Retro from these signals**: creates a retro board with one column per category and one card per ticket key (at most 500). Only ticket keys and category names are sent to SprintPulse.
+
+### Deleting an Experiment
+
+At the bottom of **Setup**, **Delete this experiment** hides it from your list. Snapshots are not changed.
+<!-- experiments:end -->
+---
 ## Profile Management
 
 1. Click **Profile** in the navigation bar

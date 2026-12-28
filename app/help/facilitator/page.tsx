@@ -3,6 +3,8 @@ import path from 'path';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { MarkdownRenderer } from '@/components/help/MarkdownRenderer';
+import { applyGatedSections } from '@/lib/utils/gatedHelp';
+import { isExperimentsNavEnabled } from '@/lib/diagnostics/flag';
 
 export const metadata: Metadata = {
   title: 'Facilitator Guide — SprintPulse',
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function FacilitatorGuidePage() {
   const filePath = path.join(process.cwd(), 'docs', 'User-Guide-Facilitator.md');
-  const content = fs.readFileSync(filePath, 'utf-8');
+  const content = applyGatedSections(fs.readFileSync(filePath, 'utf-8'), 'experiments', isExperimentsNavEnabled());
 
   return (
     <div style={{ minHeight: '100vh', backgroundColor: 'var(--color-bg-page)' }}>

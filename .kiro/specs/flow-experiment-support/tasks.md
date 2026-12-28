@@ -310,11 +310,11 @@ This plan builds on `jira-evidence-engine` (Milestones 1 and 2 implemented). Whe
     - _Requirements: 21.2, 15.5_
     - Done: every mutation audits in-transaction (tests added for backfill start and cancel). Assignment replacement hard-deletes join rows inside the audited transaction; R21.1 asks for soft deletion only where mutable, so no schema change was needed.
     - Retention done in jira-evidence-engine task 25 (`lib/services/evidenceRetentionService.ts`, class FLOW_EXPERIMENTS, run while the experiments flag is on): deletes `FlowExperimentIteration`, `FlowExperiment` and `BackfillRun` rows past the Snapshot window (13 months) and for a permanently removed Connection_Scope (children first: iterations, then experiments).
-  - [ ] 24.4 Documentation (partly done)
+  - [x] 24.4 Documentation
     - Facilitator guide section for running an experiment (flag-gated, written when the feature is released), plus a short operator note on the SQL file and flags
     - _Requirements: 1.1_
     - Done: operator note on the SQL file and the flags in `docs/ENVIRONMENTS.md`.
-    - Left open on purpose: the Facilitator guide section is written when the feature is released (owner decision).
+    - Done: "Running a Flow Experiment" section in `docs/User-Guide-Facilitator.md`, shown on `/help/facilitator` only when both diagnostics flags are on (R1.3). `docs/User-Guide-Facilitator.pdf` is not regenerated.
 
 - [ ] 25. Final checkpoint
   - Run the full verification gate: `npx tsc --noEmit`, `npm test`, `npm run build`, `npm test` with both flags unset, `npm run test:smoke`. Ask the user if questions arise.
