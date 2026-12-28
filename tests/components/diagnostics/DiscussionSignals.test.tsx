@@ -33,6 +33,13 @@ import { DiscussionSignals } from '@/components/diagnostics/experiments/Discussi
 import { ExperimentNav } from '@/components/diagnostics/experiments/ExperimentNav';
 import { REQUIRED_COLUMNS, SUMMARY_COLUMNS, writeCsvRecords } from '@/lib/diagnostics/signals/parseSignalsCsv';
 
+/**
+ * Link names are compared without whitespace. jsdom 29 drops the space at the edge of an
+ * inline `sr-only` span when it computes the name ("TST-1(opens Jira…"); browsers keep it.
+ */
+const spaceless = (expected: string) => (name: string) =>
+  name.replace(/\s+/g, '') === expected.replace(/\s+/g, '');
+
 const BOARD_NAME = 'Synthetic Board';
 const EXPERIMENT = {
   id: 'exp-1',
@@ -370,25 +377,25 @@ describe('drill-down links', () => {
   it('links a ticket in the snapshot to Jira, its timeline, its measure and the preparation page', async () => {
     await open([HEADER, signalRow('TST-1', 'Carryover')]);
     const table = await screen.findByRole('table', { name: /Carryover/ });
-    const jira = within(table).getByRole('link', { name: /^TST-1 \(opens Jira in a new tab\)$/ });
+    const jira = within(table).getByRole('link', { name: spaceless('TST-1 (opens Jira in a new tab)') });
     expect(jira).toHaveAttribute('href', 'https://example.atlassian.net/browse/TST-1');
     expect(jira).toHaveAttribute('target', '_blank');
     expect(jira).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(within(table).getByRole('link', { name: 'Timeline for TST-1 (opens in a new tab)' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: spaceless('Timeline for TST-1 (opens in a new tab)') })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b#item-10001',
     );
-    expect(within(table).getByRole('link', { name: 'Measure for TST-1 (opens in a new tab)' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: spaceless('Measure for TST-1 (opens in a new tab)') })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b#measure-carry_over_rate',
     );
     // drill-down links open in a new tab so the signals tab (and its file) stays put
     for (const name of ['Timeline', 'Measure', 'Prepare']) {
-      const link = within(table).getByRole('link', { name: `${name} for TST-1 (opens in a new tab)` });
+      const link = within(table).getByRole('link', { name: spaceless(`${name} for TST-1 (opens in a new tab)`) });
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
-    expect(within(table).getByRole('link', { name: 'Prepare for TST-1 (opens in a new tab)' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: spaceless('Prepare for TST-1 (opens in a new tab)') })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b/prepare',
     );
@@ -403,13 +410,13 @@ describe('drill-down links', () => {
       signalRow('TST-1', 'Work split or cloning'), // no mapped measure
     ]);
     const stalled = await screen.findByRole('table', { name: /Stalled in status/ });
-    expect(within(stalled).getByRole('link', { name: 'Measure for TST-1 (opens in a new tab)' })).toHaveAttribute(
+    expect(within(stalled).getByRole('link', { name: spaceless('Measure for TST-1 (opens in a new tab)') })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b#measure-status_age',
     );
     const unstarted = screen.getByRole('table', { name: /Unstarted work/ });
     expect(within(unstarted).queryByRole('link', { name: /Measure for/ })).toBeNull();
-    expect(within(unstarted).getByRole('link', { name: 'Timeline for TST-2 (opens in a new tab)' })).toBeInTheDocument();
+    expect(within(unstarted).getByRole('link', { name: spaceless('Timeline for TST-2 (opens in a new tab)') })).toBeInTheDocument();
     const split = screen.getByRole('table', { name: /Work split or cloning/ });
     expect(within(split).queryByRole('link', { name: /Measure for/ })).toBeNull();
   });
@@ -418,7 +425,7 @@ describe('drill-down links', () => {
     await open([HEADER, signalRow('TST-9', 'Cancellation')]);
     const table = await screen.findByRole('table', { name: /Cancellation/ });
     expect(within(table).getByText("Not in this Sprint's data")).toBeInTheDocument();
-    expect(within(table).getByRole('link', { name: /^TST-9 \(opens Jira in a new tab\)$/ })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: spaceless('TST-9 (opens Jira in a new tab)') })).toHaveAttribute(
       'href',
       'https://example.atlassian.net/browse/TST-9',
     );
@@ -944,7 +951,7 @@ describe('ticket titles (R24)', () => {
   it('shows the title as the link text, with the key as tooltip and in the screen-reader text', async () => {
     await open([TITLE_HEADER, titledRow('TST-1', 'Synthetic title one', 'Carryover')]);
     const table = await screen.findByRole('table', { name: /Carryover/ });
-    const link = within(table).getByRole('link', { name: 'Synthetic title one (TST-1), opens Jira in a new tab' });
+    const link = within(table).getByRole('link', { name: spaceless('Synthetic title one (TST-1), opens Jira in a new tab') });
     expect(link).toHaveAttribute('href', 'https://example.atlassian.net/browse/TST-1');
     expect(link).toHaveAttribute('title', 'TST-1');
     expect(link).toHaveAttribute('target', '_blank');
@@ -955,22 +962,22 @@ describe('ticket titles (R24)', () => {
     // The key is not visible text of its own.
     expect(within(table).queryByText('TST-1')).toBeNull();
     // The other links are still keyed by the key and named by the title.
-    expect(within(table).getByRole('link', { name: 'Timeline for Synthetic title one (opens in a new tab)' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: spaceless('Timeline for Synthetic title one (opens in a new tab)') })).toHaveAttribute(
       'href',
       '/admin/diagnostics/snapshots/snap-2b#item-10001',
     );
-    expect(within(table).getByRole('link', { name: 'Measure for Synthetic title one (opens in a new tab)' })).toBeInTheDocument();
-    expect(within(table).getByRole('link', { name: 'Prepare for Synthetic title one (opens in a new tab)' })).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: spaceless('Measure for Synthetic title one (opens in a new tab)') })).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: spaceless('Prepare for Synthetic title one (opens in a new tab)') })).toBeInTheDocument();
     expect(screen.queryByText(/Columns ignored/)).toBeNull();
   });
 
   it('falls back to the key when the title is blank or the column is missing', async () => {
     await open([TITLE_HEADER, titledRow('TST-1', '', 'Carryover'), titledRow('TST-2', 'Synthetic title two', 'Carryover')]);
     const table = await screen.findByRole('table', { name: /Carryover/ });
-    const keyLink = within(table).getByRole('link', { name: /^TST-1 \(opens Jira in a new tab\)$/ });
+    const keyLink = within(table).getByRole('link', { name: spaceless('TST-1 (opens Jira in a new tab)') });
     expect(keyLink).not.toHaveAttribute('title');
     expect(keyLink).not.toHaveClass('diag-signals__title-link');
-    expect(within(table).getByRole('link', { name: /^Synthetic title two \(TST-2\)/ })).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: /^Synthetic title two\s*\(TST-2\)/ })).toBeInTheDocument();
   });
 
   it('shows a title as plain text with the usual notes when the key is invalid or no Jira site is known', async () => {
@@ -1067,11 +1074,11 @@ describe('retrospective summary file (R25)', () => {
   it('links Evidence keys with the Jira link and the screen-reader text', async () => {
     await open([SUMMARY_HEADER, ['Sig', 'TST-1 (finished late) then TST-9 and lower-1', 'Question?']]);
     const table = await screen.findByRole('table', { name: /Discussion points/ });
-    const first = within(table).getByRole('link', { name: 'TST-1 (opens Jira in a new tab)' });
+    const first = within(table).getByRole('link', { name: spaceless('TST-1 (opens Jira in a new tab)') });
     expect(first).toHaveAttribute('href', 'https://example.atlassian.net/browse/TST-1');
     expect(first).toHaveAttribute('target', '_blank');
     expect(first).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(within(table).getByRole('link', { name: 'TST-9 (opens Jira in a new tab)' })).toHaveAttribute(
+    expect(within(table).getByRole('link', { name: spaceless('TST-9 (opens Jira in a new tab)') })).toHaveAttribute(
       'href',
       'https://example.atlassian.net/browse/TST-9',
     );
@@ -1244,7 +1251,7 @@ describe('summary, titles and linked keys never leave the browser (R22.1 to R22.
     const verify = watchEverything();
     await open([SUMMARY_HEADER, [`Signal ${SENTINEL}`, `TST-1 evidence ${SENTINEL}`, `Question ${SENTINEL}?`]], FILE_NAME);
     expect(await screen.findByText(new RegExp(`^Loaded ${FILE_NAME}`))).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'TST-1 (opens Jira in a new tab)' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: spaceless('TST-1 (opens Jira in a new tab)') })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Search discussion points'), { target: { value: SENTINEL.toLowerCase() } });
     const getCallsBefore = api.get.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Preview email' }));
@@ -1262,7 +1269,7 @@ describe('summary, titles and linked keys never leave the browser (R22.1 to R22.
     Object.defineProperty(navigator, 'clipboard', { value: { write, writeText: vi.fn() }, configurable: true });
     const verify = watchEverything();
     await open([TITLE_HEADER, titledRow('TST-1', TITLE_SENTINEL, 'Carryover')], FILE_NAME);
-    expect(await screen.findByRole('link', { name: new RegExp(`^${TITLE_SENTINEL} \\(TST-1\\)`) })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: new RegExp(`^${TITLE_SENTINEL}\\s*\\(TST-1\\)`) })).toBeInTheDocument();
     const getCallsBefore = api.get.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Preview email' }));
     fireEvent.click(screen.getByRole('button', { name: 'Copy as email' }));
