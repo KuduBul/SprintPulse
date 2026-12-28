@@ -131,4 +131,38 @@ describe('ActivityTypeSelector', () => {
       expect(screen.queryByText('+ Add Lane')).not.toBeInTheDocument();
     });
   });
+
+  describe('pasting several lines into a lane', () => {
+    function pasteInto(input: HTMLElement, text: string) {
+      fireEvent.paste(input, { clipboardData: { getData: () => text } });
+    }
+
+    it('fills one lane per line starting at the lane pasted into', () => {
+      render(
+        <ActivityTypeSelector
+          activityType="retro"
+          onActivityTypeChange={onActivityTypeChange}
+          retroConfig={{ ...defaultRetroConfig, template: 'custom', customLanes: [''] }}
+          onRetroConfigChange={onRetroConfigChange}
+        />,
+      );
+      pasteInto(screen.getByLabelText('Lane 1 title'), 'First topic\nSecond topic\nThird topic');
+      expect(onRetroConfigChange).toHaveBeenCalledWith(
+        expect.objectContaining({ customLanes: ['First topic', 'Second topic', 'Third topic'] }),
+      );
+    });
+
+    it('leaves a single pasted line to the normal paste', () => {
+      render(
+        <ActivityTypeSelector
+          activityType="retro"
+          onActivityTypeChange={onActivityTypeChange}
+          retroConfig={{ ...defaultRetroConfig, template: 'custom', customLanes: [''] }}
+          onRetroConfigChange={onRetroConfigChange}
+        />,
+      );
+      pasteInto(screen.getByLabelText('Lane 1 title'), 'Just one line');
+      expect(onRetroConfigChange).not.toHaveBeenCalled();
+    });
+  });
 });

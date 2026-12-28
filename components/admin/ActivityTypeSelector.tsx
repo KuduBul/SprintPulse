@@ -1,5 +1,6 @@
 'use client';
 
+import { splitPastedLaneTitles } from '@/lib/utils/retroLanes';
 import { RETRO_ENABLED } from '@/lib/featureFlags';
 
 export type ActivityType = 'pulse' | 'retro';
@@ -48,6 +49,20 @@ export function ActivityTypeSelector({
     const updated = [...retroConfig.customLanes];
     updated[index] = value;
     onRetroConfigChange({ ...retroConfig, customLanes: updated });
+  }
+
+  /** Several lines pasted into one lane field become one lane per line, starting at that lane. */
+  function handleCustomLanePaste(index: number, event: React.ClipboardEvent<HTMLInputElement>) {
+    const pasted = event.clipboardData.getData('text');
+    if (!/\r?\n/.test(pasted.trim())) return; // a single line pastes normally
+    const titles = splitPastedLaneTitles(pasted);
+    if (titles.length === 0) return;
+    event.preventDefault();
+    const updated = [...retroConfig.customLanes];
+    titles.forEach((title, offset) => {
+      if (index + offset < 8) updated[index + offset] = title;
+    });
+    onRetroConfigChange({ ...retroConfig, customLanes: updated.slice(0, 8) });
   }
 
   function addCustomLane() {
@@ -212,6 +227,7 @@ export function ActivityTypeSelector({
                     type="text"
                     value={lane}
                     onChange={(e) => handleCustomLaneChange(index, e.target.value)}
+                    onPaste={(e) => handleCustomLanePaste(index, e)}
                     placeholder={`Lane ${index + 1} title`}
                     maxLength={100}
                     aria-label={`Lane ${index + 1} title`}

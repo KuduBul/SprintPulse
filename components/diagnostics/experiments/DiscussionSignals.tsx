@@ -53,7 +53,7 @@ import {
   type SummaryRow,
 } from '@/lib/diagnostics/signals/parseSignalsCsv';
 import { buildRovoPrompt, type RovoPromptVariant } from '@/lib/diagnostics/signals/rovoPrompt';
-import { buildDiscussionPointsText } from '@/lib/diagnostics/signals/discussionPointsText';
+import { buildDiscussionPointsText, buildLaneTitlesText } from '@/lib/diagnostics/signals/discussionPointsText';
 import {
   buildEmail,
   buildEmailSubject,
@@ -714,6 +714,28 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
     }
   }
 
+  async function copyLaneTitles() {
+    const built = buildLaneTitlesText(visibleSummaryRows);
+    setPointsFallback(null);
+    if (built.count === 0) {
+      setPromptNote('There are no discussion points to copy.');
+      return;
+    }
+    const note =
+      `${plural(built.count, 'lane title', 'lane titles')} copied, one per line.` +
+      (built.omitted > 0
+        ? ` ${plural(built.omitted, 'point was', 'points were')} left out: a retro has at most 8 lanes. Use the search to choose which points to copy.`
+        : '') +
+      (built.shortened > 0 ? ` ${plural(built.shortened, 'title was', 'titles were')} shortened to 100 characters.` : '');
+    try {
+      await navigator.clipboard.writeText(built.text);
+      setPromptNote(note);
+    } catch {
+      setPointsFallback(built.text);
+      setPromptNote('Copying failed. Select the text in the box below and copy it.');
+    }
+  }
+
   async function copySubject() {
     try {
       await navigator.clipboard.writeText(emailSubject);
@@ -1104,11 +1126,14 @@ export function DiscussionSignals({ experimentId }: DiscussionSignalsProps) {
           <div className="diag-next-steps">
             <button type="button" className="diag-btn" onClick={() => void copyDiscussionPoints()}>
               Copy discussion points
+            </button>{' '}
+            <button type="button" className="diag-btn" onClick={() => void copyLaneTitles()}>
+              Copy as lane titles
             </button>
           </div>
           <p className="diag-section__body">
             Copies each point as one line (signal, then question) for the points currently shown. Paste them into a
-            SprintPulse retro board as cards. Copied to your clipboard only; nothing is sent or saved.
+            SprintPulse retro board as cards (up to 480 characters each). To make each point a lane instead, use Copy as lane titles: the signal name only, at most 8 lanes of 100 characters, pasted into the first lane of a Custom retro. Copied to your clipboard only; nothing is sent or saved.
           </p>
           {pointsFallback !== null && (
             <div className="diag-field">

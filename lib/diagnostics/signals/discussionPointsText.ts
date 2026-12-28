@@ -8,6 +8,7 @@
  * column, and the facilitator keeps it on screen while the team discusses.
  */
 import type { SummaryRow } from '@/lib/diagnostics/signals/parseSignalsCsv';
+import { MAX_LANES, fitLaneTitle } from '@/lib/utils/retroLanes';
 
 /** A SprintPulse retro card holds at most 500 characters; stay safely under it. */
 export const MAX_CARD_CHARACTERS = 480;
@@ -49,4 +50,42 @@ export function buildDiscussionPointsText(
     lines.push(fitted.line);
   }
   return { text: lines.join('\n'), count: lines.length, shortened };
+}
+
+export interface LaneTitlesText {
+  /** One lane title per line, joined with "\n". Empty when there are none. */
+  text: string;
+  /** Number of lane titles written (at most MAX_LANES). */
+  count: number;
+  /** Titles shortened to fit a lane. */
+  shortened: number;
+  /** Points left out because a retro has at most MAX_LANES lanes. */
+  omitted: number;
+}
+
+/**
+ * Formats the discussion points as retro LANE TITLES: the short signal name only,
+ * one per line, at most 100 characters each and at most 8 lines. The question and
+ * the evidence stay on screen for the facilitator. Repeated signals are written once.
+ */
+export function buildLaneTitlesText(
+  rows: readonly Pick<SummaryRow, 'signal' | 'question'>[],
+): LaneTitlesText {
+  const titles: string[] = [];
+  const seen = new Set<string>();
+  let shortened = 0;
+  let omitted = 0;
+  for (const row of rows) {
+    const raw = oneLine(row.signal) || oneLine(row.question);
+    if (raw === '' || seen.has(raw)) continue;
+    seen.add(raw);
+    if (titles.length >= MAX_LANES) {
+      omitted += 1;
+      continue;
+    }
+    const fitted = fitLaneTitle(raw);
+    if (fitted.shortened) shortened += 1;
+    titles.push(fitted.title);
+  }
+  return { text: titles.join('\n'), count: titles.length, shortened, omitted };
 }

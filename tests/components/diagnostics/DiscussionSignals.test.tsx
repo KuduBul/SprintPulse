@@ -1326,6 +1326,17 @@ describe('Copy discussion points (R25)', () => {
     expect(await screen.findByText('1 discussion point copied, one per line.')).toBeInTheDocument();
   });
 
+  it('copies lane titles: the signal names only, as many as a retro has lanes', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await open(RECORDS);
+    await screen.findByText(/^Loaded /);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as lane titles' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toBe('Scope added mid-sprint\nCarryover');
+    expect(await screen.findByText('2 lane titles copied, one per line.')).toBeInTheDocument();
+  });
+
   it('says so when there is nothing to copy', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
