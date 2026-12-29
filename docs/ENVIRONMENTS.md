@@ -148,11 +148,10 @@ Experiments need both the Diagnostics flag and the experiments flag.
   abuse but are not an exact global limit. `/api/teams/validate-pin` allows 10 attempts a minute
   per address. For an exact, shared limit add a Vercel Firewall rule: Project, Firewall,
   Rules, rate limit `/api/teams/validate-pin` to 10 requests per minute per IP, action Deny.
-- **Security headers** are set in `next.config.js`. The Content-Security-Policy that is
-  enforced only covers framing, `<base>`, forms and plugins. The full policy is sent as
-  `Content-Security-Policy-Report-Only`. After a deploy, open the live site with the browser
-  console open. If no "Content Security Policy" messages appear on the main screens
-  (landing, poll, retro board, admin, diagnostics), move the full policy into the enforced header.
+- **Security headers** are set in `next.config.js`, including an enforced Content-Security-Policy.
+  If a page ever needs a new external source (script, style, image, font or connection), add it
+  to the matching directive there. A browser console message such as "Refused to load ... because
+  it violates the following Content Security Policy directive" names the directive to change.
 
 ## Production-safety guarantees in place
 

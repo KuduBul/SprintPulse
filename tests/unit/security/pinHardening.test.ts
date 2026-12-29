@@ -63,7 +63,7 @@ describe('POST /api/teams/validate-pin guessing limit', () => {
 });
 
 describe('security headers', () => {
-  it('are configured for every route, with the CSP enforced only for the safe directives', async () => {
+  it('are configured for every route, with the full CSP enforced', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const config = require('../../../next.config.js');
     const [rule] = await config.headers();
@@ -72,12 +72,16 @@ describe('security headers', () => {
     expect(byKey['X-Content-Type-Options']).toBe('nosniff');
     expect(byKey['X-Frame-Options']).toBe('SAMEORIGIN');
     expect(byKey['Strict-Transport-Security']).toMatch(/max-age=\d+/);
-    expect(byKey['Content-Security-Policy']).toContain("frame-ancestors 'self'");
-    expect(byKey['Content-Security-Policy']).not.toContain('script-src');
-    expect(byKey['Content-Security-Policy-Report-Only']).toContain("default-src 'self'");
-    // The app loads Inter from Google Fonts (found by the report-only policy on the live site).
-    expect(byKey['Content-Security-Policy-Report-Only']).toContain('https://fonts.googleapis.com');
-    expect(byKey['Content-Security-Policy-Report-Only']).toContain('https://fonts.gstatic.com');
+    const csp = byKey['Content-Security-Policy'];
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("object-src 'none'");
+    // The app loads Inter from Google Fonts and images from Supabase storage.
+    expect(csp).toContain('https://fonts.googleapis.com');
+    expect(csp).toContain('https://fonts.gstatic.com');
+    expect(csp).toContain('https://*.supabase.co');
+    expect(byKey['Content-Security-Policy-Report-Only']).toBeUndefined();
     expect(config.poweredByHeader).toBe(false);
   });
 });

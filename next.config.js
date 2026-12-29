@@ -1,21 +1,14 @@
 /**
  * Security headers for every response.
  *
- * The ENFORCED Content-Security-Policy only holds the directives that cannot break
- * the app: no plugins, no <base> hijack, forms post to this site, and only this site
- * may frame it. The full policy (script, style, image, connect sources) is sent as
- * REPORT-ONLY first, so a missing source shows up as a browser console message
- * instead of a broken page. Once the console is clean on the live site, move
- * `fullPolicy` into the enforced header.
+ * The Content-Security-Policy is ENFORCED. It was run as report-only first and the
+ * live site (landing, admin, retro facilitate and participant pages, diagnostics) showed
+ * no violations. When a page needs a new external source (script, style, image, font,
+ * connection), add it to the matching directive below. To switch back to report-only for
+ * a trial, send the same value as `Content-Security-Policy-Report-Only` instead.
  */
 const isDev = process.env.NODE_ENV !== 'production';
-const enforcedPolicy = [
-  "base-uri 'self'",
-  "object-src 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'self'",
-].join('; ');
-const fullPolicy = [
+const policy = [
   "default-src 'self'",
   // Next.js emits inline bootstrap scripts, so 'unsafe-inline' stays until nonces are added.
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
@@ -24,7 +17,10 @@ const fullPolicy = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
   "worker-src 'self' blob:",
-  enforcedPolicy,
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
 ].join('; ');
 
 const securityHeaders = [
@@ -34,8 +30,7 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
-  { key: 'Content-Security-Policy', value: enforcedPolicy },
-  { key: 'Content-Security-Policy-Report-Only', value: fullPolicy },
+  { key: 'Content-Security-Policy', value: policy },
 ];
 
 /** @type {import('next').NextConfig} */
